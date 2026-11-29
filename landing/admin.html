@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root { --primary: #0F6B4F; --accent: #F5B301; --cream: #FBF6EF; --ink: #14211C; --muted: #5B6B64; --line: #E6E2DA; --white: #fff; --mint: #DDF1E8; --danger: #C0392B; }
+    :root { --primary: #0F6B4F; --accent: #F5B301; --fond: #EFF2F0; --ink: #14201B; --muted: #55625C; --line: #D5DCD8; --white: #fff; --mint: #DDF1E8; --danger: #C0392B; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: var(--ink); background: var(--cream); -webkit-font-smoothing: antialiased; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: var(--ink); background: var(--fond); -webkit-font-smoothing: antialiased; }
     h1, h2 { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; letter-spacing: -0.02em; margin: 0; }
     .container { width: min(1120px, 100% - 32px); margin-inline: auto; }
     header { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; gap: 12px; flex-wrap: wrap; }
@@ -165,10 +165,10 @@
       }).join('');
       const legende = series.map((s) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:13px;color:var(--muted)"><i style="width:14px;height:3px;background:${s.couleur};display:inline-block;border-radius:2px"></i>${esc(s.nom)}</span>`).join('');
       return `<svg viewBox="0 0 ${L} ${H}" width="100%" role="img" aria-label="Évolution sur 30 jours">
-        <line x1="${m}" x2="${L - m}" y1="${H - m}" y2="${H - m}" stroke="#E6E2DA"/>
-        <text x="${m}" y="${m - 6}" font-size="11" fill="#5B6B64">${max}</text>${traces}
-        <text x="${m}" y="${H - 6}" font-size="11" fill="#5B6B64">${date(jours[0])}</text>
-        <text x="${L - m}" y="${H - 6}" font-size="11" fill="#5B6B64" text-anchor="end">aujourd’hui</text></svg><div>${legende}</div>`;
+        <line x1="${m}" x2="${L - m}" y1="${H - m}" y2="${H - m}" stroke="#D5DCD8"/>
+        <text x="${m}" y="${m - 6}" font-size="11" fill="#55625C">${max}</text>${traces}
+        <text x="${m}" y="${H - 6}" font-size="11" fill="#55625C">${date(jours[0])}</text>
+        <text x="${L - m}" y="${H - 6}" font-size="11" fill="#55625C" text-anchor="end">aujourd’hui</text></svg><div>${legende}</div>`;
     }
 
     async function charger() {
