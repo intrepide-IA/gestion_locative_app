@@ -105,4 +105,64 @@ describe('lecture de l’index sur une photo de compteur', () => {
     expect(indexAvecDecimales('0003623', 0)).toBe(3623);
     expect(indexAvecDecimales('12', 5)).toBe(1);
   });
+
+  describe('photos réelles envoyées par un propriétaire', () => {
+    /** Compteur onelect DDS2233, écran 000231.7, index précédent 230 : on attend 231. */
+    const onelect = (ecran: LigneLue[]) =>
+      page([ligne('onelect', 200, 55, 300), ...ecran, ligne('kWh', 440, 38, 680), ligne('DDS2233', 560, 48, 360)], 900);
+
+    test.each([
+      ['écran lu proprement', [ligne('000231.7', 420, 85, 250)]],
+      ['écran sans le point', [ligne('0002317', 420, 85, 250)]],
+      ['écran collé au ② et à kWh', [ligne('② 000231.7 kWh', 420, 85, 180)]],
+      ['écran en deux morceaux', [ligne('0002', 420, 85, 250, 160), ligne('31.7', 422, 84, 430, 140)]],
+      ['segments lus comme des lettres', [ligne('OOO23l.7', 420, 85, 250)]],
+    ])('onelect, %s : 231 (jamais le modèle DDS2233)', (_cas, ecran) => {
+      const r = lireIndex(onelect(ecran as LigneLue[]), { decimales: 1, indexPrecedent: 230 });
+      expect(r?.index).toBe(231);
+    });
+
+    test('onelect sans index précédent : le modèle DDS2233 n’est pas pris pour l’index', () => {
+      expect(lireIndex(onelect([ligne('000231.7', 420, 85, 250)]), { decimales: 1 })?.index).toBe(231);
+    });
+
+    /** Compteur YAKI DDS1531, écran 000636.1, index précédent 635 : on attend 636. */
+    const yaki = (ecran: LigneLue[]) =>
+      page(
+        [
+          ligne('YAKI', 200, 60, 380),
+          ligne('Electric', 260, 25, 470),
+          ...ecran,
+          ligne('kW·h', 440, 38, 690),
+          ligne('DDS1531', 600, 45, 360),
+        ],
+        900
+      );
+
+    test.each([
+      ['écran lu proprement', [ligne('000636.1', 420, 85, 260)]],
+      ['premier zéro lu comme un 5, sans le point', [ligne('5006361', 420, 85, 260)]],
+      ['premier zéro lu comme un S', [ligne('S00636.1', 420, 85, 260)]],
+      ['collé à kW·h', [ligne('000636.1 kW·h', 420, 85, 260)]],
+    ])('YAKI, %s : 636', (_cas, ecran) => {
+      const r = lireIndex(yaki(ecran as LigneLue[]), { decimales: 1, indexPrecedent: 635 });
+      expect(r?.index).toBe(636);
+    });
+
+    test('premier chiffre écarté : signalé à l’utilisateur', () => {
+      const r = lireIndex(yaki([ligne('5006361', 420, 85, 260)]), { decimales: 1, indexPrecedent: 635 });
+      expect(r).toMatchObject({ index: 636, premierChiffreIgnore: true });
+      expect(r?.avertissement).toMatch(/premier chiffre/);
+    });
+
+    test('autres lectures proposées et texte lu conservé', () => {
+      const r = lireIndex(onelect([ligne('000231.7', 420, 85, 250), ligne('000229.0', 700, 30, 250)]), {
+        decimales: 1,
+        indexPrecedent: 225,
+      });
+      expect(r?.index).toBe(231);
+      expect(r?.autres).toContain(229);
+      expect(r?.texteLu).toContain('DDS2233');
+    });
+  });
 });

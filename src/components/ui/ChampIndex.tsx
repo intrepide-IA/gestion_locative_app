@@ -62,6 +62,7 @@ export function ChampIndex({
 }: Props) {
   const [camera, setCamera] = useState(false);
   const [lu, setLu] = useState<Lu | null>(null);
+  const [details, setDetails] = useState(false);
   const disponible = lectureDisponible();
 
   const appliquer = (r: Lu) => {
@@ -79,6 +80,7 @@ export function ChampIndex({
       index,
       affiche: afficheLecture(lu.lecture.chiffres, d),
       avertissement: avertissementIndex(index, indexPrecedent),
+      premierChiffreIgnore: false,
     };
     setLu({ ...lu, lecture });
     onChange(String(index));
@@ -86,6 +88,23 @@ export function ChampIndex({
     void getDatabase()
       .then((db) => ecrireParametreNombre(db, COMPTEURS[compteur].parametres.decimales, d))
       .catch(() => undefined);
+  };
+
+  /** L'utilisateur choisit une autre lecture trouvée sur la photo. */
+  const choisirAutre = (index: number) => {
+    if (!lu) return;
+    const precedent = lu.lecture.index;
+    setLu({
+      ...lu,
+      lecture: {
+        ...lu.lecture,
+        index,
+        premierChiffreIgnore: false,
+        avertissement: avertissementIndex(index, indexPrecedent),
+        autres: [precedent, ...lu.lecture.autres.filter((a) => a !== index)],
+      },
+    });
+    onChange(String(index));
   };
 
   const retirer = () => {
@@ -162,12 +181,42 @@ export function ChampIndex({
               />
             </View>
           )}
+          {lu.lecture.autres.length ? (
+            <View className="mt-2">
+              <Text className="text-sm font-medium text-ink mb-1.5">
+                Pas le bon chiffre ? Autres lectures de la photo :
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {lu.lecture.autres.map((a) => (
+                  <Pressable
+                    key={a}
+                    onPress={() => choisirAutre(a)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Retenir l’index ${formatIndex(a)}`}
+                    className="px-4 py-2.5 rounded-xl border border-border bg-white active:opacity-75"
+                  >
+                    <Text className="text-sm font-semibold text-ink">{formatIndex(a)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
           <Text className="text-xs text-muted mt-2">
             Vérifiez l’index avant d’enregistrer ; vous pouvez le corriger dans le champ.
           </Text>
-          <Pressable onPress={retirer} accessibilityRole="button" className="pt-2 self-start">
-            <Text className="text-primary text-sm font-medium">Retirer la photo</Text>
-          </Pressable>
+          <View className="flex-row justify-between">
+            <Pressable onPress={retirer} accessibilityRole="button" className="pt-2">
+              <Text className="text-primary text-sm font-medium">Retirer la photo</Text>
+            </Pressable>
+            <Pressable onPress={() => setDetails((d) => !d)} accessibilityRole="button" className="pt-2">
+              <Text className="text-muted text-sm">{details ? 'Masquer le texte lu' : 'Voir le texte lu'}</Text>
+            </Pressable>
+          </View>
+          {details ? (
+            <Text selectable className="text-xs text-muted mt-2 bg-background rounded-lg p-2">
+              {lu.lecture.texteLu.length ? lu.lecture.texteLu.join('\n') : 'Aucun texte.'}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -296,7 +345,7 @@ function CameraCompteur({
                   }}
                 />
                 <Text style={[styles.texte, { marginTop: 16 }]}>
-                  Placez les chiffres du compteur dans le cadre jaune.
+                  Cadrez seulement l’écran des chiffres, au plus près, dans le cadre jaune.
                 </Text>
               </View>
 
@@ -384,7 +433,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   // Écran d'un compteur : bandeau large et bas (chiffres sur une ligne).
-  cadre: { width: '100%', aspectRatio: 2.6, borderRadius: 12, borderWidth: 3, borderColor: colors.accent },
+  cadre: { width: '100%', aspectRatio: 3.2, borderRadius: 12, borderWidth: 3, borderColor: colors.accent },
   voile: {
     position: 'absolute',
     top: 0,

@@ -27,6 +27,12 @@ export interface LectureIndex {
   chiffres: string;
   /** Lecture à vérifier (index plus petit que le précédent, saut inhabituel), sinon null. */
   avertissement: string | null;
+  /** Un premier chiffre aberrant a été écarté pour retrouver un index cohérent. */
+  premierChiffreIgnore: boolean;
+  /** Autres index plausibles trouvés sur la photo, du plus au moins probable. */
+  autres: number[];
+  /** Texte brut reconnu, ligne par ligne (pour comprendre une erreur de lecture). */
+  texteLu: string[];
 }
 
 /** Caractères que la lecture confond souvent avec des chiffres sur un écran à segments. */
@@ -95,37 +101,87 @@ function rangees(lignes: LigneLue[]): LigneLue[] {
   );
 }
 
-/** Transforme un texte lu en suite de chiffres (avec séparateur décimal éventuel), ou null. */
-export function chiffresDe(texte: string): { chiffres: string; apresVirgule: number | null; purete: number } | null {
-  // Unité éventuelle collée à l'index.
-  const sansUnite = texte.replace(/\s*(k\s?w\s?h|m\s?[3³])\s*$/i, '').trim();
-  const utiles = sansUnite.replace(/[\s'’]/g, '');
+/** Unités imprimées à côté de l'écran : « kWh », « kW·h », « kW-h », « m3 », « m³ ». */
+const UNITE = /k\s?w\s?[·.\-]?\s?h|m\s?[3³]/gi;
+
+/**
+ * Code de modèle ou de série (« DDS2233 », « DTS1531 », « No. DM2207 ») : des lettres en tête, puis des
+ * chiffres. Les seules lettres admises en tête d'un index sont des « O » (zéros d'un écran à segments).
+ */
+const ressembleAUnCode = (jeton: string) => /^[A-Za-z]{2,}\d/.test(jeton) && !/^[Oo]+\d/.test(jeton);
+
+/** Jeton « chiffre » : chiffres, séparateur décimal et lettres sosies, avec au moins un vrai chiffre ou des O. */
+function jetonChiffre(brut: string): string | null {
+  // Symboles collés à l'écran (②, *, :, guillemets…) retirés aux bords.
+  const j = brut.replace(/^[^0-9A-Za-z|!]+|[^0-9A-Za-z|!.,]+$/g, '').replace(/[.,]$/, '');
+  if (!j || ressembleAUnCode(j)) return null;
+  if (![...j].every((c) => /[\d.,:]/.test(c) || c in SOSIES)) return null;
+  if (!/\d/.test(j) && !/^[Oo]+$/.test(j)) return null;
+  return j;
+}
+
+/** Morceau de texte transformé en chiffres (avec séparateur décimal éventuel), ou null. */
+function traduire(utiles: string): { chiffres: string; apresVirgule: number | null; purete: number } | null {
   if (utiles.length < 3) return null;
   const vrais = (utiles.match(/\d/g) ?? []).length;
-  const lisibles = [...utiles].filter((c) => /[\d.,:]/.test(c) || c in SOSIES).length;
-  const purete = vrais / utiles.length;
-  // Un texte qui contient d'autres lettres (marque, modèle, « kWh ») n'est pas un index.
-  if (lisibles < utiles.length || vrais < 2) return null;
+  if (vrais < 2) return null;
   const traduit = [...utiles].map((c) => SOSIES[c] ?? c).join('');
   const m = traduit.match(/^(\d+)(?:[.,:](\d{1,4}))?$/);
   if (!m) return null;
   const chiffres = m[1] + (m[2] ?? '');
   if (chiffres.length < 3 || chiffres.length > 10) return null;
-  // Une rangée lue en morceaux (« 00123 456 ») est recollée ; sans virgule lue, le réglage décide des décimales.
-  return { chiffres, apresVirgule: m[2] ? m[2].length : null, purete };
+  return { chiffres, apresVirgule: m[2] ? m[2].length : null, purete: vrais / utiles.length };
 }
 
-/** Années, numéros de série, codes : à écarter. */
+/**
+ * Tous les nombres possibles d'une rangée lue : les jetons « chiffre » qui se suivent sont recollés
+ * (« 00123 456 », « 0003 62.3 ») ; une unité, un symbole ou un mot les sépare sans faire rejeter la rangée.
+ */
+export function nombresDe(texte: string): { chiffres: string; apresVirgule: number | null; purete: number }[] {
+  const jetons = texte.replace(UNITE, ' ').split(/\s+/);
+  const groupes: string[][] = [[]];
+  for (const brut of jetons) {
+    const j = jetonChiffre(brut);
+    if (j) groupes[groupes.length - 1].push(j);
+    else if (groupes[groupes.length - 1].length) groupes.push([]);
+  }
+  const resultats: { chiffres: string; apresVirgule: number | null; purete: number }[] = [];
+  for (const g of groupes) {
+    if (!g.length) continue;
+    const tout = traduire(g.join(''));
+    if (tout) resultats.push(tout);
+    // Un jeton seul peut aussi être l'index (un chiffre isolé à côté n'en fait pas partie).
+    if (g.length > 1)
+      for (const j of g) {
+        const seul = traduire(j);
+        if (seul) resultats.push(seul);
+      }
+  }
+  return resultats;
+}
+
+/** Compatibilité : premier nombre lisible d'un texte, ou null. */
+export function chiffresDe(texte: string) {
+  return nombresDe(texte)[0] ?? null;
+}
+
+/** Années : à écarter. */
 function ressembleAUnIndex(c: Candidat): boolean {
   if (c.apresVirgule === null && /^(19|20)\d\d$/.test(c.chiffres)) return false;
   return true;
 }
 
-function score(c: Candidat, hauteurMax: number): number {
+function score(c: Candidat, hauteurMax: number, lecture: LectureIndex, indexPrecedent: number | null): number {
   const taille = c.hauteur / hauteurMax; // l'index est l'inscription la plus grande de l'écran
   const centre = 1 - Math.min(1, Math.abs(c.centreY - 0.5) * 2); // l'utilisateur vise l'écran au centre du cadre
   const longueur = c.chiffres.length >= 5 && c.chiffres.length <= 9 ? 0.6 : 0;
-  return taille * 4 + c.purete * 1.5 + centre + longueur + (c.apresVirgule !== null ? 0.4 : 0);
+  const zeros = /^00/.test(c.chiffres) ? 0.6 : 0; // les écrans complètent l'index par des zéros
+  // Le plus fort indice : un index cohérent avec le relevé précédent (même compteur, quelques jours après).
+  const coherence = indexPrecedent === null ? 0 : lecture.avertissement === null ? 4 : -1;
+  const corrige = lecture.premierChiffreIgnore ? -0.8 : 0;
+  return (
+    taille * 3 + c.purete * 1.5 + centre + longueur + zeros + coherence + corrige + (c.apresVirgule !== null ? 0.4 : 0)
+  );
 }
 
 /** Index (partie entière) pour un nombre donné de chiffres après la virgule. */
@@ -148,21 +204,34 @@ export function lireIndex(
   page: PageLue,
   options: { decimales: number; indexPrecedent?: number | null }
 ): LectureIndex | null {
-  const candidats: Candidat[] = [];
-  for (const l of rangees(page.lignes)) {
-    const c = chiffresDe(l.texte);
-    if (!c) continue;
-    const candidat: Candidat = {
-      ...c,
-      hauteur: l.hauteur,
-      centreY: page.hauteur > 0 ? (l.y + l.hauteur / 2) / page.hauteur : 0.5,
-    };
-    if (ressembleAUnIndex(candidat)) candidats.push(candidat);
+  const precedent = options.indexPrecedent ?? null;
+  const candidats: { c: Candidat; lecture: LectureIndex }[] = [];
+  for (const l of [...rangees(page.lignes), ...page.lignes]) {
+    for (const n of nombresDe(l.texte)) {
+      const c: Candidat = {
+        ...n,
+        hauteur: l.hauteur,
+        centreY: page.hauteur > 0 ? (l.y + l.hauteur / 2) / page.hauteur : 0.5,
+      };
+      if (ressembleAUnIndex(c))
+        candidats.push({ c, lecture: interpreter(c.chiffres, c.apresVirgule, options.decimales, precedent) });
+    }
   }
   if (!candidats.length) return null;
-  const hauteurMax = Math.max(...candidats.map((c) => c.hauteur), 1);
-  const meilleur = candidats.reduce((a, b) => (score(b, hauteurMax) > score(a, hauteurMax) ? b : a));
-  return interpreter(meilleur.chiffres, meilleur.apresVirgule, options.decimales, options.indexPrecedent ?? null);
+  const hauteurMax = Math.max(...candidats.map((x) => x.c.hauteur), 1);
+  const classes = candidats
+    .map((x) => ({ ...x, note: score(x.c, hauteurMax, x.lecture, precedent) }))
+    .sort((a, b) => b.note - a.note);
+  const meilleur = classes[0].lecture;
+  // Autres lectures plausibles, proposées en un geste si la première est fausse.
+  const autres: number[] = [];
+  for (const x of classes.slice(1)) {
+    const i = x.lecture.index;
+    if (i !== meilleur.index && !autres.includes(i) && (precedent === null || x.lecture.avertissement === null))
+      autres.push(i);
+    if (autres.length >= 3) break;
+  }
+  return { ...meilleur, autres, texteLu: page.lignes.map((l) => l.texte) };
 }
 
 /** Choisit la partie entière, en vérifiant la cohérence avec le relevé précédent. */
@@ -186,13 +255,34 @@ export function interpreter(
       }
     }
   }
+  // Premier chiffre mal lu (un zéro d'écran pris pour 5, 6 ou 8 à cause d'un reflet) : sans lui, l'index
+  // redevient cohérent avec le précédent. On garde cette lecture, en le signalant.
+  let premierChiffreIgnore = false;
+  let affiche = formatAffiche(chiffres, decimales);
+  if (indexPrecedent !== null && avertissementIndex(index, indexPrecedent) !== null) {
+    const entier = chiffres.slice(0, chiffres.length - decimales);
+    for (let k = 1; k <= 2 && entier.length - k >= 3; k++) {
+      const reste = Number(entier.slice(k));
+      if (/[1-9]/.test(entier.slice(0, k)) && avertissementIndex(reste, indexPrecedent) === null) {
+        index = reste;
+        premierChiffreIgnore = true;
+        affiche = formatAffiche(chiffres, decimales);
+        break;
+      }
+    }
+  }
   return {
-    affiche: formatAffiche(chiffres, decimales),
+    affiche,
     index,
     decimales,
     virguleVue,
     chiffres,
-    avertissement: avertissementIndex(index, indexPrecedent),
+    avertissement: premierChiffreIgnore
+      ? `Le premier chiffre lu (${chiffres[0]}) semble faux : index retenu ${formatIndexEntier(index)}. Vérifiez sur la photo.`
+      : avertissementIndex(index, indexPrecedent),
+    premierChiffreIgnore,
+    autres: [],
+    texteLu: [],
   };
 }
 
