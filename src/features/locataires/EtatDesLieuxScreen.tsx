@@ -150,7 +150,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
     <>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
         <View className={`rounded-2xl p-4 flex-row items-center ${signe ? 'bg-primary' : 'bg-accent/25'}`}>
-          {signe ? <CheckCircle2 size={22} color={colors.white} /> : <ClipboardCheck size={22} color="#8A6500" />}
+          {signe ? <CheckCircle2 size={22} color={colors.white} /> : <ClipboardCheck size={22} color={colors.attention} />}
           <View className="flex-1 ml-3">
             <Text className={`font-bold ${signe ? 'text-white' : 'text-ink'}`}>
               {signe ? `Signé le ${formatDate(d.etat.signe_le!)}` : `${notees} élément(s) noté(s) sur ${lignes.length}`}

@@ -145,8 +145,6 @@ export function AccueilScreen() {
 
         <Cible id="accueil.loyers">
         <Pressable onPress={() => navigation.navigate('Invoices')} accessibilityRole="button" className="bg-primary rounded-3xl p-5 overflow-hidden">
-          <View className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/5" />
-          <View className="absolute right-8 -bottom-20 w-36 h-36 rounded-full bg-accent/10" />
           <Text className="text-white/80">Loyers de {formatMois(s.periode.mois, s.periode.annee)}</Text>
           <Text className="text-white text-3xl font-bold mt-1">{formatFCFA(s.loyers.regle)}</Text>
           <Text className="text-white/80">encaissés sur {formatFCFA(s.loyers.attendu)} attendus</Text>

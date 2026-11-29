@@ -144,7 +144,7 @@ export function ChampIndex({
           </View>
           {lu.lecture.avertissement ? (
             <View className="flex-row items-start mt-2 rounded-lg bg-accent/15 px-2.5 py-2">
-              <TriangleAlert size={16} color="#8A6500" />
+              <TriangleAlert size={16} color={colors.attention} />
               <Text className="text-ink text-xs ml-2 flex-1">{lu.lecture.avertissement}</Text>
             </View>
           ) : null}

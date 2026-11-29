@@ -12,6 +12,7 @@ import { Platform } from 'react-native';
 import { getDatabase, maisons } from '../db/client';
 import { SCHEMA_VERSION } from '../db/schema';
 import { APP_VERSION } from '../constants';
+import { codeValide, erreurEmail, erreurMotDePasse, nettoyerCode, normaliserEmail } from '../domain/compte';
 import { ErreurMetier } from '../domain/erreurs';
 import { aujourdhui } from '../domain/format';
 import { exporterSauvegarde } from '../repositories/sauvegardeRepository';
@@ -56,6 +57,11 @@ function traduire(message: string): string {
   if (/already registered|already exists/i.test(message)) return 'Un compte existe déjà avec cet e-mail : connectez-vous.';
   if (/email not confirmed/i.test(message)) return 'Confirmez d’abord votre e-mail (lien reçu par e-mail), puis connectez-vous.';
   if (/password should be at least/i.test(message)) return 'Mot de passe trop court (8 caractères au moins).';
+  if (/token has expired|otp.*(expired|invalid)|invalid.*(otp|token)/i.test(message)) return 'Code incorrect ou expiré. Vérifiez-le ou demandez un nouveau code.';
+  if (/rate limit|security purposes|after \d+ seconds|too many/i.test(message)) return 'Trop de demandes d’affilée : patientez une minute avant de réessayer.';
+  if (/different from the old|same password/i.test(message)) return 'Choisissez un mot de passe différent de l’ancien.';
+  if (/weak password|pwned|leaked/i.test(message)) return 'Mot de passe trop facile à deviner : choisissez-en un plus long ou plus original.';
+  if (/signups not allowed|signup.*disabled/i.test(message)) return 'La création de compte est momentanément fermée. Réessayez plus tard.';
   if (/network|fetch/i.test(message)) return 'Pas de connexion Internet. Réessayez plus tard.';
   return message;
 }
@@ -71,15 +77,79 @@ export async function compteConnecte(): Promise<string | null> {
   return data.session?.user.email ?? null;
 }
 
-export async function creerCompte(email: string, motDePasse: string): Promise<'connecte' | 'confirmation'> {
-  if (motDePasse.length < 8) throw new ErreurMetier('Mot de passe trop court (8 caractères au moins).');
-  const data = verifier(await supabase().auth.signUp({ email: email.trim(), password: motDePasse }));
+function exigerEmail(email: string): string {
+  const erreur = erreurEmail(email);
+  if (erreur) throw new ErreurMetier(erreur);
+  return normaliserEmail(email);
+}
+
+function exigerCode(saisie: string): string {
+  const code = nettoyerCode(saisie);
+  if (!codeValide(code)) throw new ErreurMetier('Saisissez le code à 6 chiffres reçu par e-mail.');
+  return code;
+}
+
+function exigerMotDePasse(motDePasse: string, confirmation?: string): void {
+  const erreur = erreurMotDePasse(motDePasse, confirmation);
+  if (erreur) throw new ErreurMetier(erreur);
+}
+
+/** Création du compte. « confirmation » : un code (ou un lien) a été envoyé pour confirmer l'e-mail. */
+export async function creerCompte(email: string, motDePasse: string, confirmation?: string): Promise<'connecte' | 'confirmation'> {
+  const adresse = exigerEmail(email);
+  exigerMotDePasse(motDePasse, confirmation);
+  const data = verifier(await supabase().auth.signUp({ email: adresse, password: motDePasse }));
   return data.session ? 'connecte' : 'confirmation';
 }
 
+/** Confirme l'e-mail avec le code reçu après la création du compte ; le compte est alors connecté. */
+export async function confirmerInscription(email: string, code: string): Promise<void> {
+  verifier(await supabase().auth.verifyOtp({ email: exigerEmail(email), token: exigerCode(code), type: 'signup' }));
+}
+
+export async function renvoyerCodeInscription(email: string): Promise<void> {
+  verifier(await supabase().auth.resend({ type: 'signup', email: exigerEmail(email) }));
+}
+
 export async function connecter(email: string, motDePasse: string): Promise<void> {
-  const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password: motDePasse });
+  const adresse = exigerEmail(email);
+  if (!motDePasse) throw new ErreurMetier('Indiquez le mot de passe du compte.');
+  const { error } = await supabase().auth.signInWithPassword({ email: adresse, password: motDePasse });
   if (error) throw new ErreurMetier(traduire(error.message));
+}
+
+/**
+ * Mot de passe oublié : envoie un code par e-mail. Le serveur répond de la même façon que le compte
+ * existe ou non : on ne révèle pas quels e-mails ont un compte.
+ */
+export async function demanderReinitialisation(email: string): Promise<void> {
+  verifier(await supabase().auth.resetPasswordForEmail(exigerEmail(email)));
+}
+
+/** Vérifie le code reçu, puis enregistre le nouveau mot de passe : le compte est connecté. */
+export async function reinitialiserMotDePasse(email: string, code: string, motDePasse: string, confirmation: string): Promise<void> {
+  const adresse = exigerEmail(email);
+  const jeton = exigerCode(code);
+  exigerMotDePasse(motDePasse, confirmation);
+  verifier(await supabase().auth.verifyOtp({ email: adresse, token: jeton, type: 'recovery' }));
+  const { error } = await supabase().auth.updateUser({ password: motDePasse });
+  if (error) throw new ErreurMetier(traduire(error.message));
+}
+
+/**
+ * Changement du mot de passe d'un compte connecté. Si le serveur exige une vérification (connexion
+ * ancienne), un code est envoyé par e-mail : on renvoie « code_requis » et l'appel est refait avec le code.
+ */
+export async function changerMotDePasse(motDePasse: string, confirmation: string, code?: string): Promise<'change' | 'code_requis'> {
+  exigerMotDePasse(motDePasse, confirmation);
+  const nonce = code ? exigerCode(code) : undefined;
+  const { error } = await supabase().auth.updateUser({ password: motDePasse, ...(nonce ? { nonce } : {}) });
+  if (!error) return 'change';
+  if (!nonce && /reauthenticat|nonce/i.test(error.message)) {
+    verifier(await supabase().auth.reauthenticate());
+    return 'code_requis';
+  }
+  throw new ErreurMetier(traduire(error.message));
 }
 
 export async function deconnecter(): Promise<void> {

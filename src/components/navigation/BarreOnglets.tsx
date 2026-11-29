@@ -26,7 +26,7 @@ export function BarreOnglets({ state, descriptors, navigation }: BottomTabBarPro
           const { options } = descriptors[route.key];
           const actif = state.index === index;
           const libelle = typeof options.title === 'string' ? options.title : route.name;
-          const couleur = actif ? colors.white : '#4B5563';
+          const couleur = actif ? colors.white : colors.muted;
 
           const ouvrir = () => {
             const evenement = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -69,16 +69,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#EEF2F0',
+    backgroundColor: colors.white,
     borderRadius: 40,
     borderWidth: 1,
-    borderColor: '#E1E7E4',
+    borderColor: colors.border,
     padding: 6,
-    shadowColor: '#0F6B4F',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    shadowColor: colors.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   // Chaque onglet a une part de la largeur : l'actif (icône + libellé) en prend plus, mais tout reste dans la barre.
   zoneActive: { flex: 2.8, minWidth: 0, alignItems: 'center' },

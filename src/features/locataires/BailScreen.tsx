@@ -124,7 +124,7 @@ export function BailScreen({
       <EnTete titre="Contrat de bail" sousTitre={`${d.locataire.nom} · ${d.logement}`} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }}>
         <View className={`rounded-2xl p-4 flex-row items-center ${signe ? 'bg-primary' : 'bg-accent/25'}`}>
-          {signe ? <CheckCircle2 size={22} color={colors.white} /> : <FileSignature size={22} color="#8A6500" />}
+          {signe ? <CheckCircle2 size={22} color={colors.white} /> : <FileSignature size={22} color={colors.attention} />}
           <View className="flex-1 ml-3">
             <Text className={`font-bold ${signe ? 'text-white' : 'text-ink'}`}>
               {signe ? `Signé le ${formatDate(b.signe_le!)}` : b.enregistre ? 'En attente des signatures' : 'À préparer'}

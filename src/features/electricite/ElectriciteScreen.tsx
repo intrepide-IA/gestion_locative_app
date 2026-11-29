@@ -98,7 +98,7 @@ export function ElectriciteScreen({
               <Carte onPress={() => setSelection(item.contrat_id)}>
                 <View className="flex-row items-center">
                   <View className={`w-11 h-11 rounded-xl items-center justify-center ${eau ? 'bg-primary/10' : 'bg-accent/20'}`}>
-                    <IconeCompteur compteur={item.compteur} size={20} color={eau ? colors.primary : '#8A6500'} />
+                    <IconeCompteur compteur={item.compteur} size={20} color={eau ? colors.primary : colors.attention} />
                   </View>
                   <View className="flex-1 ml-3">
                     <Text className="text-base font-semibold text-ink">{item.locataire_nom}</Text>

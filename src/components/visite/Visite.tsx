@@ -285,8 +285,8 @@ function Calque({
       >
         {etape.nouveau ? (
           <View className="flex-row items-center self-start rounded-full bg-accent/25 px-2.5 py-1 mb-2">
-            <Sparkles size={13} color="#8A6500" />
-            <Text className="text-[11px] font-bold text-[#8A6500] ml-1">NOUVEAU</Text>
+            <Sparkles size={13} color={colors.attention} />
+            <Text className="text-[11px] font-bold text-attention ml-1">NOUVEAU</Text>
           </View>
         ) : null}
         <Text className="text-lg font-bold text-ink">{etape.titre}</Text>

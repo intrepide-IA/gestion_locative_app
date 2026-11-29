@@ -9,7 +9,7 @@ import { colors } from '../../theme/colors';
 /** Vert : à jour ; ambre : échéance proche ou stock bas ; rouge : retard, crédit épuisé ou consommé sans payer. */
 export const COULEURS_SITUATION: Record<NiveauSituation, { fond: string; texte: string }> = {
   ok: { fond: '#E7F4EC', texte: '#1E7A46' },
-  attention: { fond: '#FFF4D6', texte: '#8A6500' },
+  attention: { fond: '#FCF0CF', texte: colors.attention },
   retard: { fond: '#FDECEA', texte: colors.danger },
 };
 

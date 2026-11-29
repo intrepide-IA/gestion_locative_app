@@ -260,7 +260,7 @@ function CarteLogement({
       <Pressable onPress={onPress} accessibilityRole="button" className="p-4 active:bg-background">
         <View className="flex-row items-center">
           <PastilleIcone ton={occupe ? 'vert' : 'jaune'}>
-            <House size={22} color={occupe ? colors.white : '#8A6500'} />
+            <House size={22} color={occupe ? colors.white : colors.attention} />
           </PastilleIcone>
           <View className="flex-1 ml-3">
             <Text className="text-base font-semibold text-ink">{logement.reference}</Text>

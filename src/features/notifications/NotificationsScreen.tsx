@@ -67,7 +67,7 @@ const LIBELLES_TYPE: Record<TypeAlerte, string> = {
 /** Couleur de la pastille d'icône selon l'urgence. */
 const TEINTE: Record<GraviteAlerte, { fond: string; icone: string; libelle: string }> = {
   urgent: { fond: '#FDECEA', icone: colors.danger, libelle: 'Urgent' },
-  attention: { fond: '#FFF4D6', icone: '#8A6500', libelle: 'À surveiller' },
+  attention: { fond: '#FCF0CF', icone: colors.attention, libelle: 'À surveiller' },
   info: { fond: colors.background, icone: colors.muted, libelle: 'Conseil' },
 };
 

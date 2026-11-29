@@ -26,7 +26,27 @@ Compte environ 20 minutes. Fais les étapes dans l'ordre : chacune donne une val
 1. <https://supabase.com> → **New project** (région : `eu-west` ou la plus proche). Note le mot de passe de la base.
 2. **SQL Editor** → New query → colle tout le fichier `supabase/migrations/20261015000000_onile.sql` → **Run**.
 3. **Authentication → Providers → Email** : activé (par défaut). Si tu ne veux pas d'e-mail de confirmation,
-   décoche « Confirm email ».
+   décoche « Confirm email ». Laisse « Allow new users to sign up » activé : la création de compte se fait
+   depuis l'application.
+   - **Email OTP Length** : 6 (l'application accepte de 6 à 10 chiffres).
+   - « Secure password change » : facultatif. S'il est activé, l'application demande un code par e-mail
+     avant de changer le mot de passe d'une session de plus de 24 h.
+3 bis. **Authentication → Emails → Templates** : l'application demande le **code** reçu par e-mail. Par défaut,
+   Supabase n'envoie qu'un lien : ajoute `{{ .Token }}` dans ces modèles (le lien peut rester) :
+   - **Confirm signup** (création du compte), **Reset Password** (mot de passe oublié),
+     **Reauthentication** (changement de mot de passe, si « Secure password change » est actif).
+
+   Exemple pour « Reset Password » :
+
+   ```html
+   <h2>Onílé : nouveau mot de passe</h2>
+   <p>Votre code : <strong style="font-size:22px;letter-spacing:4px">{{ .Token }}</strong></p>
+   <p>Saisissez-le dans l'application (Synchronisation → Mot de passe oublié). Il expire dans une heure.</p>
+   <p>Vous n'avez rien demandé ? Ignorez cet e-mail : votre mot de passe ne change pas.</p>
+   ```
+
+   Pour envoyer plus de quelques e-mails par heure, configure un SMTP (Authentication → Emails → SMTP Settings) :
+   le service d'e-mails intégré de Supabase est limité et réservé aux essais.
 4. **Project Settings → API** : note
    - `Project URL` → **SUPABASE_URL**
    - `anon public` → **SUPABASE_ANON_KEY**
