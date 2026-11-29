@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
-import { BellRing, Gauge, Power, Share2, Zap } from 'lucide-react-native';
+import { Image, Pressable, View } from 'react-native';
+import { BellRing, Camera, Droplet, Gauge, Power, Share2, Zap } from 'lucide-react-native';
 
 import { ChampDate } from '../../components/ui/ChampDate';
+import { ChampIndex } from '../../components/ui/ChampIndex';
 import { BoutonsContact } from '../../components/ui/Contact';
 import { confirmer, informer } from '../../components/ui/confirmer';
 import { Feuille, useDefilerFeuille } from '../../components/ui/Feuille';
@@ -15,6 +16,7 @@ import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
 import { preparerAvisElectricite, preparerFactureElectricite } from '../../documents';
 import { useApercu } from '../../components/documents/Apercu';
+import { COMPTEURS, formatQuantite, type Compteur } from '../../domain/compteurs';
 import { ajouterJours, calculerAchat, LIBELLES_STOCK, type EtatStock } from '../../domain/electricite';
 import { messageErreur } from '../../domain/erreurs';
 import { aujourdhui, formatDate, formatFCFA, lireMontant, formatHeure } from '../../domain/format';
@@ -25,6 +27,7 @@ import {
   annulerAchat,
   arreterClientElectricite,
   enregistrerReleve,
+  photoDuReleve,
   relevesDuContrat,
   situationElectricite,
   type Achat,
@@ -37,24 +40,42 @@ import { colors } from '../../theme/colors';
 
 export const formatKwh = (kwh: number) => `${String(kwh).replace('.', ',')} kWh`;
 
+/** Icône du compteur : éclair (électricité) ou goutte (eau). */
+export function IconeCompteur({ compteur, size = 18, color }: { compteur: Compteur; size?: number; color: string }) {
+  return compteur === 'eau' ? <Droplet size={size} color={color} /> : <Zap size={size} color={color} />;
+}
+
 export function tonStock(etat: EtatStock): 'succes' | 'attention' | 'erreur' {
   return etat === 'ok' ? 'succes' : etat === 'bas' ? 'attention' : 'erreur';
 }
 
 type Vue = 'detail' | 'vente' | 'releve' | 'avis';
 
-/** Fiche électricité d'un contrat : stock, vente de kWh, relevés et historiques. */
-export function ElectriciteDetail({ contratId, onFermer, onModifie }: { contratId: number | null; onFermer: () => void; onModifie: () => void }) {
+/** Fiche d'un compteur (électricité ou eau) d'un contrat : stock, ventes, relevés et historiques. */
+export function ElectriciteDetail({
+  contratId,
+  onFermer,
+  onModifie,
+  compteur = 'electricite',
+}: {
+  contratId: number | null;
+  onFermer: () => void;
+  onModifie: () => void;
+  compteur?: Compteur;
+}) {
   const [vue, setVue] = useState<Vue>('detail');
   const fermer = () => {
     setVue('detail');
     onFermer();
   };
-  const titres: Record<Vue, string> = { detail: 'Électricité', vente: 'Vendre des kWh', releve: 'Relevé du compteur', avis: 'Avertir le locataire' };
+  const c = COMPTEURS[compteur];
+  const titres: Record<Vue, string> = { detail: c.nom, vente: `Vendre des ${c.unite}`, releve: 'Relevé du compteur', avis: 'Avertir le locataire' };
   return (
     <Feuille ouverte={contratId !== null} onFermer={fermer} titre={titres[vue]}>
       {contratId !== null ? (
         <Contenu
+          key={`${compteur}-${contratId}`}
+          compteur={compteur}
           contratId={contratId}
           vue={vue}
           setVue={setVue}
@@ -76,12 +97,14 @@ interface Donnees {
 }
 
 function Contenu({
+  compteur,
   contratId,
   vue,
   setVue,
   onModifie,
   onArrete,
 }: {
+  compteur: Compteur;
   contratId: number;
   vue: Vue;
   setVue: (v: Vue) => void;
@@ -91,22 +114,40 @@ function Contenu({
   const lire = useCallback(
     async (db: SqlDatabase): Promise<Donnees> => {
       const [situation, achats, releves] = await Promise.all([
-        situationElectricite(db, contratId),
-        achatsDuContrat(db, contratId),
-        relevesDuContrat(db, contratId),
+        situationElectricite(db, contratId, compteur),
+        achatsDuContrat(db, contratId, compteur),
+        relevesDuContrat(db, contratId, compteur),
       ]);
       return { situation, achats, releves };
     },
-    [contratId]
+    [contratId, compteur]
   );
   const { donnees, chargement, rafraichir } = useRessource(lire, { situation: null, achats: [], releves: [] });
   const { situation: s, achats, releves } = donnees;
   const ouvrirApercu = useApercu();
   const [aAnnuler, setAAnnuler] = useState<number | null>(null);
-  useVisiteSi('compteur', VISITES.compteur, vue === 'detail' && s !== null, useDefilerFeuille());
+  const [photo, setPhoto] = useState<{ releveId: number; image: string | null } | null>(null);
+  useVisiteSi('compteur', VISITES.compteur, vue === 'detail' && s !== null && compteur === 'electricite', useDefilerFeuille());
+  const formatKwh = (n: number) => formatQuantite(n, compteur);
+  const d = COMPTEURS[compteur];
+  const voirPhoto = async (releveId: number) => {
+    if (photo?.releveId === releveId) return setPhoto(null);
+    setPhoto({ releveId, image: null });
+    try {
+      setPhoto({ releveId, image: await photoDuReleve(await getDatabase(), releveId) });
+    } catch (error) {
+      setPhoto(null);
+      informer('Photo indisponible', messageErreur(error));
+    }
+  };
 
   if (chargement && !s) return <Chargement />;
-  if (!s) return <Text className="text-muted text-center py-8">Contrat introuvable.</Text>;
+  if (!s)
+    return (
+      <Text className="text-muted text-center py-8">
+        {compteur === 'eau' ? 'L’eau de ce contrat n’est pas suivie au compteur : indiquez le prix du m³ dans les conditions du contrat.' : 'Contrat introuvable.'}
+      </Text>
+    );
 
   const apres = () => {
     rafraichir();
@@ -114,7 +155,16 @@ function Contenu({
   };
 
   if (vue === 'vente') return <FormVente situation={s} onEnregistre={apres} onTerminer={() => setVue('detail')} />;
-  if (vue === 'releve') return <FormReleve situation={s} onEnregistre={() => { apres(); setVue('avis'); }} />;
+  if (vue === 'releve')
+    return (
+      <FormReleve
+        situation={s}
+        onEnregistre={() => {
+          apres();
+          setVue('avis');
+        }}
+      />
+    );
   if (vue === 'avis') return <FormAvis situation={s} onTerminer={() => setVue('detail')} />;
 
   const client = s.type_contrat === 'electricite';
@@ -150,7 +200,7 @@ function Contenu({
         <View className="flex-1">
           <Text className="text-lg font-bold text-ink">{s.locataire_nom}</Text>
           <Text className="text-muted">
-            {s.logement_reference} · {formatFCFA(s.prix_kwh)} / kWh
+            {s.logement_reference} · {formatFCFA(s.prix_kwh)} / {d.unite}
           </Text>
           {client ? <Text className="text-xs text-muted">Client électricité (sans location)</Text> : null}
         </View>
@@ -178,7 +228,7 @@ function Contenu({
         <LigneInfo libelle="Relevé le" valeur={s.dernier_releve_le ? formatDate(s.dernier_releve_le) : 'Index initial du contrat'} />
         <LigneInfo
           libelle="Consommation moyenne"
-          valeur={s.kwh_par_jour !== null ? `${String(s.kwh_par_jour).replace('.', ',')} kWh / jour` : 'Après un premier relevé'}
+          valeur={s.kwh_par_jour !== null ? `${String(s.kwh_par_jour).replace('.', ',')} ${d.unite} / jour` : 'Après un premier relevé'}
         />
         {s.epuisement_estime && s.stock > 0 ? (
           <LigneInfo libelle="Épuisement estimé" valeur={<Text className="font-bold text-ink">{formatDate(s.epuisement_estime)}</Text>} />
@@ -189,7 +239,7 @@ function Contenu({
       </Carte>
 
       <Cible id="compteur.vendre">
-        <Bouton titre="Vendre des kWh" icone={<Zap size={18} color={colors.white} />} onPress={() => setVue('vente')} />
+        <Bouton titre={`Vendre des ${d.unite}`} icone={<IconeCompteur compteur={compteur} color={colors.white} />} onPress={() => setVue('vente')} />
       </Cible>
       <Cible id="compteur.releve">
         <Bouton titre="Saisir un relevé" variante="secondaire" icone={<Gauge size={18} color={colors.primary} />} onPress={() => setVue('releve')} />
@@ -250,7 +300,7 @@ function Contenu({
       <DemandeMotif
         ouverte={aAnnuler !== null}
         titre="Annuler cette vente"
-        explication="Les kWh seront retirés du stock, la facture marquée annulée et l’encaissement retiré de la trésorerie. La trace reste visible."
+        explication={`Les ${d.unite} seront retirés du stock, la facture marquée annulée et l’encaissement retiré de la trésorerie. La trace reste visible.`}
         libelleAction="Annuler la vente"
         onFermer={() => setAAnnuler(null)}
         onValider={async (motif) => {
@@ -260,7 +310,7 @@ function Contenu({
         }}
       />
 
-      {client ? (
+      {client && compteur === 'electricite' ? (
         <Bouton titre="Arrêter le suivi de ce client" variante="danger" icone={<Power size={18} color={colors.danger} />} onPress={arreter} />
       ) : null}
 
@@ -268,12 +318,41 @@ function Contenu({
         <Carte>
           <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Relevés</Text>
           {releves.map((r) => (
-            <LigneInfo
-              key={r.id}
-              libelle={`${formatDate(r.date_releve)} · index ${String(r.nouvel_index).replace('.', ',')}`}
-              valeur={r.motif_correction ? 'Nouveau compteur' : `+${formatKwh(Math.round(r.consommation * 10) / 10)}`}
-            />
+            <View key={r.id}>
+              <LigneInfo
+                libelle={`${formatDate(r.date_releve)} · index ${String(r.nouvel_index).replace('.', ',')}`}
+                valeur={
+                  <View className="flex-row items-center">
+                    {r.a_photo ? (
+                      <Pressable
+                        onPress={() => void voirPhoto(r.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Voir la photo du relevé du ${formatDate(r.date_releve)}`}
+                        hitSlop={10}
+                        className="mr-2"
+                      >
+                        <Camera size={16} color={colors.primary} />
+                      </Pressable>
+                    ) : null}
+                    <Text className="text-ink font-medium">{r.motif_correction ? 'Nouveau compteur' : `+${formatKwh(r.consommation)}`}</Text>
+                  </View>
+                }
+              />
+              {photo?.releveId === r.id ? (
+                photo.image ? (
+                  <Image
+                    source={{ uri: photo.image }}
+                    style={{ width: '100%', aspectRatio: 2.6, borderRadius: 8, marginVertical: 6 }}
+                    resizeMode="contain"
+                    accessibilityLabel={`Photo du compteur, index ${String(r.nouvel_index).replace('.', ',')}`}
+                  />
+                ) : (
+                  <Chargement />
+                )
+              ) : null}
+            </View>
           ))}
+          {releves.some((r) => r.a_photo) ? <Text className="text-muted text-xs pt-2">Touchez l’appareil photo pour revoir la photo du compteur.</Text> : null}
         </Carte>
       ) : null}
     </>
@@ -287,7 +366,11 @@ const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeu
 function FormVente({ situation, onEnregistre, onTerminer }: { situation: SituationElectricite; onEnregistre: () => void; onTerminer: () => void }) {
   const [montant, setMontant] = useState('');
   const [indexActuel, setIndexActuel] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [coupureFinale, setCoupureFinale] = useState<number | null>(null);
+  const compteur = situation.compteur;
+  const d = COMPTEURS[compteur];
+  const formatKwh = (n: number) => formatQuantite(n, compteur);
   const [mode, setMode] = useState<ModePaiement>('especes');
   const [date, setDate] = useState(aujourdhui());
   const [erreur, setErreur] = useState('');
@@ -311,10 +394,10 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
     setErreur('');
     try {
       if (index !== null && index > situation.dernier_index) {
-        await enregistrerReleve(await getDatabase(), { contratId: situation.contrat_id, nouvelIndex: index, date });
+        await enregistrerReleve(await getDatabase(), { contratId: situation.contrat_id, nouvelIndex: index, date, compteur, photo });
       }
       setCoupureFinale(coupureApres);
-      setResultat(await acheterElectricite(await getDatabase(), { contratId: situation.contrat_id, montantRecu: m, mode, date }));
+      setResultat(await acheterElectricite(await getDatabase(), { contratId: situation.contrat_id, montantRecu: m, mode, date, compteur }));
       onEnregistre();
     } catch (error) {
       setErreur(messageErreur(error, 'Enregistrement impossible.'));
@@ -327,7 +410,7 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
     return (
       <>
         <View className="items-center py-2">
-          <Zap size={48} color={colors.accent} />
+          <IconeCompteur compteur={compteur} size={48} color={compteur === 'eau' ? colors.primary : colors.accent} />
           <Text className="text-xl font-bold text-ink mt-2">{formatKwh(resultat.kwh)} ajoutés</Text>
           <Text className="text-muted">Facture {resultat.factureNumero}</Text>
         </View>
@@ -352,21 +435,23 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
   return (
     <>
       <Text className="text-muted">
-        Prix du contrat : {formatFCFA(situation.prix_kwh)} / kWh. La quantité est arrondie à 0,1 kWh inférieur ; la différence est à
-        rendre.
+        Prix du contrat : {formatFCFA(situation.prix_kwh)} / {d.unite}. La quantité est arrondie à 0,1 {d.unite} inférieur ; la différence est
+        à rendre.
       </Text>
       <Champ libelle="Montant reçu (FCFA)" obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" placeholder="2000" />
-      <Champ
+      <ChampIndex
         libelle="Index lu sur le compteur maintenant"
-        value={indexActuel}
-        onChangeText={setIndexActuel}
-        keyboardType="decimal-pad"
+        valeur={indexActuel}
+        onChange={setIndexActuel}
+        compteur={compteur}
+        indexPrecedent={situation.dernier_index}
+        onPhoto={setPhoto}
         placeholder={`Dernier : ${indexTexte(situation.dernier_index)}`}
-        aide="Facultatif, mais conseillé : il enregistre un relevé et rend le calcul de coupure exact."
+        aide="Facultatif, mais conseillé : photographiez ou saisissez l’index ; il enregistre un relevé et rend le calcul de coupure exact."
       />
       {apercu ? (
         <Carte>
-          <LigneInfo libelle="kWh" valeur={formatKwh(apercu.kwh)} />
+          <LigneInfo libelle={d.unite} valeur={formatKwh(apercu.kwh)} />
           {coupureApres !== null ? (
             <LigneInfo libelle="Couper à l’index" valeur={<Text className="font-bold text-danger">{indexTexte(coupureApres)}</Text>} />
           ) : null}
@@ -384,6 +469,9 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
 
 function FormReleve({ situation, onEnregistre }: { situation: SituationElectricite; onEnregistre: () => void }) {
   const [index, setIndex] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const compteur = situation.compteur;
+  const formatKwh = (n: number) => formatQuantite(n, compteur);
   const [date, setDate] = useState(aujourdhui());
   const [nouveauCompteur, setNouveauCompteur] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -395,7 +483,7 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
   const recule = valide && valeur < situation.dernier_index;
 
   const enregistrer = async () => {
-    if (!valide) return setErreur('Indiquez l’index affiché sur le compteur.');
+    if (!valide) return setErreur('Indiquez l’index affiché sur le compteur, ou photographiez-le.');
     setEnCours(true);
     setErreur('');
     try {
@@ -404,6 +492,8 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
         nouvelIndex: valeur,
         date,
         motifCorrection: nouveauCompteur ? 'Changement de compteur' : null,
+        compteur,
+        photo,
       });
       onEnregistre();
     } catch (error) {
@@ -415,7 +505,15 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
   return (
     <>
       <Text className="text-muted">Index précédent : {String(situation.dernier_index).replace('.', ',')}</Text>
-      <Champ libelle="Nouvel index" obligatoire value={index} onChangeText={setIndex} keyboardType="decimal-pad" />
+      <ChampIndex
+        libelle="Nouvel index"
+        obligatoire
+        valeur={index}
+        onChange={setIndex}
+        compteur={compteur}
+        indexPrecedent={situation.dernier_index}
+        onPhoto={setPhoto}
+      />
       {consommation !== null ? (
         <Carte>
           <LigneInfo libelle="Consommation" valeur={formatKwh(consommation)} />
@@ -451,6 +549,7 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
  * la somme due et la date limite avant coupure. Fiche PDF (avec le dessin du compteur) et message WhatsApp.
  */
 function FormAvis({ situation: s, onTerminer }: { situation: SituationElectricite; onTerminer: () => void }) {
+  const formatKwh = (n: number) => formatQuantite(n, s.compteur);
   const [dateLimite, setDateLimite] = useState(ajouterJours(aujourdhui(), 3));
   const ouvrirApercu = useApercu();
   const depasse = s.stock < 0;
@@ -491,7 +590,7 @@ function FormAvis({ situation: s, onTerminer }: { situation: SituationElectricit
       <Bouton
         titre="Voir l’avis et l’envoyer"
         icone={<Share2 size={18} color={colors.white} />}
-        onPress={() => ouvrirApercu(() => preparerAvisElectricite(s.contrat_id, dateLimite))}
+        onPress={() => ouvrirApercu(() => preparerAvisElectricite(s.contrat_id, dateLimite, s.compteur))}
       />
       <Text className="text-muted text-xs text-center">
         L’avis contient un dessin du compteur. Vous pourrez l’envoyer sur WhatsApp avec un message déjà rédigé, ou le partager en PDF.

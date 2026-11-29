@@ -91,7 +91,7 @@ export const VISITES = v({
   ],
   compteur: [
     { cible: 'compteur.vendre', titre: 'Vendre des kWh', texte: 'Saisissez le montant reçu : les kWh, le nouvel index de coupure et la facture sont calculés.' },
-    { cible: 'compteur.releve', titre: 'Relevé du compteur', texte: 'Notez l’index affiché sur le compteur : la consommation est déduite du stock.' },
+    { cible: 'compteur.releve', titre: 'Relevé du compteur', texte: 'Photographiez le compteur (bouton appareil photo) : l’index est lu tout seul, sans la partie après la virgule. Vérifiez-le, la consommation est déduite du stock.', nouveau: true },
     {
       cible: 'compteur.avertir',
       titre: 'Avertir la personne',

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { ChampDate } from '../../components/ui/ChampDate';
+import { ChampIndex } from '../../components/ui/ChampIndex';
 import { Feuille } from '../../components/ui/Feuille';
 import { Bouton, Champ, Chargement, Choix } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
@@ -14,6 +15,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { listerLogements, type LogementAvecOccupant } from '../../repositories/logementRepository';
 import { entrerLocataire } from '../../repositories/locataireRepository';
 import { lireParametreNombre } from '../../repositories/parametresRepository';
+import { ChargesEditeur, lireFrais, type LigneFrais } from './ChargesEditeur';
 
 interface Props {
   ouverte: boolean;
@@ -35,19 +37,21 @@ export function EntreeLocataireForm({ ouverte, onFermer, logementId, onEnregistr
 interface Contexte {
   logementsLibres: LogementAvecOccupant[];
   prixKwh: number;
+  prixM3: number;
   jourEcheance: number;
 }
 
 const lireContexte = async (db: SqlDatabase): Promise<Contexte> => {
-  const [logements, prixKwh, jourEcheance] = await Promise.all([
+  const [logements, prixKwh, prixM3, jourEcheance] = await Promise.all([
     listerLogements(db),
     lireParametreNombre(db, 'prix_kwh_defaut'),
+    lireParametreNombre(db, 'prix_m3_defaut'),
     lireParametreNombre(db, 'jour_echeance_defaut'),
   ]);
-  return { logementsLibres: logements.filter((l) => l.contrat_id === null), prixKwh, jourEcheance };
+  return { logementsLibres: logements.filter((l) => l.contrat_id === null), prixKwh, prixM3, jourEcheance };
 };
 
-const CONTEXTE_VIDE: Contexte = { logementsLibres: [], prixKwh: 250, jourEcheance: 5 };
+const CONTEXTE_VIDE: Contexte = { logementsLibres: [], prixKwh: 250, prixM3: 600, jourEcheance: 5 };
 
 function Formulaire({ logementInitial, onEnregistre }: { logementInitial: number | null; onEnregistre: (id: number) => void }) {
   const { donnees: ctx, chargement } = useRessource(lireContexte, CONTEXTE_VIDE);
@@ -81,6 +85,10 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
   const [prixKwh, setPrixKwh] = useState(String(ctx.prixKwh));
   const [jour, setJour] = useState(String(jourEcheanceParDefaut(aujourdhui())));
   const [releve, setReleve] = useState('');
+  const [frais, setFrais] = useState<LigneFrais[]>([]);
+  const [eau, setEau] = useState<'sans' | 'compteur'>('sans');
+  const [prixM3, setPrixM3] = useState(String(ctx.prixM3));
+  const [releveEau, setReleveEau] = useState('');
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [erreurGenerale, setErreurGenerale] = useState('');
   const [enCours, setEnCours] = useState(false);
@@ -108,7 +116,10 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
       prixKwh: lireMontant(prixKwh),
       jour: lireMontant(jour),
       releve: releve.trim() === '' ? 0 : Number(releve.replace(',', '.')),
+      prixM3: eau === 'compteur' ? lireMontant(prixM3) : null,
+      releveEau: releveEau.trim() === '' ? 0 : Number(releveEau.replace(',', '.')),
     };
+    const lecture = lireFrais(frais);
     const e: Record<string, string> = {};
     if (!nom.trim()) e.nom = 'Indiquez le nom du locataire.';
     if (logementId === null) e.logement = 'Choisissez le logement.';
@@ -120,8 +131,11 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
     if (!montants.prixKwh) e.prixKwh = 'Prix en FCFA, supérieur à 0.';
     if (montants.jour === null || montants.jour < 1 || montants.jour > 28) e.jour = 'Un jour entre 1 et 28.';
     if (!Number.isFinite(montants.releve) || montants.releve < 0) e.releve = 'Index du compteur invalide.';
+    if (eau === 'compteur' && !montants.prixM3) e.prixM3 = 'Prix en FCFA, supérieur à 0.';
+    if (eau === 'compteur' && (!Number.isFinite(montants.releveEau) || montants.releveEau < 0)) e.releveEau = 'Index du compteur invalide.';
+    if ('erreur' in lecture) e.frais = lecture.erreur;
     setErreurs(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length || 'erreur' in lecture) return;
 
     setEnCours(true);
     setErreurGenerale('');
@@ -140,6 +154,9 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
           prix_kwh: montants.prixKwh!,
           jour_echeance: montants.jour!,
           releve_initial: montants.releve,
+          charges: lecture.charges,
+          prix_m3: montants.prixM3,
+          releve_initial_eau: montants.releveEau,
         }
       );
       onEnregistre(locataireId);
@@ -210,17 +227,45 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
         <View className="flex-1">
           <Champ libelle="Prix du kWh (FCFA)" value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" erreur={erreurs.prixKwh} />
         </View>
-        <View className="flex-1">
-          <Champ
-            libelle="Relevé du compteur"
-            value={releve}
-            onChangeText={setReleve}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            erreur={erreurs.releve}
-          />
-        </View>
       </View>
+      <ChampIndex
+        libelle="Index du compteur d’électricité"
+        valeur={releve}
+        onChange={setReleve}
+        compteur="electricite"
+        indexPrecedent={null}
+        placeholder="0"
+        erreur={erreurs.releve}
+      />
+
+      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Frais en plus du loyer</Text>
+      <ChargesEditeur lignes={frais} onChange={setFrais} />
+      {erreurs.frais ? <Text className="text-danger text-xs">{erreurs.frais}</Text> : null}
+
+      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Eau</Text>
+      <Choix
+        libelle=""
+        options={[
+          { valeur: 'sans', libelle: 'Sans compteur', detail: 'Rien, ou forfait dans les frais' },
+          { valeur: 'compteur', libelle: 'Au compteur', detail: 'Comme l’électricité' },
+        ]}
+        valeur={eau}
+        onChange={setEau}
+      />
+      {eau === 'compteur' ? (
+        <>
+          <Champ libelle="Prix du m³ (FCFA)" value={prixM3} onChangeText={setPrixM3} keyboardType="number-pad" erreur={erreurs.prixM3} />
+          <ChampIndex
+            libelle="Index du compteur d’eau"
+            valeur={releveEau}
+            onChange={setReleveEau}
+            compteur="eau"
+            indexPrecedent={null}
+            placeholder="0"
+            erreur={erreurs.releveEau}
+          />
+        </>
+      ) : null}
       <PremierLoyer dateEntree={dateEntree} jour={jour} />
       {erreurGenerale ? <Text className="text-danger text-center">{erreurGenerale}</Text> : null}
       <Bouton titre="Enregistrer l’entrée" onPress={enregistrer} chargement={enCours} />

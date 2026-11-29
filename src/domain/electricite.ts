@@ -1,4 +1,5 @@
-/** Règles de l'électricité prépayée (cahier des charges, section 7). */
+/** Règles de l'électricité prépayée (cahier des charges, section 7), appliquées aussi au compteur d'eau. */
+import type { Compteur } from './compteurs';
 
 /** Arrondi à 0,1 kWh près. */
 export const arrondiKwh = (kwh: number) => Math.round(kwh * 10) / 10;
@@ -71,6 +72,8 @@ export { ajouterJours };
 export type CasAvis = 'credit' | 'bientot' | 'epuise' | 'depasse';
 
 export interface AvisElectricite {
+  /** Compteur concerné (électricité par défaut). */
+  compteur: Compteur;
   cas: CasAvis;
   /** Index relevé le plus récent. */
   indexActuel: number;
@@ -94,7 +97,7 @@ export interface AvisElectricite {
  * (avec la somme due pour les kWh consommés sans crédit et la date limite avant coupure).
  */
 export function avisElectricite(
-  s: { stock: number; dernier_index: number; index_coupure: number; prix_kwh: number; epuisement_estime: string | null },
+  s: { stock: number; dernier_index: number; index_coupure: number; prix_kwh: number; epuisement_estime: string | null; compteur?: Compteur },
   seuilBas: number,
   dateLimite: string
 ): AvisElectricite {
@@ -102,6 +105,7 @@ export function avisElectricite(
   const cas: CasAvis = stock < 0 ? 'depasse' : stock === 0 ? 'epuise' : stock < seuilBas ? 'bientot' : 'credit';
   const depasseKwh = stock < 0 ? arrondiKwh(-stock) : 0;
   return {
+    compteur: s.compteur ?? 'electricite',
     cas,
     indexActuel: arrondiKwh(s.dernier_index),
     indexCoupure: arrondiKwh(s.index_coupure),

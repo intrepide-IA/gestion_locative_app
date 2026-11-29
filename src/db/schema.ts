@@ -351,6 +351,52 @@ ALTER TABLE contrats ADD COLUMN type TEXT NOT NULL DEFAULT 'bail' CHECK (type IN
 ALTER TABLE logements ADD COLUMN usage TEXT NOT NULL DEFAULT 'location' CHECK (usage IN ('location', 'electricite'));
 `;
 
+/**
+ * V9 : frais en plus du loyer et eau au compteur.
+ * - Frais fixes mensuels d'un contrat (poubelle, gardiennage, eau au forfait…), chacun avec sa caution
+ *   facultative. `contrats.charges_mensuelles` et `contrats.caution_charges` en gardent les totaux.
+ * - À partir de V9, `echeances.toilettes` contient toutes les charges du mois (toilettes + frais) : la
+ *   contrainte montant_du = loyer + toilettes reste vraie, et `echeance_charges` garde le détail des frais.
+ * - Eau au compteur gérée comme l'électricité : prix du m³, index initial, ventes (`achats_electricite.compteur`).
+ * - Photo du compteur jointe au relevé (preuve en cas de désaccord).
+ */
+const V9 = `
+CREATE TABLE charges_contrat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  contrat_id INTEGER NOT NULL REFERENCES contrats (id) ON DELETE CASCADE,
+  libelle TEXT NOT NULL CHECK (length(trim(libelle)) > 0),
+  montant INTEGER NOT NULL DEFAULT 0 CHECK (montant >= 0),
+  caution INTEGER NOT NULL DEFAULT 0 CHECK (caution >= 0),
+  ordre INTEGER NOT NULL DEFAULT 0,
+  cree_le TEXT NOT NULL,
+  UNIQUE (contrat_id, libelle)
+);
+
+CREATE TABLE echeance_charges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  echeance_id INTEGER NOT NULL REFERENCES echeances (id) ON DELETE CASCADE,
+  libelle TEXT NOT NULL,
+  montant INTEGER NOT NULL CHECK (montant > 0),
+  UNIQUE (echeance_id, libelle)
+);
+
+ALTER TABLE contrats ADD COLUMN charges_mensuelles INTEGER NOT NULL DEFAULT 0 CHECK (charges_mensuelles >= 0);
+ALTER TABLE contrats ADD COLUMN caution_charges INTEGER NOT NULL DEFAULT 0 CHECK (caution_charges >= 0);
+ALTER TABLE contrats ADD COLUMN prix_m3 INTEGER CHECK (prix_m3 IS NULL OR prix_m3 > 0);
+ALTER TABLE contrats ADD COLUMN releve_initial_eau REAL NOT NULL DEFAULT 0 CHECK (releve_initial_eau >= 0);
+
+ALTER TABLE achats_electricite ADD COLUMN compteur TEXT NOT NULL DEFAULT 'electricite' CHECK (compteur IN ('electricite', 'eau'));
+CREATE INDEX achats_contrat ON achats_electricite (contrat_id, compteur);
+
+ALTER TABLE releves ADD COLUMN photo TEXT;
+
+INSERT OR IGNORE INTO parametres (cle, valeur) VALUES
+  ('prix_m3_defaut', '600'),
+  ('seuil_m3_bas', '1'),
+  ('decimales_electricite', '1'),
+  ('decimales_eau', '3');
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -360,6 +406,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 6, description: 'Cautions électricité et eau', sql: V6 },
   { version: 7, description: 'Journal des corrections', sql: V7 },
   { version: 8, description: 'Clients électricité seule', sql: V8 },
+  { version: 9, description: 'Frais en plus du loyer, eau au compteur, photo des relevés', sql: V9 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -3,6 +3,7 @@
  * Toutes les valeurs saisies sont échappées avant insertion (cahier des charges NF-10).
  */
 import { formatDate, formatDateHeure, formatFCFA, formatMois } from '../domain/format';
+import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import type { AvisElectricite, CasAvis } from '../domain/electricite';
 import { colors } from '../theme/colors';
 
@@ -63,7 +64,10 @@ export interface DonneesFacture {
   periode: { annee: number; mois: number };
   dateEcheance: string;
   loyer: number;
+  /** Charges du mois (toilettes + frais). */
   toilettes: number;
+  /** Détail des charges ; absent : une seule ligne « Contribution toilettes ». */
+  charges?: { libelle: string; montant: number }[];
   montant: number;
   regle: number;
   annulee: boolean;
@@ -172,7 +176,9 @@ export function htmlFacture(d: DonneesFacture): string {
   const corps = `<div class="bloc"><h2>Facture</h2>Période : <b>${echapper(moisCapitalise(d.periode.annee, d.periode.mois))}</b><br>Émise le ${formatDateHeure(d.dateEmission)}<br>Échéance : <b>${formatDate(d.dateEcheance)}</b></div><!--blocs-->
 <table><thead><tr><th>Désignation</th><th class="num">Montant</th></tr></thead><tbody>
   <tr><td>Loyer</td><td class="num">${formatFCFA(d.loyer)}</td></tr>
-  ${d.toilettes > 0 ? `<tr><td>Contribution toilettes</td><td class="num">${formatFCFA(d.toilettes)}</td></tr>` : ''}
+  ${(d.charges ?? (d.toilettes > 0 ? [{ libelle: 'Toilettes', montant: d.toilettes }] : []))
+    .map((c) => `<tr><td>${c.libelle === 'Toilettes' ? 'Contribution toilettes' : echapper(c.libelle)}</td><td class="num">${formatFCFA(c.montant)}</td></tr>`)
+    .join('')}
 </tbody></table>
 <table class="totaux">
   <tr class="grand"><td>Total dû</td><td class="num">${formatFCFA(d.montant)}</td></tr>
@@ -184,6 +190,8 @@ export function htmlFacture(d: DonneesFacture): string {
 }
 
 export interface DonneesFactureElectricite {
+  /** Compteur vendu (électricité par défaut). */
+  compteur?: Compteur;
   numero: string;
   date: string;
   /** Horodatage de l'enregistrement (ISO), pour l'heure. */
@@ -203,22 +211,23 @@ export interface DonneesFactureElectricite {
   destinataire: Destinataire;
 }
 
-const formatKwh = (kwh: number) => `${String(kwh).replace('.', ',')} kWh`;
 const formatIndex = (index: number) => String(index).replace('.', ',');
 
 export function htmlFactureElectricite(d: DonneesFactureElectricite): string {
-  const corps = `<div class="bloc"><h2>Électricité prépayée</h2>Date : <b>${formatDate(d.date)}</b><br>Enregistrée le ${formatDateHeure(d.enregistreLe)}<br>Mode : ${echapper(d.mode)}<br>Statut : ${
+  const c = COMPTEURS[d.compteur ?? 'electricite'];
+  const formatKwh = (n: number) => `${formatIndex(n)} ${c.unite}`;
+  const corps = `<div class="bloc"><h2>${c.nom} prépayée</h2>Date : <b>${formatDate(d.date)}</b><br>Enregistrée le ${formatDateHeure(d.enregistreLe)}<br>Mode : ${echapper(d.mode)}<br>Statut : ${
     d.annulee ? 'Annulée' : 'Payée'
   }</div><!--blocs-->
 <table><thead><tr><th>Désignation</th><th class="num">Quantité</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>
-  <tr><td>Électricité prépayée</td><td class="num">${formatKwh(d.kwh)}</td><td class="num">${formatFCFA(d.prixKwh)} / kWh</td><td class="num">${formatFCFA(
+  <tr><td>${c.nom} prépayée</td><td class="num">${formatKwh(d.kwh)}</td><td class="num">${formatFCFA(d.prixKwh)} / ${c.unite}</td><td class="num">${formatFCFA(
     d.montantFacture
   )}</td></tr>
 </tbody></table>
 <table class="totaux">
   <tr class="grand"><td>Total facturé</td><td class="num">${formatFCFA(d.montantFacture)}</td></tr>
   <tr><td>Montant reçu</td><td class="num">${formatFCFA(d.montantRecu)}</td></tr>
-  ${d.ecart > 0 ? `<tr><td>Rendu (arrondi à 0,1 kWh)</td><td class="num">${formatFCFA(d.ecart)}</td></tr>` : ''}
+  ${d.ecart > 0 ? `<tr><td>Rendu (arrondi à 0,1 ${c.unite})</td><td class="num">${formatFCFA(d.ecart)}</td></tr>` : ''}
 </table>
 ${
   d.indexAchat !== null && d.indexCoupure !== null
@@ -231,7 +240,7 @@ ${
         } ${formatKwh(Math.abs(Math.round((d.indexCoupure - d.indexAchat - d.kwh) * 10) / 10))}</td></tr>`
       : ''
   }
-  <tr><td>kWh achetés</td><td class="num">+ ${formatKwh(d.kwh)}</td></tr>
+  <tr><td>${c.unite} achetés</td><td class="num">+ ${formatKwh(d.kwh)}</td></tr>
   <tr class="coupure"><td><b>Le crédit expire à l’index</b> (coupure du compteur)</td><td class="num"><b>${formatIndex(d.indexCoupure)}</b></td></tr>
 </tbody></table>
 <p class="muted" style="margin-top:8px">L’index de coupure tient compte du crédit qui restait avant cet achat.</p>`
@@ -258,16 +267,16 @@ const TONS_AVIS: Record<CasAvis, { fond: string; texte: string; titre: string }>
 };
 
 /** Dessin du compteur : écran avec l'index actuel, voyant de la couleur de la situation. */
-function dessinCompteur(indexActuel: number, couleur: string): string {
+function dessinCompteur(indexActuel: number, couleur: string, unite: string): string {
   const chiffres = formatIndex(indexActuel);
   return `<svg width="190" height="230" viewBox="0 0 190 230" role="img" aria-label="Compteur à l’index ${echapper(chiffres)}">
   <rect x="5" y="5" width="180" height="220" rx="18" fill="#F4F1EA" stroke="${colors.ink}" stroke-width="4"/>
   <text x="95" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="${colors.muted}" font-family="Arial">COMPTEUR</text>
   <rect x="22" y="52" width="146" height="58" rx="8" fill="#1F2A24"/>
   <text x="95" y="92" text-anchor="middle" font-size="28" font-weight="700" fill="#9BF2C4" font-family="Courier New, monospace">${echapper(chiffres)}</text>
-  <text x="95" y="130" text-anchor="middle" font-size="12" fill="${colors.muted}" font-family="Arial">kWh</text>
+  <text x="95" y="130" text-anchor="middle" font-size="12" fill="${colors.muted}" font-family="Arial">${unite}</text>
   <circle cx="95" cy="168" r="18" fill="${couleur}" stroke="${colors.ink}" stroke-width="3"/>
-  <path d="M99 154 86 171h9l-4 13 13-18h-9z" fill="#fff"/>
+  ${unite === 'm³' ? '<path d="M95 153c-5 7-10 12-10 18a10 10 0 0 0 20 0c0-6-5-11-10-18z" fill="#fff"/>' : '<path d="M99 154 86 171h9l-4 13 13-18h-9z" fill="#fff"/>'}
   <rect x="40" y="200" width="110" height="8" rx="4" fill="${colors.border}"/>
 </svg>`;
 }
@@ -275,6 +284,8 @@ function dessinCompteur(indexActuel: number, couleur: string): string {
 /** Avis au locataire : où en est son compteur, quand il sera coupé, ou ce qu'il doit s'il a dépassé. */
 export function htmlAvisElectricite(d: DonneesAvisElectricite): string {
   const a = d.avis;
+  const c = COMPTEURS[a.compteur ?? 'electricite'];
+  const formatKwh = (n: number) => `${formatIndex(n)} ${c.unite}`;
   const ton = TONS_AVIS[a.cas];
   const depart = d.indexDepart !== null && d.indexDepart < a.indexCoupure ? d.indexDepart : null;
   const enCours = a.cas === 'credit' || a.cas === 'bientot';
@@ -293,13 +304,13 @@ export function htmlAvisElectricite(d: DonneesAvisElectricite): string {
     a.cas === 'depasse'
       ? `<table class="totaux"><tr class="grand"><td>Montant à régler</td><td class="num">${formatFCFA(a.montantDu)}</td></tr>
   <tr><td>Avant le</td><td class="num"><b>${formatDate(a.dateLimite!)}</b></td></tr></table>
-<p style="color:${colors.danger};font-weight:700;margin-top:14px">Sans règlement à cette date, le courant sera coupé.</p>`
+<p style="color:${colors.danger};font-weight:700;margin-top:14px">Sans règlement à cette date, ${c.coupure} sera coupé${c.coupure === 'l’eau' ? 'e' : ''}.</p>`
       : a.cas === 'epuise'
-        ? `<p style="color:${colors.danger};font-weight:700;margin-top:14px">Merci de recharger avant le ${formatDate(a.dateLimite!)} : sans recharge, le courant sera coupé.</p>`
+        ? `<p style="color:${colors.danger};font-weight:700;margin-top:14px">Merci de recharger avant le ${formatDate(a.dateLimite!)} : sans recharge, ${c.coupure} sera coupé${c.coupure === 'l’eau' ? 'e' : ''}.</p>`
         : `<p class="muted" style="margin-top:14px">Pensez à recharger avant l’index de coupure pour ne pas être coupé.</p>`;
-  const corps = `<div class="bloc"><h2>Avis d’électricité</h2>Date : <b>${formatDate(d.date)}</b><br>Prix : ${formatFCFA(a.prixKwh)} / kWh</div><!--blocs-->
+  const corps = `<div class="bloc"><h2>Avis ${c.de}</h2>Date : <b>${formatDate(d.date)}</b><br>Prix : ${formatFCFA(a.prixKwh)} / ${c.unite}</div><!--blocs-->
 <div style="display:flex;gap:22px;align-items:center;margin-top:6px">
-  ${dessinCompteur(a.indexActuel, ton.fond)}
+  ${dessinCompteur(a.indexActuel, ton.fond, c.unite)}
   <div style="flex:1">
     <div style="background:${ton.fond};color:${ton.texte};border-radius:12px;padding:12px 16px;font-size:18px;font-weight:800">${ton.titre}</div>
     <p style="font-size:14px;line-height:1.55;margin:12px 0">${message}</p>
@@ -316,5 +327,5 @@ export function htmlAvisElectricite(d: DonneesAvisElectricite): string {
   ${a.depasseKwh > 0 ? `<tr><td>Consommé sans crédit</td><td class="num">${formatKwh(a.depasseKwh)}</td></tr>` : ''}
 </tbody></table>
 ${fin}`;
-  return page('AVIS', '', corps, d, undefined, `Électricité · ${formatDate(d.date)}`);
+  return page('AVIS', '', corps, d, undefined, `${c.nom} · ${formatDate(d.date)}`);
 }

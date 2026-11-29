@@ -40,7 +40,7 @@ export interface DonneesLogement {
 
 const SELECT_AVEC_OCCUPANT = `
   SELECT l.*, c.id AS contrat_id, c.locataire_id, t.nom_complet AS locataire_nom, t.telephone AS locataire_telephone,
-         c.loyer AS loyer_contrat, c.toilettes AS toilettes_contrat
+         c.loyer AS loyer_contrat, c.toilettes + c.charges_mensuelles AS toilettes_contrat
   FROM logements l
   LEFT JOIN contrats c ON c.logement_id = l.id AND c.statut = 'actif'
   LEFT JOIN locataires t ON t.id = c.locataire_id`;

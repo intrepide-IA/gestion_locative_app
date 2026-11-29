@@ -1,8 +1,10 @@
 /**
- * Électricité prépayée : ventes de kWh, relevés de compteur et stock par contrat.
- * Le stock n'est pas stocké : stock = kWh achetés (non annulés) − consommation relevée.
+ * Compteurs prépayés (électricité en kWh, eau en m³) : ventes, relevés et stock par contrat.
+ * Le stock n'est pas stocké : stock = quantité achetée (non annulée) − consommation relevée.
+ * Les deux compteurs partagent les mêmes tables (`achats_electricite.compteur`, `releves.compteur`).
  */
 import type { SqlDatabase } from '../db/types';
+import { COMPTEURS, estCompteur, type Compteur } from '../domain/compteurs';
 import { arrondiKwh, calculerAchat, estimerEpuisement, etatStock, type EtatStock } from '../domain/electricite';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { terminerContrat } from './locataireRepository';
@@ -11,6 +13,7 @@ import { prochainNumero } from './numerotation';
 import { lireParametreNombre } from './parametresRepository';
 
 export interface SituationElectricite {
+  compteur: Compteur;
   contrat_id: number;
   locataire_id: number;
   locataire_nom: string;
@@ -18,6 +21,7 @@ export interface SituationElectricite {
   logement_reference: string;
   /** « bail » : locataire ; « electricite » : client qui achète seulement l'électricité. */
   type_contrat: 'bail' | 'electricite';
+  /** Prix de l'unité du compteur : kWh pour l'électricité, m³ pour l'eau. */
   prix_kwh: number;
   releve_initial: number;
   achetes: number;
@@ -58,19 +62,27 @@ export interface Releve {
   nouvel_index: number;
   consommation: number;
   motif_correction: string | null;
+  /** 1 si une photo du compteur accompagne le relevé (chargée à part : photoDuReleve). */
+  a_photo: 0 | 1;
 }
 
-const SELECT_SITUATION = `
-  SELECT c.id AS contrat_id, c.locataire_id, t.nom_complet AS locataire_nom, t.telephone AS locataire_telephone,
+/** Requête de situation d'un compteur. `compteur` vient d'une liste fermée : il n'est jamais saisi. */
+function selectSituation(compteur: Compteur): string {
+  if (!estCompteur(compteur)) throw new ErreurMetier('Compteur inconnu.');
+  const eau = compteur === 'eau';
+  return `
+  SELECT '${compteur}' AS compteur, c.id AS contrat_id, c.locataire_id, t.nom_complet AS locataire_nom, t.telephone AS locataire_telephone,
          l.reference AS logement_reference, c.type AS type_contrat,
-         c.prix_kwh, c.releve_initial, c.date_debut,
-         COALESCE((SELECT SUM(kwh) FROM achats_electricite WHERE contrat_id = c.id AND annule_le IS NULL), 0) AS achetes,
-         COALESCE((SELECT SUM(consommation) FROM releves WHERE contrat_id = c.id AND compteur = 'electricite'), 0) AS consommes,
-         COALESCE((SELECT nouvel_index FROM releves WHERE contrat_id = c.id AND compteur = 'electricite'
-                   ORDER BY date_releve DESC, id DESC LIMIT 1), c.releve_initial) AS dernier_index,
-         (SELECT date_releve FROM releves WHERE contrat_id = c.id AND compteur = 'electricite'
+         ${eau ? 'c.prix_m3' : 'c.prix_kwh'} AS prix_kwh, ${eau ? 'c.releve_initial_eau' : 'c.releve_initial'} AS releve_initial, c.date_debut,
+         COALESCE((SELECT SUM(kwh) FROM achats_electricite WHERE contrat_id = c.id AND compteur = '${compteur}' AND annule_le IS NULL), 0) AS achetes,
+         COALESCE((SELECT SUM(consommation) FROM releves WHERE contrat_id = c.id AND compteur = '${compteur}'), 0) AS consommes,
+         COALESCE((SELECT nouvel_index FROM releves WHERE contrat_id = c.id AND compteur = '${compteur}'
+                   ORDER BY date_releve DESC, id DESC LIMIT 1), ${eau ? 'c.releve_initial_eau' : 'c.releve_initial'}) AS dernier_index,
+         (SELECT date_releve FROM releves WHERE contrat_id = c.id AND compteur = '${compteur}'
             ORDER BY date_releve DESC, id DESC LIMIT 1) AS dernier_releve_le
-  FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id`;
+  FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
+  WHERE ${eau ? 'c.prix_m3 IS NOT NULL' : '1 = 1'}`;
+}
 
 type Ligne = Omit<SituationElectricite, 'stock' | 'etat' | 'index_coupure' | 'kwh_par_jour' | 'epuisement_estime'>;
 
@@ -91,33 +103,40 @@ const completer = (seuil: number) => (l: Ligne): SituationElectricite => {
   };
 };
 
-/** Situation électrique des contrats actifs, les plus urgents d'abord. */
-export async function listerSituationsElectricite(db: SqlDatabase): Promise<SituationElectricite[]> {
-  const seuil = await lireParametreNombre(db, 'seuil_kwh_bas');
-  const lignes = await db.all<Ligne>(`${SELECT_SITUATION} WHERE c.statut = 'actif' ORDER BY l.reference COLLATE NOCASE`);
+/** Situation des compteurs (électricité par défaut, ou eau) des contrats actifs, les plus urgents d'abord. */
+export async function listerSituationsElectricite(db: SqlDatabase, compteur: Compteur = 'electricite'): Promise<SituationElectricite[]> {
+  const seuil = await lireParametreNombre(db, COMPTEURS[compteur].parametres.seuil);
+  const lignes = await db.all<Ligne>(`${selectSituation(compteur)} AND c.statut = 'actif' ORDER BY l.reference COLLATE NOCASE`);
   const ordre: Record<EtatStock, number> = { deficit: 0, epuise: 1, bas: 2, ok: 3 };
   return lignes.map(completer(seuil)).sort((a, b) => ordre[a.etat] - ordre[b.etat]);
 }
 
-export async function situationElectricite(db: SqlDatabase, contratId: number): Promise<SituationElectricite | null> {
-  const seuil = await lireParametreNombre(db, 'seuil_kwh_bas');
-  const ligne = await db.get<Ligne>(`${SELECT_SITUATION} WHERE c.id = ?`, [contratId]);
+/** Situation d'un compteur du contrat ; null si le contrat n'existe pas (ou n'a pas de compteur d'eau). */
+export async function situationElectricite(db: SqlDatabase, contratId: number, compteur: Compteur = 'electricite'): Promise<SituationElectricite | null> {
+  const seuil = await lireParametreNombre(db, COMPTEURS[compteur].parametres.seuil);
+  const ligne = await db.get<Ligne>(`${selectSituation(compteur)} AND c.id = ?`, [contratId]);
   return ligne ? completer(seuil)(ligne) : null;
 }
 
-export async function achatsDuContrat(db: SqlDatabase, contratId: number): Promise<Achat[]> {
+export async function achatsDuContrat(db: SqlDatabase, contratId: number, compteur: Compteur = 'electricite'): Promise<Achat[]> {
   return db.all<Achat>(
     `SELECT a.*, (SELECT numero FROM factures f WHERE f.achat_electricite_id = a.id ORDER BY f.id DESC LIMIT 1) AS facture_numero
-     FROM achats_electricite a WHERE a.contrat_id = ? ORDER BY a.date_achat DESC, a.id DESC`,
-    [contratId]
+     FROM achats_electricite a WHERE a.contrat_id = ? AND a.compteur = ? ORDER BY a.date_achat DESC, a.id DESC`,
+    [contratId, compteur]
   );
 }
 
-export async function relevesDuContrat(db: SqlDatabase, contratId: number): Promise<Releve[]> {
+export async function relevesDuContrat(db: SqlDatabase, contratId: number, compteur: Compteur = 'electricite'): Promise<Releve[]> {
   return db.all<Releve>(
-    "SELECT id, date_releve, ancien_index, nouvel_index, consommation, motif_correction FROM releves WHERE contrat_id = ? AND compteur = 'electricite' ORDER BY date_releve DESC, id DESC",
-    [contratId]
+    `SELECT id, date_releve, ancien_index, nouvel_index, consommation, motif_correction, (photo IS NOT NULL) AS a_photo
+     FROM releves WHERE contrat_id = ? AND compteur = ? ORDER BY date_releve DESC, id DESC`,
+    [contratId, compteur]
   );
+}
+
+/** Photo du compteur prise lors d'un relevé (image « data: »), ou null. */
+export async function photoDuReleve(db: SqlDatabase, releveId: number): Promise<string | null> {
+  return (await db.get<{ photo: string | null }>('SELECT photo FROM releves WHERE id = ?', [releveId]))?.photo ?? null;
 }
 
 export interface ResultatAchat {
@@ -138,46 +157,51 @@ export interface ResultatAchat {
  */
 export async function acheterElectricite(
   db: SqlDatabase,
-  achat: { contratId: number; montantRecu: number; mode: ModePaiement; date: string },
+  achat: { contratId: number; montantRecu: number; mode: ModePaiement; date: string; compteur?: Compteur },
   maintenant = new Date().toISOString()
 ): Promise<ResultatAchat> {
   const montant = exigerMontant(achat.montantRecu, 'Montant', { strictementPositif: true });
   const date = exigerDate(achat.date, 'Date');
   if (!(achat.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+  const compteur = achat.compteur ?? 'electricite';
+  if (!estCompteur(compteur)) throw new ErreurMetier('Compteur inconnu.');
+  const d = COMPTEURS[compteur];
 
   return db.transaction(async (tx) => {
-    const contrat = await tx.get<{ prix_kwh: number; locataire_id: number; statut: string }>(
-      'SELECT prix_kwh, locataire_id, statut FROM contrats WHERE id = ?',
+    const contrat = await tx.get<{ prix: number | null; locataire_id: number; statut: string }>(
+      `SELECT ${compteur === 'eau' ? 'prix_m3' : 'prix_kwh'} AS prix, locataire_id, statut FROM contrats WHERE id = ?`,
       [achat.contratId]
     );
     if (!contrat) throw new ErreurMetier('Contrat introuvable.');
     if (contrat.statut !== 'actif') throw new ErreurMetier('Ce contrat est terminé.');
-    const calcul = calculerAchat(montant, contrat.prix_kwh);
+    if (!contrat.prix) throw new ErreurMetier('Ce contrat n’a pas de compteur d’eau : indiquez d’abord le prix du m³.');
+    const calcul = calculerAchat(montant, contrat.prix);
     if (calcul.kwh <= 0) {
-      throw new ErreurMetier(`Montant insuffisant : il faut au moins ${Math.ceil(contrat.prix_kwh / 10)} FCFA pour 0,1 kWh.`);
+      throw new ErreurMetier(`Montant insuffisant : il faut au moins ${Math.ceil(contrat.prix / 10)} FCFA pour 0,1 ${d.unite}.`);
     }
 
     // Index lu au dernier relevé (enregistré juste avant la vente s'il a été saisi) et crédit restant.
-    const avant = await tx.get<Ligne>(`${SELECT_SITUATION} WHERE c.id = ?`, [achat.contratId]);
+    const avant = await tx.get<Ligne>(`${selectSituation(compteur)} AND c.id = ?`, [achat.contratId]);
     const indexAchat = arrondiKwh(avant?.dernier_index ?? 0);
     const reste = arrondiKwh((avant?.achetes ?? 0) - (avant?.consommes ?? 0));
     const indexCoupure = arrondiKwh(indexAchat + reste + calcul.kwh);
 
     const { lastInsertRowId: achatId } = await tx.run(
-      `INSERT INTO achats_electricite (contrat_id, date_achat, montant_recu, prix_kwh, kwh, montant_facture, ecart_arrondi, mode, index_achat, index_coupure, cree_le)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [achat.contratId, date, montant, contrat.prix_kwh, calcul.kwh, calcul.montantFacture, calcul.ecart, achat.mode, indexAchat, indexCoupure, maintenant]
+      `INSERT INTO achats_electricite (contrat_id, compteur, date_achat, montant_recu, prix_kwh, kwh, montant_facture, ecart_arrondi, mode, index_achat, index_coupure, cree_le)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [achat.contratId, compteur, date, montant, contrat.prix, calcul.kwh, calcul.montantFacture, calcul.ecart, achat.mode, indexAchat, indexCoupure, maintenant]
     );
     const factureNumero = await prochainNumero(tx, 'FAC', Number(date.slice(0, 4)));
     await tx.run(
-      "INSERT INTO factures (numero, type, locataire_id, achat_electricite_id, montant, statut, cree_le) VALUES (?, 'electricite', ?, ?, ?, 'emise', ?)",
-      [factureNumero, contrat.locataire_id, achatId, calcul.montantFacture, maintenant]
+      "INSERT INTO factures (numero, type, locataire_id, achat_electricite_id, montant, statut, cree_le) VALUES (?, ?, ?, ?, ?, 'emise', ?)",
+      [factureNumero, compteur, contrat.locataire_id, achatId, calcul.montantFacture, maintenant]
     );
-    const categorie = await tx.get<{ id: number }>("SELECT id FROM categories_financieres WHERE code = 'electricite'");
+    const categorie = await tx.get<{ id: number }>('SELECT id FROM categories_financieres WHERE code = ?', [d.categorie]);
+    if (!categorie) throw new ErreurMetier('Catégorie de trésorerie introuvable.');
     await tx.run(
       `INSERT INTO mouvements_financiers (date_operation, sens, montant, categorie_id, mode, description, origine_type, origine_id, statut, cree_le)
        VALUES (?, 'entree', ?, ?, ?, ?, 'achat_electricite', ?, 'valide', ?)`,
-      [date, calcul.montantFacture, categorie!.id, achat.mode, `Vente de ${calcul.kwh} kWh`, achatId, maintenant]
+      [date, calcul.montantFacture, categorie.id, achat.mode, `Vente de ${String(calcul.kwh).replace('.', ',')} ${d.unite} ${d.de}`, achatId, maintenant]
     );
     return { achatId, ...calcul, indexAchat, indexCoupure, factureNumero };
   });
@@ -203,6 +227,9 @@ export async function annulerAchat(db: SqlDatabase, achatId: number, motif: stri
   });
 }
 
+/** Taille maximale d'une photo de relevé (≈ 750 Ko d'image) : la base et les sauvegardes restent légères. */
+const PHOTO_MAX = 1_000_000;
+
 /**
  * Relevé de compteur : consommation = nouvel index − index précédent (relevé initial du contrat au départ).
  * Un index inférieur est refusé, sauf changement de compteur déclaré (motif) : la consommation est alors 0
@@ -210,16 +237,30 @@ export async function annulerAchat(db: SqlDatabase, achatId: number, motif: stri
  */
 export async function enregistrerReleve(
   db: SqlDatabase,
-  r: { contratId: number; nouvelIndex: number; date: string; motifCorrection?: string | null },
+  r: {
+    contratId: number;
+    nouvelIndex: number;
+    date: string;
+    motifCorrection?: string | null;
+    compteur?: Compteur;
+    /** Photo du compteur (JPEG « data: »), conservée comme preuve. */
+    photo?: string | null;
+  },
   maintenant = new Date().toISOString()
 ): Promise<{ consommation: number }> {
   const date = exigerDate(r.date, 'Date du relevé');
   const nouvel = arrondiKwh(r.nouvelIndex);
   if (!Number.isFinite(nouvel) || nouvel < 0) throw new ErreurMetier('Index du compteur invalide.');
   const motif = texteOuNull(r.motifCorrection);
+  const compteur = r.compteur ?? 'electricite';
+  if (!estCompteur(compteur)) throw new ErreurMetier('Compteur inconnu.');
+  const photo = r.photo ?? null;
+  if (photo !== null && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > PHOTO_MAX)) {
+    throw new ErreurMetier('Photo du compteur invalide.');
+  }
 
   return db.transaction(async (tx) => {
-    const s = await situationElectricite(tx, r.contratId);
+    const s = await situationElectricite(tx, r.contratId, compteur);
     if (!s) throw new ErreurMetier('Contrat introuvable.');
     const ancien = arrondiKwh(s.dernier_index);
     if (nouvel < ancien && !motif) {
@@ -229,9 +270,9 @@ export async function enregistrerReleve(
     // Différence brute stockée : la contrainte SQL vérifie consommation = nouvel − ancien au bit près.
     const consommationBrute = nouvel - base;
     await tx.run(
-      `INSERT INTO releves (contrat_id, compteur, date_releve, ancien_index, nouvel_index, consommation, motif_correction, cree_le)
-       VALUES (?, 'electricite', ?, ?, ?, ?, ?, ?)`,
-      [r.contratId, date, base, nouvel, consommationBrute, nouvel < ancien ? motif : null, maintenant]
+      `INSERT INTO releves (contrat_id, compteur, date_releve, ancien_index, nouvel_index, consommation, motif_correction, photo, cree_le)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [r.contratId, compteur, date, base, nouvel, consommationBrute, nouvel < ancien ? motif : null, photo, maintenant]
     );
     return { consommation: arrondiKwh(consommationBrute) };
   });

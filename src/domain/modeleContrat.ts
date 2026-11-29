@@ -37,6 +37,8 @@ export const VARIABLES_MODELE: VariableModele[] = [
   { cle: 'caution_mois', libelle: 'Caution en mois de loyer' },
   { cle: 'caution_electricite', libelle: 'Caution électricité' },
   { cle: 'caution_eau', libelle: 'Caution eau' },
+  { cle: 'frais', libelle: 'Frais mensuels en plus du loyer' },
+  { cle: 'caution_frais', libelle: 'Cautions sur les frais' },
   { cle: 'date_effet', libelle: 'Date de prise d’effet' },
   { cle: 'preavis_mois', libelle: 'Préavis (mois)' },
   { cle: 'fait_a', libelle: 'Fait à (ville)' },

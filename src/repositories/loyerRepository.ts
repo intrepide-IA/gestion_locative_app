@@ -31,6 +31,7 @@ export interface EcheanceDetaillee extends EtatEcheance {
   annee: number;
   mois: number;
   loyer: number;
+  /** Charges du mois : toilettes + frais fixes (détail : chargesDeLEcheance). */
   toilettes: number;
   montant_du: number;
   paye: number;
@@ -114,8 +115,9 @@ export async function genererEcheances(
       statut: string;
       loyer: number;
       toilettes: number;
+      charges_mensuelles: number;
       jour_echeance: number;
-    }>("SELECT id, locataire_id, date_debut, date_sortie, statut, loyer, toilettes, jour_echeance FROM contrats WHERE type = 'bail'");
+    }>("SELECT id, locataire_id, date_debut, date_sortie, statut, loyer, toilettes, charges_mensuelles, jour_echeance FROM contrats WHERE type = 'bail'");
 
     let creees = 0;
     const locatairesConcernes = new Set<number>();
@@ -128,7 +130,9 @@ export async function genererEcheances(
           : aujourdhui;
       if (fin < c.date_debut) continue;
       for (const { annee, mois } of moisEntre(premierMoisFacture(c.date_debut), fin)) {
-        const { changes } = await tx.run(
+        // La colonne « toilettes » de l'échéance porte toutes les charges du mois (toilettes + frais).
+        const charges = c.toilettes + c.charges_mensuelles;
+        const { changes, lastInsertRowId } = await tx.run(
           `INSERT OR IGNORE INTO echeances (contrat_id, annee, mois, loyer, toilettes, montant_du, date_echeance, cree_le)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           [
@@ -136,13 +140,14 @@ export async function genererEcheances(
             annee,
             mois,
             c.loyer,
-            c.toilettes,
-            c.loyer + c.toilettes,
+            charges,
+            c.loyer + charges,
             dateEcheance(annee, mois, c.jour_echeance, c.date_debut),
             maintenant,
           ]
         );
         if (changes > 0) {
+          if (c.charges_mensuelles > 0) await figerChargesEcheance(tx, lastInsertRowId, c.id);
           creees += 1;
           locatairesConcernes.add(c.locataire_id);
         }
@@ -151,6 +156,32 @@ export async function genererEcheances(
     for (const id of locatairesConcernes) await appliquerCredits(tx, id, maintenant);
     return creees;
   });
+}
+
+/** Recopie le détail des frais du contrat sur l'échéance : il ne bouge plus si les frais changent ensuite. */
+export async function figerChargesEcheance(tx: SqlDatabase, echeanceId: number, contratId: number): Promise<void> {
+  await tx.run('DELETE FROM echeance_charges WHERE echeance_id = ?', [echeanceId]);
+  await tx.run(
+    `INSERT INTO echeance_charges (echeance_id, libelle, montant)
+     SELECT ?, libelle, montant FROM charges_contrat WHERE contrat_id = ? AND montant > 0 ORDER BY ordre, id`,
+    [echeanceId, contratId]
+  );
+}
+
+export interface LigneCharge {
+  libelle: string;
+  montant: number;
+}
+
+/** Détail des charges d'une échéance : toilettes (le reste de la colonne) puis chaque frais. */
+export async function chargesDeLEcheance(db: SqlDatabase, echeanceId: number): Promise<LigneCharge[]> {
+  const [e, frais] = await Promise.all([
+    db.get<{ toilettes: number }>('SELECT toilettes FROM echeances WHERE id = ?', [echeanceId]),
+    db.all<LigneCharge>('SELECT libelle, montant FROM echeance_charges WHERE echeance_id = ? ORDER BY id', [echeanceId]),
+  ]);
+  if (!e) return [];
+  const toilettes = e.toilettes - frais.reduce((s, f) => s + f.montant, 0);
+  return [...(toilettes > 0 ? [{ libelle: 'Toilettes', montant: toilettes }] : []), ...frais];
 }
 
 /** Affecte la part non utilisée des paiements valides aux échéances impayées, de la plus ancienne à la plus récente. */
@@ -449,8 +480,8 @@ export async function echeancierDuLocataire(
   const [echeances, situation, contrat] = await Promise.all([
     echeancesDuLocataire(db, locataireId, aujourdhui),
     situationLocataire(db, locataireId),
-    db.get<{ date_debut: string; date_fin: string | null; jour_echeance: number; loyer: number; toilettes: number }>(
-      "SELECT date_debut, date_fin, jour_echeance, loyer, toilettes FROM contrats WHERE locataire_id = ? AND statut = 'actif' AND type = 'bail'",
+    db.get<{ date_debut: string; date_fin: string | null; jour_echeance: number; loyer: number; toilettes: number; charges_mensuelles: number }>(
+      "SELECT date_debut, date_fin, jour_echeance, loyer, toilettes, charges_mensuelles FROM contrats WHERE locataire_id = ? AND statut = 'actif' AND type = 'bail'",
       [locataireId]
     ),
   ]);
@@ -458,7 +489,7 @@ export async function echeancierDuLocataire(
   return echeancier({
     echeances: triees,
     credit: situation.credit,
-    contrat: contrat ? { ...contrat, montant: contrat.loyer + contrat.toilettes } : null,
+    contrat: contrat ? { ...contrat, montant: contrat.loyer + contrat.toilettes + contrat.charges_mensuelles } : null,
     aujourdhui,
     moisFuturs: contrat ? moisFuturs : 0,
   });

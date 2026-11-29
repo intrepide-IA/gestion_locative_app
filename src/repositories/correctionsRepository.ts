@@ -6,7 +6,7 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { dateEcheance, premierMoisFacture } from '../domain/echeances';
-import { genererEcheances } from './loyerRepository';
+import { figerChargesEcheance, genererEcheances } from './loyerRepository';
 import { modifierFicheLocataire, type FicheLocataire } from './locataireRepository';
 
 export interface EntreeJournal {
@@ -90,8 +90,13 @@ export async function corrigerLocataire(
          jour_echeance = ?, prix_kwh = ?, releve_initial = ? WHERE id = ?`,
       [c.date_debut, c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.jour_echeance, c.prix_kwh, c.releve_initial, contratId]
     );
-    // Caution en trésorerie : même date d'entrée, total des cautions.
-    const total = c.caution + c.caution_electricite + c.caution_eau;
+    // Caution en trésorerie : même date d'entrée, total des cautions (frais compris).
+    const frais = await tx.get<{ charges_mensuelles: number; caution_charges: number }>(
+      'SELECT charges_mensuelles, caution_charges FROM contrats WHERE id = ?',
+      [contratId]
+    );
+    const total = c.caution + c.caution_electricite + c.caution_eau + (frais?.caution_charges ?? 0);
+    const chargesMois = c.toilettes + (frais?.charges_mensuelles ?? 0);
     await tx.run(
       "UPDATE mouvements_financiers SET date_operation = ?, montant = ?, statut = CASE WHEN ? > 0 THEN 'valide' ELSE 'annule' END WHERE origine_type = 'caution' AND origine_id = ?",
       [c.date_debut, Math.max(1, total), total, contratId]
@@ -111,11 +116,12 @@ export async function corrigerLocataire(
       } else if (ym >= premier) {
         await tx.run('UPDATE echeances SET loyer = ?, toilettes = ?, montant_du = ?, date_echeance = ? WHERE id = ?', [
           c.loyer,
-          c.toilettes,
-          c.loyer + c.toilettes,
+          chargesMois,
+          c.loyer + chargesMois,
           dateEcheance(e.annee, e.mois, c.jour_echeance, c.date_debut),
           e.id,
         ]);
+        await figerChargesEcheance(tx, e.id, contratId);
         await tx.run("UPDATE factures SET statut = 'annulee', motif_annulation = ? WHERE echeance_id = ? AND statut = 'emise'", [
           `Contrat corrigé : ${raison}`,
           e.id,

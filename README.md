@@ -12,10 +12,10 @@ Référence : cahier des charges Onílé v2.0. Journal de la refonte, lot par lo
 | --- | --- |
 | Accueil | Loyers du mois, occupation, alertes d'électricité, 6 actions rapides |
 | Logements | Liste, recherche, filtres, fiche, ajout/modification, archivage, attribution |
-| Locataires | Entrée avec contrat et caution, fiche, situation (reste dû, avance), paiements, électricité, départ |
+| Locataires | Entrée avec contrat, caution et frais en plus du loyer (poubelle, gardiennage…, chacun avec sa caution), fiche, situation, paiements, électricité et eau, départ |
 | Loyers | Échéances du mois, statuts (payée, partielle, en attente, en retard), encaissement, facture et reçu PDF, annulation tracée |
 | Finances | Trésorerie, dépenses et recettes (payées ou prévues), rapports mensuels et annuels, export CSV |
-| Plus | Électricité prépayée, sauvegarde et restauration, notifications, profil, PIN, verrouillage |
+| Plus | Électricité et eau au compteur (index lu sur une photo du compteur, sur le téléphone), sauvegarde et restauration, notifications, profil, PIN, verrouillage |
 
 ## Commandes
 
@@ -48,7 +48,7 @@ Les dossiers `android/` et `ios/` sont générés : ne pas les modifier, configu
 | `src/features` | Écrans par module ; `src/components` : logo et composants d'interface |
 | `src/theme` | Palette Onílé et police Inter |
 
-Les tests (`npm test`, 99 tests) exécutent le vrai schéma SQL avec `node:sqlite` (Node 22.5 ou plus récent).
+Les tests (`npm test`, 197 tests) exécutent le vrai schéma SQL avec `node:sqlite` (Node 22.5 ou plus récent).
 
 ## Données et sécurité
 

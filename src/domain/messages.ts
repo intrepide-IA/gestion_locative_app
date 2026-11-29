@@ -3,12 +3,13 @@
  * Écrits comme un propriétaire les écrirait lui-même : simples, polis, chaleureux, sans formules
  * administratives. Le propriétaire peut toujours les modifier avant l'envoi.
  */
+import { COMPTEURS, type Compteur } from './compteurs';
 import type { AvisElectricite } from './electricite';
 import { aujourdhui as jourActuel, formatDate, formatFCFA, formatMois } from './format';
 
 /** Montant lisible dans WhatsApp (espaces simples plutôt que fines). */
 const fcfa = (n: number) => formatFCFA(n).replace(/ /g, ' ');
-const kwh = (n: number) => `${String(n).replace('.', ',')} kWh`;
+const quantite = (n: number, compteur: Compteur = 'electricite') => `${String(n).replace('.', ',')} ${COMPTEURS[compteur].unite}`;
 const index = (n: number) => String(n).replace('.', ',');
 const bonjour = (nom: string) => `Bonjour ${nom.trim().replace(/\s+/g, ' ')},`;
 
@@ -103,12 +104,14 @@ export function messageFactureElectricite(d: {
   montant: number;
   indexCoupure: number | null;
   proprietaire: string;
+  compteur?: Compteur;
 }): string {
+  const c = COMPTEURS[d.compteur ?? 'electricite'];
   return message(
     [
       bonjour(d.nom),
-      `Votre recharge d’électricité est bien enregistrée : ${kwh(d.kwh)} pour ${fcfa(d.montant)}.`,
-      d.indexCoupure !== null ? `Le courant tiendra jusqu’à ce que le compteur affiche ${index(d.indexCoupure)}.` : '',
+      `Votre recharge ${c.de} est bien enregistrée : ${quantite(d.kwh, d.compteur)} pour ${fcfa(d.montant)}.`,
+      d.indexCoupure !== null ? `${d.compteur === 'eau' ? 'L’eau coulera' : 'Le courant tiendra'} jusqu’à ce que le compteur affiche ${index(d.indexCoupure)}.` : '',
       'Je vous envoie la facture. Merci et bonne journée !',
     ],
     d.proprietaire
@@ -116,15 +119,18 @@ export function messageFactureElectricite(d: {
 }
 
 export function messageAvisElectricite(a: AvisElectricite, nom: string, proprietaire: string, aujourdhui = jourActuel()): string {
+  const c = COMPTEURS[a.compteur ?? 'electricite'];
+  const kwh = (n: number) => quantite(n, a.compteur);
+  const coupe = a.compteur === 'eau' ? 'couper l’eau' : 'couper le courant';
   if (a.cas === 'depasse') {
     return message(
       [
         bonjour(nom),
-        `Je vous informe que vous avez dépassé votre crédit d’électricité : il finissait à l’index ${index(a.indexCoupure)} et le compteur affiche maintenant ${index(
+        `Je vous informe que vous avez dépassé votre crédit ${c.de} : il finissait à l’index ${index(a.indexCoupure)} et le compteur affiche maintenant ${index(
           a.indexActuel
         )}.`,
         `Ça fait ${kwh(a.depasseKwh)} consommés en plus, soit ${fcfa(a.montantDu)}.`,
-        `Merci de régler ça avant le ${formatDate(a.dateLimite!)}, pour qu’on ne soit pas obligé de couper le courant.`,
+        `Merci de régler ça avant le ${formatDate(a.dateLimite!)}, pour qu’on ne soit pas obligé de ${coupe}.`,
         'Je vous envoie le détail. Bonne journée.',
       ],
       proprietaire
@@ -134,8 +140,8 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
     return message(
       [
         bonjour(nom),
-        `Votre crédit d’électricité est terminé : le compteur est arrivé à ${index(a.indexCoupure)}.`,
-        `Pensez à recharger avant le ${formatDate(a.dateLimite!)}, sinon le courant sera coupé.`,
+        `Votre crédit ${c.de} est terminé : le compteur est arrivé à ${index(a.indexCoupure)}.`,
+        `Pensez à recharger avant le ${formatDate(a.dateLimite!)}, sinon ${a.compteur === 'eau' ? 'l’eau sera coupée' : 'le courant sera coupé'}.`,
         'Merci et bonne journée.',
       ],
       proprietaire
@@ -146,8 +152,8 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
     return message(
       [
         bonjour(nom),
-        `Il vous reste à peu près ${kwh(a.resteKwh)} d’électricité${jours !== null ? `, ça peut finir ${delai(jours)}` : ''}.`,
-        `Le courant s’arrêtera quand le compteur affichera ${index(a.indexCoupure)}.`,
+        `Il vous reste à peu près ${kwh(a.resteKwh)} ${c.de}${jours !== null ? `, ça peut finir ${delai(jours)}` : ''}.`,
+        `${a.compteur === 'eau' ? 'L’eau' : 'Le courant'} s’arrêtera quand le compteur affichera ${index(a.indexCoupure)}.`,
         'Pensez à recharger à temps pour ne pas être coupé. Merci et bonne journée !',
       ],
       proprietaire
@@ -156,7 +162,7 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
   return message(
     [
       bonjour(nom),
-      `Petit point sur votre électricité : le compteur affiche ${index(a.indexActuel)} et votre crédit va jusqu’à ${index(a.indexCoupure)}.`,
+      `Petit point sur votre ${a.compteur === 'eau' ? 'eau' : 'électricité'} : le compteur affiche ${index(a.indexActuel)} et votre crédit va jusqu’à ${index(a.indexCoupure)}.`,
       `Il vous reste ${kwh(a.resteKwh)}${a.epuisementEstime ? `, à peu près jusqu’au ${formatDate(a.epuisementEstime)}` : ''}.`,
       'Bonne journée !',
     ],

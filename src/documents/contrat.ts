@@ -21,11 +21,21 @@ export interface DonneesContrat {
   caution: number;
   cautionElectricite: number;
   cautionEau: number;
+  /** Frais en plus du loyer (poubelle, gardiennage…) et cautions prises dessus. */
+  frais: { libelle: string; montant: number; caution: number }[];
+  /** Prix du m³ si l'eau est suivie au compteur. */
+  prixM3: number | null;
   jourEcheance: number;
   dateDebut: string;
   dateFin: string | null;
   /** Modèle personnalisé du propriétaire (Paramètres → Modèle de contrat), sinon le modèle Onílé. */
   modele: string | null;
+}
+
+/** « a, b et c » ; null si la liste est vide. */
+function listeFrais(elements: string[]): string | null {
+  if (!elements.length) return null;
+  return elements.length === 1 ? elements[0] : `${elements.slice(0, -1).join(', ')} et ${elements[elements.length - 1]}`;
 }
 
 export async function donneesContrat(db: SqlDatabase, contratId: number): Promise<DonneesContrat> {
@@ -35,6 +45,7 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     caution: number;
     caution_electricite: number;
     caution_eau: number;
+    prix_m3: number | null;
     jour_echeance: number;
     date_debut: string;
     date_fin: string | null;
@@ -43,7 +54,7 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     piece_identite: string | null;
     reference: string;
   }>(
-    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, l.reference
+    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, l.reference
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id WHERE c.id = ?`,
     [contratId]
   );
@@ -62,6 +73,11 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     caution: c.caution,
     cautionElectricite: c.caution_electricite ?? 0,
     cautionEau: c.caution_eau ?? 0,
+    frais: await db.all<{ libelle: string; montant: number; caution: number }>(
+      'SELECT libelle, montant, caution FROM charges_contrat WHERE contrat_id = ? ORDER BY ordre, id',
+      [contratId]
+    ),
+    prixM3: c.prix_m3 ?? null,
     jourEcheance: c.jour_echeance,
     dateDebut: c.date_debut,
     dateFin: c.date_fin,
@@ -99,6 +115,8 @@ export function valeursContrat(d: DonneesContrat): Record<string, string | null>
     caution_mois: d.loyer > 0 ? String(Math.round((d.caution / d.loyer) * 10) / 10).replace('.', ',') : null,
     caution_electricite: formatFCFA(d.cautionElectricite),
     caution_eau: formatFCFA(d.cautionEau),
+    frais: listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)),
+    caution_frais: listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)),
     date_effet: formatDate(d.dateDebut),
     preavis_mois: String(b.preavis_mois),
     fait_a: b.fait_a,
@@ -158,6 +176,11 @@ export function htmlContrat(d: DonneesContrat, annexe = ''): string {
 
 <h2>Article 3 : Loyer</h2>
 <p>Le loyer mensuel est fixé à : ${v(formatFCFA(d.loyer))}${d.toilettes > 0 ? `, auquel s’ajoute une contribution aux toilettes de ${v(formatFCFA(d.toilettes))}` : ''}.</p>
+${
+  d.frais.some((f) => f.montant > 0)
+    ? `<p>S’ajoutent chaque mois au loyer les frais suivants : ${v(listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)))}.</p>`
+    : ''
+}
 <p>Le paiement doit être effectué le ${v(d.jourEcheance)} de chaque mois, le premier loyer étant dû le ${v(formatDate(premierLoyer))}.</p>
 
 <h2>Article 4 : Défaut de paiement du loyer</h2>
@@ -166,6 +189,7 @@ demander la résiliation pure et simple du bail. Le locataire devra libérer le 
 
 <h2>Article 5 : Charges</h2>
 <p>Les frais de consommation d’eau, d’électricité et les charges courantes d’entretien sont à la charge du locataire.</p>
+${d.prixM3 ? `<p>L’eau est relevée au compteur et payée d’avance au prix de ${v(formatFCFA(d.prixM3))} le m³, comme l’électricité.</p>` : ''}
 
 <h2>Article 6 : Caution</h2>
 <p>Le locataire verse une caution de : ${v(formatFCFA(d.caution))}${moisCaution > 0 ? ` (soit ${String(moisCaution).replace('.', ',')} mois de loyer)` : ''}.</p>
@@ -174,6 +198,11 @@ ${
     ? `<p>Il verse en outre${d.cautionElectricite ? ` une caution pour l’électricité de ${v(formatFCFA(d.cautionElectricite))}` : ''}${
         d.cautionElectricite && d.cautionEau ? ' et' : ''
       }${d.cautionEau ? ` une caution pour l’eau de ${v(formatFCFA(d.cautionEau))}` : ''}, qui garantissent le paiement de ces consommations.</p>`
+    : ''
+}
+${
+  d.frais.some((f) => f.caution > 0)
+    ? `<p>Il verse également une caution sur les frais suivants : ${v(listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)))}.</p>`
     : ''
 }
 <p>Conformément à la réglementation en vigueur au Bénin, la caution ne peut excéder trois mois de loyer. Elle sera restituée à la fin du bail
@@ -268,6 +297,8 @@ export function htmlApercuModele(texte: string): string {
     caution_mois: '3',
     caution_electricite: '10 000 FCFA',
     caution_eau: '5 000 FCFA',
+    frais: 'poubelle 1 500 FCFA',
+    caution_frais: 'poubelle 2 000 FCFA',
     date_effet: '15 oct. 2026',
     preavis_mois: '1',
     fait_a: 'Cotonou',

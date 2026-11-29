@@ -1,16 +1,35 @@
 import type { SqlDatabase } from '../db/types';
 
-export type CleParametreNombre = 'jour_echeance_defaut' | 'prix_kwh_defaut' | 'seuil_kwh_bas' | 'delai_verrouillage_secondes';
+export type CleParametreNombre =
+  | 'jour_echeance_defaut'
+  | 'prix_kwh_defaut'
+  | 'seuil_kwh_bas'
+  | 'delai_verrouillage_secondes'
+  | 'prix_m3_defaut'
+  | 'seuil_m3_bas'
+  /** Chiffres après la virgule affichés par les compteurs (ignorés à la lecture d'une photo). */
+  | 'decimales_electricite'
+  | 'decimales_eau';
 
 const DEFAUTS: Record<CleParametreNombre, number> = {
   jour_echeance_defaut: 5,
   prix_kwh_defaut: 250,
   seuil_kwh_bas: 5,
   delai_verrouillage_secondes: 120,
+  prix_m3_defaut: 600,
+  seuil_m3_bas: 1,
+  decimales_electricite: 1,
+  decimales_eau: 3,
 };
 
 export async function lireParametreNombre(db: SqlDatabase, cle: CleParametreNombre): Promise<number> {
   const row = await db.get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [cle]);
   const n = Number(row?.valeur);
-  return Number.isFinite(n) ? n : DEFAUTS[cle];
+  return row && Number.isFinite(n) ? n : DEFAUTS[cle];
+}
+
+/** Enregistre un réglage numérique (entier positif ou nul). */
+export async function ecrireParametreNombre(db: SqlDatabase, cle: CleParametreNombre, valeur: number): Promise<void> {
+  if (!Number.isInteger(valeur) || valeur < 0) throw new Error(`Valeur invalide pour ${cle}.`);
+  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [cle, String(valeur)]);
 }

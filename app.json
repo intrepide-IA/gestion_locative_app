@@ -3,14 +3,14 @@
     "name": "Onílé",
     "slug": "onile",
     "scheme": "onile",
-    "version": "1.0.22",
+    "version": "1.0.23",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FBF6EF",
     "android": {
       "package": "com.onile.app",
-      "versionCode": 32,
+      "versionCode": 33,
       "adaptiveIcon": {
         "backgroundColor": "#0F6B4F",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -80,7 +80,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Onílé utilise l’appareil photo pour photographier la pièce d’identité du locataire.",
+          "cameraPermission": "Onílé utilise l’appareil photo pour photographier la pièce d’identité du locataire et lire l’index des compteurs. Les photos restent sur le téléphone.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

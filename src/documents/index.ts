@@ -2,6 +2,7 @@
  * Documents PDF : chaque document est d'abord préparé (HTML), affiché dans l'aperçu de l'application,
  * puis partagé en PDF depuis cet aperçu.
  */
+import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import { getDatabase, maisons } from '../db/client';
 import { aujourdhui, formatMois } from '../domain/format';
 import { emettreFactureLoyer } from '../repositories/loyerRepository';
@@ -92,7 +93,7 @@ export async function preparerFactureElectricite(achatId: number): Promise<Docum
   const d = await donneesFactureElectricite(await getDatabase(), achatId);
   return {
     html: htmlFactureElectricite(d),
-    nomFichier: nomDocument('Facture-electricite', `${d.kwh}kWh`, 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom, d.numero),
+    nomFichier: nomDocument(d.compteur === 'eau' ? 'Facture-eau' : 'Facture-electricite', `${d.kwh}${d.compteur === 'eau' ? 'm3' : 'kWh'}`, 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom, d.numero),
     titre: `Facture ${d.numero}`,
     whatsapp: {
       telephone: d.destinataire.telephone,
@@ -103,18 +104,19 @@ export async function preparerFactureElectricite(achatId: number): Promise<Docum
         montant: d.montantFacture,
         indexCoupure: d.indexCoupure,
         proprietaire: d.emetteur.nom,
+        compteur: d.compteur,
       }),
     },
   };
 }
 
-/** Avis d'électricité : situation du compteur, date de coupure, ou somme due en cas de dépassement. */
-export async function preparerAvisElectricite(contratId: number, dateLimite: string): Promise<DocumentPdf> {
-  const d = await donneesAvisElectricite(await getDatabase(), contratId, aujourdhui(), dateLimite);
+/** Avis d'électricité (ou d'eau) : situation du compteur, date de coupure, ou somme due en cas de dépassement. */
+export async function preparerAvisElectricite(contratId: number, dateLimite: string, compteur: Compteur = 'electricite'): Promise<DocumentPdf> {
+  const d = await donneesAvisElectricite(await getDatabase(), contratId, aujourdhui(), dateLimite, compteur);
   return {
     html: htmlAvisElectricite(d),
-    nomFichier: nomDocument('Avis-electricite', 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom),
-    titre: `Avis d’électricité — ${d.destinataire.nom}`,
+    nomFichier: nomDocument(compteur === 'eau' ? 'Avis-eau' : 'Avis-electricite', 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom),
+    titre: `Avis ${COMPTEURS[compteur].de} — ${d.destinataire.nom}`,
     whatsapp: { telephone: d.destinataire.telephone, message: messageAvisElectricite(d.avis, d.destinataire.nom, d.emetteur.nom) },
   };
 }

@@ -63,3 +63,18 @@ export async function partagerImage(image: string, nomFichier: string): Promise<
   if (!(await Sharing.isAvailableAsync())) throw new Error('Le partage n’est pas disponible sur cet appareil.');
   await Sharing.shareAsync(chemin, { mimeType: m[1], dialogTitle: 'Enregistrer ou partager la photo' });
 }
+
+/**
+ * Photo de compteur : une image nette pour la lecture des chiffres (fichier temporaire) et une petite
+ * image « data: » gardée avec le relevé comme preuve. Sans zone, la photo entière est utilisée.
+ */
+export async function preparerPhotoCompteur(uri: string, zone: Zone | null): Promise<{ fichier: string; preuve: string }> {
+  const recadrage = zone ? [{ crop: { originX: zone.x, originY: zone.y, width: zone.largeur, height: zone.hauteur } }] : [];
+  const nette = await manipulateAsync(uri, [...recadrage, { resize: { width: zone ? Math.min(1600, zone.largeur) : 1600 } }], {
+    compress: 0.9,
+    format: SaveFormat.JPEG,
+  });
+  const preuve = await manipulateAsync(nette.uri, [{ resize: { width: 640 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
+  if (!preuve.base64) throw new Error('Image illisible.');
+  return { fichier: nette.uri, preuve: `data:image/jpeg;base64,${preuve.base64}` };
+}

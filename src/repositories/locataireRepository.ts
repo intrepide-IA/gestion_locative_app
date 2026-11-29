@@ -41,11 +41,41 @@ export interface Contrat {
   motif_retenue_charges: string | null;
   /** « bail » : location ; « electricite » : client qui achète seulement l'électricité. */
   type: 'bail' | 'electricite';
+  /** Total des frais fixes mensuels (poubelle, gardiennage…) : somme de `charges_contrat.montant`. */
+  charges_mensuelles: number;
+  /** Total des cautions prises sur ces frais. */
+  caution_charges: number;
+  /** Prix du m³ si l'eau est suivie au compteur (comme l'électricité), sinon null. */
+  prix_m3: number | null;
+  releve_initial_eau: number;
 }
 
-/** Fonds de garantie total d'un contrat : caution de loyer + électricité + eau. */
-export const cautionTotale = (c: Pick<Contrat, 'caution' | 'caution_electricite' | 'caution_eau'>) =>
-  c.caution + (c.caution_electricite ?? 0) + (c.caution_eau ?? 0);
+/** Frais ajouté au loyer chaque mois, avec la caution éventuellement prise dessus à l'entrée. */
+export interface ChargeSaisie {
+  libelle: string;
+  /** Montant mensuel (0 si seule une caution est prise). */
+  montant: number;
+  caution: number;
+}
+
+export interface ChargeContrat extends ChargeSaisie {
+  id: number;
+  contrat_id: number;
+  ordre: number;
+}
+
+/** Frais proposés à la saisie : les plus courants chez les propriétaires. */
+export const FRAIS_COURANTS = ['Poubelle', 'Eau (forfait)', 'Gardiennage', 'Entretien des parties communes', 'Internet'] as const;
+
+export const CHARGES_MAX = 12;
+
+/** Fonds de garantie total d'un contrat : caution de loyer + électricité + eau + cautions des autres frais. */
+export const cautionTotale = (c: Pick<Contrat, 'caution' | 'caution_electricite' | 'caution_eau'> & { caution_charges?: number }) =>
+  c.caution + (c.caution_electricite ?? 0) + (c.caution_eau ?? 0) + (c.caution_charges ?? 0);
+
+/** Montant dû chaque mois : loyer + toilettes + frais fixes. */
+export const totalMensuel = (c: Pick<Contrat, 'loyer' | 'toilettes'> & { charges_mensuelles?: number }) =>
+  c.loyer + c.toilettes + (c.charges_mensuelles ?? 0);
 
 /** Locataire avec son contrat le plus récent (actif de préférence) et le logement associé. */
 export interface LocataireAvecContrat extends Locataire {
@@ -81,11 +111,17 @@ export interface ConditionsContrat {
   prix_kwh: number;
   releve_initial: number;
   jour_echeance: number;
+  /** Frais fixes mensuels en plus du loyer, avec leurs cautions. */
+  charges?: ChargeSaisie[];
+  /** Eau au compteur : prix du m³ (null ou absent : pas de suivi de l'eau au compteur). */
+  prix_m3?: number | null;
+  /** Index du compteur d'eau à l'entrée. */
+  releve_initial_eau?: number;
 }
 
 const SELECT_AVEC_CONTRAT = `
   SELECT t.*, c.id AS contrat_id, c.statut AS contrat_statut, c.logement_id, l.reference AS logement_reference,
-         c.loyer, c.toilettes, c.date_debut, c.date_sortie, COALESCE(c.type, 'bail') AS contrat_type
+         c.loyer, c.toilettes + COALESCE(c.charges_mensuelles, 0) AS toilettes, c.date_debut, c.date_sortie, COALESCE(c.type, 'bail') AS contrat_type
   FROM locataires t
   LEFT JOIN contrats c ON c.id = (
     SELECT id FROM contrats WHERE locataire_id = t.id ORDER BY statut = 'actif' DESC, date_debut DESC, id DESC LIMIT 1
@@ -113,7 +149,15 @@ function validerConditions(c: ConditionsContrat) {
   if (!Number.isFinite(c.releve_initial) || c.releve_initial < 0) {
     throw new ErreurMetier('Relevé initial du compteur invalide.');
   }
+  const releveEau = c.releve_initial_eau ?? 0;
+  if (!Number.isFinite(releveEau) || releveEau < 0) throw new ErreurMetier('Index initial du compteur d’eau invalide.');
+  const charges = validerCharges(c.charges ?? []);
   return {
+    charges,
+    charges_mensuelles: charges.reduce((s, x) => s + x.montant, 0),
+    caution_charges: charges.reduce((s, x) => s + x.caution, 0),
+    prix_m3: c.prix_m3 === null || c.prix_m3 === undefined ? null : exigerMontant(c.prix_m3, 'Prix du m³', { strictementPositif: true }),
+    releve_initial_eau: Math.round(releveEau * 10) / 10,
     date_debut,
     date_fin,
     loyer: exigerMontant(c.loyer, 'Loyer'),
@@ -125,6 +169,54 @@ function validerConditions(c: ConditionsContrat) {
     releve_initial: c.releve_initial,
     jour_echeance: c.jour_echeance,
   };
+}
+
+/** Frais d'un contrat : libellés non vides et distincts, montants entiers positifs ; lignes vides ignorées. */
+export function validerCharges(charges: ChargeSaisie[]): ChargeSaisie[] {
+  const resultat: ChargeSaisie[] = [];
+  const vus = new Set<string>();
+  for (const brut of charges) {
+    const libelle = (brut.libelle ?? '').trim().replace(/\s+/g, ' ');
+    if (!libelle && !brut.montant && !brut.caution) continue;
+    if (!libelle) throw new ErreurMetier('Donnez un nom à chaque frais (ex. Poubelle).');
+    if (libelle.length > 60) throw new ErreurMetier(`Nom de frais trop long : ${libelle.slice(0, 20)}…`);
+    const cle = libelle.toLocaleLowerCase('fr');
+    if (vus.has(cle) || cle === 'loyer' || cle === 'toilettes') throw new ErreurMetier(`Le frais « ${libelle} » est déjà indiqué.`);
+    vus.add(cle);
+    const montant = exigerMontant(brut.montant, `Montant de « ${libelle} »`);
+    const caution = exigerMontant(brut.caution, `Caution de « ${libelle} »`);
+    if (!montant && !caution) throw new ErreurMetier(`Indiquez le montant mensuel ou la caution de « ${libelle} ».`);
+    resultat.push({ libelle, montant, caution });
+  }
+  if (resultat.length > CHARGES_MAX) throw new ErreurMetier(`${CHARGES_MAX} frais au plus par contrat.`);
+  return resultat;
+}
+
+/** Remplace les frais du contrat et met à jour leurs totaux (dans une transaction ouverte). */
+async function enregistrerCharges(tx: SqlDatabase, contratId: number, charges: ChargeSaisie[], maintenant: string): Promise<void> {
+  await tx.run('DELETE FROM charges_contrat WHERE contrat_id = ?', [contratId]);
+  for (const [ordre, ch] of charges.entries()) {
+    await tx.run('INSERT INTO charges_contrat (contrat_id, libelle, montant, caution, ordre, cree_le) VALUES (?, ?, ?, ?, ?, ?)', [
+      contratId,
+      ch.libelle,
+      ch.montant,
+      ch.caution,
+      ordre,
+      maintenant,
+    ]);
+  }
+  await tx.run('UPDATE contrats SET charges_mensuelles = ?, caution_charges = ? WHERE id = ?', [
+    charges.reduce((s, x) => s + x.montant, 0),
+    charges.reduce((s, x) => s + x.caution, 0),
+    contratId,
+  ]);
+}
+
+export async function chargesDuContrat(db: SqlDatabase, contratId: number): Promise<ChargeContrat[]> {
+  return db.all<ChargeContrat>(
+    'SELECT id, contrat_id, libelle, montant, caution, ordre FROM charges_contrat WHERE contrat_id = ? ORDER BY ordre, id',
+    [contratId]
+  );
 }
 
 /** Locataires non archivés : actifs d'abord, puis par nom. */
@@ -181,8 +273,8 @@ export async function entrerLocataire(
     );
     const { lastInsertRowId: contratId } = await tx.run(
       `INSERT INTO contrats (locataire_id, logement_id, date_debut, date_fin, loyer, toilettes, caution, caution_electricite, caution_eau,
-         prix_kwh, releve_initial, jour_echeance, statut, cree_le)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'actif', ?)`,
+         prix_kwh, releve_initial, jour_echeance, prix_m3, releve_initial_eau, statut, cree_le)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'actif', ?)`,
       [
         locataireId,
         logementId,
@@ -196,9 +288,12 @@ export async function entrerLocataire(
         c.prix_kwh,
         c.releve_initial,
         c.jour_echeance,
+        c.prix_m3,
+        c.releve_initial_eau,
         now,
       ]
     );
+    await enregistrerCharges(tx, contratId, c.charges, now);
     // Les cautions reçues entrent en trésorerie, distinguées des loyers (catégorie « Cautions reçues »).
     await enregistrerCautionEnTresorerie(tx, contratId, logementId, f.nom_complet, c, c.date_debut, now);
     return { locataireId, contratId };
@@ -221,29 +316,58 @@ export async function modifierFicheLocataire(db: SqlDatabase, id: number, fiche:
 export async function modifierConditionsContrat(
   db: SqlDatabase,
   contratId: number,
-  conditions: Omit<ConditionsContrat, 'date_debut' | 'releve_initial'>
+  conditions: Omit<ConditionsContrat, 'date_debut' | 'releve_initial'>,
+  maintenant = new Date().toISOString()
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const contrat = await tx.get<Contrat>('SELECT * FROM contrats WHERE id = ?', [contratId]);
     if (!contrat) throw new ErreurMetier('Contrat introuvable.');
     if (contrat.statut !== 'actif') throw new ErreurMetier('Ce contrat est terminé.');
-    const c = validerConditions({ ...conditions, date_debut: contrat.date_debut, releve_initial: contrat.releve_initial });
+    // Frais et index d'eau non fournis : on garde ceux du contrat.
+    const charges = conditions.charges ?? (await chargesDuContrat(tx, contratId));
+    const c = validerConditions({
+      ...conditions,
+      charges,
+      prix_m3: conditions.prix_m3 === undefined ? contrat.prix_m3 : conditions.prix_m3,
+      releve_initial_eau: conditions.releve_initial_eau ?? contrat.releve_initial_eau,
+      date_debut: contrat.date_debut,
+      releve_initial: contrat.releve_initial,
+    });
+    // L'index d'eau de départ ne change plus une fois des relevés ou des ventes d'eau enregistrés.
+    if (c.releve_initial_eau !== contrat.releve_initial_eau) {
+      const usage = await tx.get<{ n: number }>(
+        "SELECT (SELECT count(*) FROM releves WHERE contrat_id = ? AND compteur = 'eau') + (SELECT count(*) FROM achats_electricite WHERE contrat_id = ? AND compteur = 'eau') AS n",
+        [contratId, contratId]
+      );
+      if ((usage?.n ?? 0) > 0) throw new ErreurMetier('L’index de départ du compteur d’eau ne peut plus changer : des relevés ou des ventes existent.');
+    }
+    if (c.prix_m3 === null && contrat.prix_m3 !== null) {
+      const ventes = await tx.get<{ n: number }>(
+        "SELECT count(*) AS n FROM achats_electricite WHERE contrat_id = ? AND compteur = 'eau' AND annule_le IS NULL",
+        [contratId]
+      );
+      if ((ventes?.n ?? 0) > 0) throw new ErreurMetier('Des ventes d’eau existent : gardez un prix du m³ (vous pouvez le modifier).');
+    }
     await tx.run(
       `UPDATE contrats SET date_fin = ?, loyer = ?, toilettes = ?, caution = ?, caution_electricite = ?, caution_eau = ?, prix_kwh = ?,
-         jour_echeance = ? WHERE id = ?`,
-      [c.date_fin, c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_kwh, c.jour_echeance, contratId]
+         jour_echeance = ?, prix_m3 = ?, releve_initial_eau = ? WHERE id = ?`,
+      [c.date_fin, c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_kwh, c.jour_echeance, c.prix_m3, c.releve_initial_eau, contratId]
     );
+    await enregistrerCharges(tx, contratId, c.charges, maintenant);
     // La trésorerie suit la caution réellement reçue.
     const nom = await tx.get<{ nom_complet: string }>('SELECT nom_complet FROM locataires WHERE id = ?', [contrat.locataire_id]);
-    await enregistrerCautionEnTresorerie(tx, contratId, contrat.logement_id, nom?.nom_complet ?? '', c, contrat.date_debut, new Date().toISOString());
+    await enregistrerCautionEnTresorerie(tx, contratId, contrat.logement_id, nom?.nom_complet ?? '', c, contrat.date_debut, maintenant);
   });
 }
 
-function libelleCaution(nom: string, c: { caution: number; caution_electricite: number; caution_eau: number }): string {
+type MontantsCaution = { caution: number; caution_electricite: number; caution_eau: number; caution_charges?: number; charges?: ChargeSaisie[] };
+
+function libelleCaution(nom: string, c: MontantsCaution): string {
   const parts = [
     c.caution ? `loyer ${c.caution}` : '',
     c.caution_electricite ? `électricité ${c.caution_electricite}` : '',
     c.caution_eau ? `eau ${c.caution_eau}` : '',
+    ...(c.charges ?? []).filter((x) => x.caution > 0).map((x) => `${x.libelle.toLocaleLowerCase('fr')} ${x.caution}`),
   ].filter(Boolean);
   return parts.length > 1 ? `Caution de ${nom} (${parts.join(', ')} FCFA)` : `Caution de ${nom}`;
 }
@@ -254,7 +378,7 @@ async function enregistrerCautionEnTresorerie(
   contratId: number,
   logementId: number,
   nom: string,
-  c: { caution: number; caution_electricite: number; caution_eau: number },
+  c: MontantsCaution,
   date: string,
   maintenant: string
 ): Promise<void> {

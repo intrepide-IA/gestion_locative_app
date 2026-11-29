@@ -172,7 +172,7 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
   );
   const contrats = await db.all<OccupantLivre & { logement_id: number }>(
     `SELECT c.id AS contrat_id, c.logement_id, t.nom_complet AS nom, t.telephone, c.date_debut, c.date_fin, c.date_sortie,
-            c.loyer + c.toilettes AS loyer, c.caution, c.statut
+            c.loyer + c.toilettes + c.charges_mensuelles AS loyer, c.caution, c.statut
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id
      WHERE c.type = 'bail' AND c.date_debut <= ? AND (c.date_sortie IS NULL OR c.date_sortie >= ?)
      ORDER BY c.date_debut`,
@@ -295,7 +295,7 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
     await db.all<AchatElectriciteLivre>(
       `SELECT a.date_achat AS date, t.nom_complet AS client, l.reference AS chambre, a.kwh, a.montant_facture AS montant, a.mode
        FROM achats_electricite a JOIN contrats c ON c.id = a.contrat_id JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
-       WHERE a.annule_le IS NULL AND a.date_achat BETWEEN ? AND ? ORDER BY a.date_achat`,
+       WHERE a.annule_le IS NULL AND a.compteur = 'electricite' AND a.date_achat BETWEEN ? AND ? ORDER BY a.date_achat`,
       [debut, fin]
     )
   ).map((a) => ({ ...a, mode: MODES[a.mode] ?? a.mode }));

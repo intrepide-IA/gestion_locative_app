@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { DoorOpen, Pencil, ShieldAlert, Trash2, FileSignature, Wallet, Zap } from 'lucide-react-native';
+import { DoorOpen, Droplet, Pencil, ShieldAlert, Trash2, FileSignature, Wallet, Zap } from 'lucide-react-native';
 import { FormCorrection, FormSuppression } from './CorrectionsLocataire';
 import { useNavigation } from '@react-navigation/native';
 
 import { Cible, useVisiteSi } from '../../components/visite/Visite';
 import { VISITES } from '../../components/visite/visites';
 import { ChampDate } from '../../components/ui/ChampDate';
+import { ChampIndex } from '../../components/ui/ChampIndex';
 import { BoutonsContact } from '../../components/ui/Contact';
 import { Feuille, useDefilerFeuille } from '../../components/ui/Feuille';
 import { confirmer, informer } from '../../components/ui/confirmer';
@@ -19,6 +20,7 @@ import { aujourdhui, formatDate, formatFCFA, formatMois, initiales, lireMontant,
 import type { Echeancier, StatutLigne } from '../../domain/echeances';
 import { useRessource } from '../../hooks/useRessource';
 import {
+  chargesDuContrat,
   contratsDuLocataire,
   getContratActif,
   getLocataire,
@@ -28,9 +30,12 @@ import {
   cautionTotale,
   proposerSoldeCaution,
   terminerContrat,
+  totalMensuel,
+  type ChargeContrat,
   type Contrat,
   type LocataireAvecContrat,
 } from '../../repositories/locataireRepository';
+import { ChargesEditeur, lignesDepuis, lireFrais, type LigneFrais } from './ChargesEditeur';
 import { degradations, getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { situationElectricite } from '../../repositories/electriciteRepository';
 import { colors } from '../../theme/colors';
@@ -107,6 +112,8 @@ interface Donnees {
   situation: SituationLocataire;
   paiements: PaiementDetaille[];
   echeancier: Echeancier;
+  /** Frais du contrat actif, en plus du loyer. */
+  charges: ChargeContrat[];
 }
 
 function Contenu({
@@ -137,7 +144,8 @@ function Contenu({
         echeancierDuLocataire(db, locataireId, jour, 6),
       ]);
       void synchroniserNotifications();
-      return { locataire, contrat, historique, situation, paiements, echeancier };
+      const charges = contrat ? await chargesDuContrat(db, contrat.id) : [];
+      return { locataire, contrat, historique, situation, paiements, echeancier, charges };
     },
     [locataireId]
   );
@@ -148,11 +156,12 @@ function Contenu({
     situation: { du: 0, regle: 0, dette: 0, credit: 0 },
     paiements: [],
     echeancier: { lignes: [], payeJusqua: null, prochain: null },
+    charges: [],
   });
-  const { locataire, contrat, historique, situation, paiements, echeancier } = donnees;
+  const { locataire, contrat, historique, situation, paiements, echeancier, charges } = donnees;
   const [encaisser, setEncaisser] = useState(false);
   const ouvrirApercu = useApercu();
-  const [electricite, setElectricite] = useState(false);
+  const [compteurOuvert, setCompteurOuvert] = useState<'electricite' | 'eau' | null>(null);
   useVisiteSi('fiche', VISITES.fiche, vue === 'fiche' && locataire !== null, useDefilerFeuille());
 
   if (chargement && !locataire) return <Chargement />;
@@ -164,7 +173,7 @@ function Contenu({
   };
 
   if (vue === 'modifier') return <FormFiche locataire={locataire} onEnregistre={apres} />;
-  if (vue === 'conditions' && contrat) return <FormConditions contrat={contrat} onEnregistre={apres} />;
+  if (vue === 'conditions' && contrat) return <FormConditions contrat={contrat} charges={charges} onEnregistre={apres} />;
   if (vue === 'depart' && contrat) return <FormDepart contrat={contrat} nom={locataire.nom_complet} onEnregistre={apres} />;
   if (vue === 'correction' && contrat) return <FormCorrection locataire={locataire} contrat={contrat} onEnregistre={apres} />;
   if (vue === 'suppression') return <FormSuppression locataire={locataire} onSupprime={onRetire} />;
@@ -228,8 +237,16 @@ function Contenu({
       ) : null}
       {contrat ? (
         <Cible id="fiche.electricite">
-          <Bouton titre="Électricité (stock, ventes, relevés)" variante="secondaire" icone={<Zap size={18} color={colors.primary} />} onPress={() => setElectricite(true)} />
+          <Bouton
+            titre="Électricité (stock, ventes, relevés)"
+            variante="secondaire"
+            icone={<Zap size={18} color={colors.primary} />}
+            onPress={() => setCompteurOuvert('electricite')}
+          />
         </Cible>
+      ) : null}
+      {contrat?.prix_m3 ? (
+        <Bouton titre="Eau (stock, ventes, relevés)" variante="secondaire" icone={<Droplet size={18} color={colors.primary} />} onPress={() => setCompteurOuvert('eau')} />
       ) : null}
 
       {contrat ? (
@@ -240,13 +257,29 @@ function Contenu({
           {contrat.date_fin ? <LigneInfo libelle="Fin prévue" valeur={formatDate(contrat.date_fin)} /> : null}
           <LigneInfo libelle="Loyer" valeur={formatFCFA(contrat.loyer)} />
           <LigneInfo libelle="Toilettes" valeur={formatFCFA(contrat.toilettes)} />
-          <LigneInfo libelle="Total mensuel" valeur={formatFCFA(contrat.loyer + contrat.toilettes)} />
+          {charges
+            .filter((c) => c.montant > 0)
+            .map((c) => (
+              <LigneInfo key={c.id} libelle={c.libelle} valeur={`${formatFCFA(c.montant)} / mois`} />
+            ))}
+          <LigneInfo libelle="Total mensuel" valeur={<Text className="font-bold text-ink">{formatFCFA(totalMensuel(contrat))}</Text>} />
           <LigneInfo libelle="Échéance" valeur={`le ${contrat.jour_echeance} du mois`} />
           <LigneInfo libelle="Caution loyer" valeur={formatFCFA(contrat.caution)} />
           {contrat.caution_electricite ? <LigneInfo libelle="Caution électricité" valeur={formatFCFA(contrat.caution_electricite)} /> : null}
           {contrat.caution_eau ? <LigneInfo libelle="Caution eau" valeur={formatFCFA(contrat.caution_eau)} /> : null}
+          {charges
+            .filter((c) => c.caution > 0)
+            .map((c) => (
+              <LigneInfo key={c.id} libelle={`Caution ${c.libelle.toLocaleLowerCase('fr')}`} valeur={formatFCFA(c.caution)} />
+            ))}
           <LigneInfo libelle="Prix du kWh" valeur={formatFCFA(contrat.prix_kwh)} />
           <LigneInfo libelle="Relevé initial" valeur={`${contrat.releve_initial} kWh`} />
+          {contrat.prix_m3 ? (
+            <>
+              <LigneInfo libelle="Eau au compteur" valeur={`${formatFCFA(contrat.prix_m3)} / m³`} />
+              <LigneInfo libelle="Index initial de l’eau" valeur={`${String(contrat.releve_initial_eau).replace('.', ',')} m³`} />
+            </>
+          ) : null}
         </Carte>
       ) : null}
 
@@ -295,7 +328,12 @@ function Contenu({
         </Carte>
       ) : null}
 
-      <ElectriciteDetail contratId={electricite && contrat ? contrat.id : null} onFermer={() => setElectricite(false)} onModifie={apres} />
+      <ElectriciteDetail
+        compteur={compteurOuvert ?? 'electricite'}
+        contratId={compteurOuvert && contrat ? contrat.id : null}
+        onFermer={() => setCompteurOuvert(null)}
+        onModifie={apres}
+      />
 
       <PaiementForm
         ouverte={encaisser}
@@ -370,7 +408,11 @@ function FormFiche({ locataire, onEnregistre }: { locataire: LocataireAvecContra
   );
 }
 
-function FormConditions({ contrat, onEnregistre }: { contrat: Contrat; onEnregistre: () => void }) {
+function FormConditions({ contrat, charges, onEnregistre }: { contrat: Contrat; charges: ChargeContrat[]; onEnregistre: () => void }) {
+  const [frais, setFrais] = useState<LigneFrais[]>(() => lignesDepuis(charges));
+  const [eau, setEau] = useState<'sans' | 'compteur'>(contrat.prix_m3 ? 'compteur' : 'sans');
+  const [prixM3, setPrixM3] = useState(contrat.prix_m3 ? String(contrat.prix_m3) : '600');
+  const [releveEau, setReleveEau] = useState(contrat.prix_m3 ? String(contrat.releve_initial_eau).replace('.', ',') : '');
   const [loyer, setLoyer] = useState(String(contrat.loyer));
   const [toilettes, setToilettes] = useState(String(contrat.toilettes));
   const [caution, setCaution] = useState(String(contrat.caution));
@@ -389,6 +431,12 @@ function FormConditions({ contrat, onEnregistre }: { contrat: Contrat; onEnregis
       setErreur('Montants en FCFA, chiffres uniquement.');
       return;
     }
+    const lecture = lireFrais(frais);
+    if ('erreur' in lecture) return setErreur(lecture.erreur);
+    const m3 = eau === 'compteur' ? lireMontant(prixM3) : null;
+    if (eau === 'compteur' && !m3) return setErreur('Indiquez le prix du m³ d’eau (FCFA, supérieur à 0).');
+    const indexEau = releveEau.trim() === '' ? 0 : Number(releveEau.replace(',', '.'));
+    if (!Number.isFinite(indexEau) || indexEau < 0) return setErreur('Index du compteur d’eau invalide.');
     setEnCours(true);
     setErreur('');
     try {
@@ -401,6 +449,10 @@ function FormConditions({ contrat, onEnregistre }: { contrat: Contrat; onEnregis
         caution_eau: v[6]!,
         prix_kwh: v[3]!,
         jour_echeance: v[4]!,
+        charges: lecture.charges,
+        prix_m3: m3,
+        // L'index de départ ne compte que si l'eau passe au compteur maintenant.
+        releve_initial_eau: contrat.prix_m3 ? contrat.releve_initial_eau : indexEau,
       });
       onEnregistre();
     } catch (error) {
@@ -439,6 +491,37 @@ function FormConditions({ contrat, onEnregistre }: { contrat: Contrat; onEnregis
         </View>
       </View>
       <Champ libelle="Prix du kWh (FCFA)" value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" />
+
+      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Frais en plus du loyer</Text>
+      <ChargesEditeur lignes={frais} onChange={setFrais} />
+
+      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Eau</Text>
+      <Choix
+        libelle=""
+        options={[
+          { valeur: 'sans', libelle: 'Sans compteur', detail: 'Rien, ou forfait dans les frais' },
+          { valeur: 'compteur', libelle: 'Au compteur', detail: 'Comme l’électricité' },
+        ]}
+        valeur={eau}
+        onChange={setEau}
+      />
+      {eau === 'compteur' ? (
+        <>
+          <Champ libelle="Prix du m³ (FCFA)" value={prixM3} onChangeText={setPrixM3} keyboardType="number-pad" />
+          {contrat.prix_m3 ? null : (
+            <ChampIndex
+              libelle="Index du compteur d’eau aujourd’hui"
+              valeur={releveEau}
+              onChange={setReleveEau}
+              compteur="eau"
+              indexPrecedent={null}
+              placeholder="0"
+              aide="Point de départ du suivi : la consommation est comptée à partir de cet index."
+            />
+          )}
+        </>
+      ) : null}
+
       <Choix
         libelle="Fin du contrat"
         options={[
@@ -462,22 +545,24 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
   const [date, setDate] = useState(aujourdhui());
   const lire = useCallback(
     async (db: SqlDatabase) => {
-      const [situation, entree, sortie, elec] = await Promise.all([
+      const [situation, entree, sortie, elec, eauCompteur] = await Promise.all([
         situationLocataire(db, contrat.locataire_id),
         getEtatDesLieux(db, contrat.id, 'entree', aujourdhui()),
         getEtatDesLieux(db, contrat.id, 'sortie', aujourdhui()),
         situationElectricite(db, contrat.id),
+        situationElectricite(db, contrat.id, 'eau'),
       ]);
       return {
         dette: situation.dette,
-        // Électricité consommée au-delà du crédit payé : à retenir sur la caution.
+        // Électricité (et eau au compteur) consommée au-delà du crédit payé : à retenir sur la caution.
         deficitElectricite: elec && elec.stock < 0 ? Math.round(-elec.stock * elec.prix_kwh) : 0,
+        deficitEau: eauCompteur && eauCompteur.stock < 0 ? Math.round(-eauCompteur.stock * eauCompteur.prix_kwh) : 0,
         degradations: entree.enregistre && sortie.enregistre ? degradations(entree.elements, sortie.elements) : [],
       };
     },
     [contrat.id, contrat.locataire_id]
   );
-  const { donnees, chargement } = useRessource(lire, { dette: 0, deficitElectricite: 0, degradations: [] as ReturnType<typeof degradations> });
+  const { donnees, chargement } = useRessource(lire, { dette: 0, deficitElectricite: 0, deficitEau: 0, degradations: [] as ReturnType<typeof degradations> });
   const [reparations, setReparations] = useState('');
   const [eau, setEau] = useState('');
   const [motif, setMotif] = useState('');
@@ -486,12 +571,13 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
 
   const montantReparations = reparations.trim() === '' ? 0 : lireMontant(reparations);
   const montantEau = eau.trim() === '' ? 0 : lireMontant(eau);
-  const charges = donnees.deficitElectricite + (montantEau ?? 0);
+  const charges = donnees.deficitElectricite + donnees.deficitEau + (montantEau ?? 0);
   const fonds = cautionTotale(contrat);
   const d = proposerSoldeCaution(fonds, donnees.dette, montantReparations ?? 0, charges);
   const motifCharges = [
     donnees.deficitElectricite ? `électricité consommée ${formatFCFA(donnees.deficitElectricite)}` : '',
-    montantEau ? `eau ${formatFCFA(montantEau)}` : '',
+    donnees.deficitEau ? `eau consommée au compteur ${formatFCFA(donnees.deficitEau)}` : '',
+    montantEau ? `eau ou frais ${formatFCFA(montantEau)}` : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -549,13 +635,18 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
           Électricité consommée sans crédit : <Text className="font-bold">{formatFCFA(donnees.deficitElectricite)}</Text>, retenue sur la caution.
         </Text>
       ) : null}
+      {donnees.deficitEau ? (
+        <Text className="text-ink text-sm">
+          Eau consommée sans crédit (compteur) : <Text className="font-bold">{formatFCFA(donnees.deficitEau)}</Text>, retenue sur la caution.
+        </Text>
+      ) : null}
       <Champ
-        libelle="Eau à payer (FCFA)"
+        libelle="Eau ou frais à payer (FCFA)"
         value={eau}
         onChangeText={setEau}
         keyboardType="number-pad"
         placeholder="0"
-        aide="Facture d’eau restant à régler par le locataire, s’il y en a."
+        aide="Eau ou frais restant à régler (hors compteur d’eau, déjà compté), s’il y en a."
       />
       <Champ
         libelle="Coût des réparations (FCFA)"
@@ -570,7 +661,7 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
         <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Décompte de la caution</Text>
         <LigneInfo libelle="Cautions versées à l’entrée" valeur={formatFCFA(fonds)} />
         <LigneInfo libelle="− Loyers impayés" valeur={formatFCFA(d.retenueImpayes)} />
-        <LigneInfo libelle="− Charges (électricité, eau)" valeur={formatFCFA(d.retenueCharges)} />
+        <LigneInfo libelle="− Charges (électricité, eau, frais)" valeur={formatFCFA(d.retenueCharges)} />
         <LigneInfo libelle="− Réparations" valeur={formatFCFA(d.retenueReparations)} />
         <LigneInfo libelle="À rendre au locataire" valeur={<Text className="font-bold text-primary">{formatFCFA(d.cautionRendue)}</Text>} />
         {d.resteDu > 0 ? (

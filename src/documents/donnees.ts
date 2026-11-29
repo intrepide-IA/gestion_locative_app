@@ -1,7 +1,8 @@
 /** Lecture, dans la base, des données d'un reçu ou d'une facture (toujours les données réelles). */
 import type { SqlDatabase } from '../db/types';
+import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import { ErreurMetier } from '../domain/erreurs';
-import { LIBELLES_MODE, type ModePaiement } from '../repositories/loyerRepository';
+import { chargesDeLEcheance, LIBELLES_MODE, type ModePaiement } from '../repositories/loyerRepository';
 import { avisElectricite } from '../domain/electricite';
 import { situationElectricite } from '../repositories/electriciteRepository';
 import { lireParametreNombre } from '../repositories/parametresRepository';
@@ -98,6 +99,7 @@ export async function donneesFacture(db: SqlDatabase, numero: string): Promise<D
     dateEcheance: f.date_echeance,
     loyer: f.loyer,
     toilettes: f.toilettes,
+    charges: await chargesDeLEcheance(db, f.echeance_id),
     montant: f.montant,
     regle: regle?.total ?? 0,
     annulee: f.statut === 'annulee',
@@ -125,8 +127,9 @@ export async function donneesFactureElectricite(db: SqlDatabase, achatId: number
     piece_identite: string | null;
     reference: string;
     type_contrat: string;
+    compteur: Compteur;
   }>(
-    `SELECT f.numero, f.statut, a.date_achat, a.kwh, a.prix_kwh, a.montant_facture, a.montant_recu, a.ecart_arrondi, a.mode, a.index_achat, a.index_coupure, a.cree_le,
+    `SELECT f.numero, f.statut, a.compteur, a.date_achat, a.kwh, a.prix_kwh, a.montant_facture, a.montant_recu, a.ecart_arrondi, a.mode, a.index_achat, a.index_coupure, a.cree_le,
             t.nom_complet, t.telephone, t.piece_identite, l.reference, c.type AS type_contrat
      FROM achats_electricite a JOIN factures f ON f.achat_electricite_id = a.id
      JOIN contrats c ON c.id = a.contrat_id JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
@@ -135,6 +138,7 @@ export async function donneesFactureElectricite(db: SqlDatabase, achatId: number
   );
   if (!a) throw new ErreurMetier('Facture introuvable.');
   return {
+    compteur: a.compteur,
     numero: a.numero,
     date: a.date_achat,
     enregistreLe: a.cree_le,
@@ -158,16 +162,22 @@ export async function donneesFactureElectricite(db: SqlDatabase, achatId: number
   };
 }
 
-/** Avis d'électricité d'un contrat, d'après le dernier relevé et les achats non annulés. */
-export async function donneesAvisElectricite(db: SqlDatabase, contratId: number, date: string, dateLimite: string): Promise<DonneesAvisElectricite> {
-  const s = await situationElectricite(db, contratId);
+/** Avis d'électricité (ou d'eau) d'un contrat, d'après le dernier relevé et les achats non annulés. */
+export async function donneesAvisElectricite(
+  db: SqlDatabase,
+  contratId: number,
+  date: string,
+  dateLimite: string,
+  compteur: Compteur = 'electricite'
+): Promise<DonneesAvisElectricite> {
+  const s = await situationElectricite(db, contratId, compteur);
   if (!s) throw new ErreurMetier('Contrat introuvable.');
   const [seuil, client, dernierAchat] = await Promise.all([
-    lireParametreNombre(db, 'seuil_kwh_bas'),
+    lireParametreNombre(db, COMPTEURS[compteur].parametres.seuil),
     db.get<{ telephone: string | null; piece_identite: string | null }>('SELECT telephone, piece_identite FROM locataires WHERE id = ?', [s.locataire_id]),
     db.get<{ index_achat: number | null }>(
-      'SELECT index_achat FROM achats_electricite WHERE contrat_id = ? AND annule_le IS NULL ORDER BY date_achat DESC, id DESC LIMIT 1',
-      [contratId]
+      'SELECT index_achat FROM achats_electricite WHERE contrat_id = ? AND compteur = ? AND annule_le IS NULL ORDER BY date_achat DESC, id DESC LIMIT 1',
+      [contratId, compteur]
     ),
   ]);
   return {

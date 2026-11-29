@@ -159,7 +159,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
 
         <Cible id="parametres.gestion">
         <Groupe titre="Gestion">
-          <Ligne icone={<Zap size={18} color={colors.primary} />} libelle="Électricité prépayée" onPress={() => navigation.navigate('Electricite')} />
+          <Ligne icone={<Zap size={18} color={colors.primary} />} libelle="Électricité et eau au compteur" onPress={() => navigation.navigate('Electricite')} />
           <Ligne
             icone={<Database size={18} color={colors.primary} />}
             libelle="Sauvegarde et restauration"

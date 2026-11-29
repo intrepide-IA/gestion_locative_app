@@ -38,6 +38,8 @@ import {
   LIBELLES_MODE,
   listerEcheancesDuMois,
   paiementsDeLEcheance,
+  chargesDeLEcheance,
+  type LigneCharge,
   previsionsDuMois,
   syntheseDuMois,
   type EcheanceDetaillee,
@@ -290,20 +292,21 @@ function DetailEcheance({
 }) {
   const lire = useCallback(
     async (db: SqlDatabase) => {
-      const [echeance, paiements, factures] = await Promise.all([
+      const [echeance, paiements, factures, charges] = await Promise.all([
         getEcheance(db, echeanceId, aujourdhui()),
         paiementsDeLEcheance(db, echeanceId),
         facturesDeLEcheance(db, echeanceId),
+        chargesDeLEcheance(db, echeanceId),
       ]);
-      return { echeance, paiements, factures };
+      return { echeance, paiements, factures, charges };
     },
     [echeanceId]
   );
-  const { donnees, chargement, rafraichir } = useRessource(lire, { echeance: null, paiements: [], factures: [] as FactureEcheance[] });
+  const { donnees, chargement, rafraichir } = useRessource(lire, { echeance: null, paiements: [], factures: [] as FactureEcheance[], charges: [] as LigneCharge[] });
   const [factureAAnnuler, setFactureAAnnuler] = useState<string | null>(null);
   const ouvrirApercu = useApercu();
   const [aAnnuler, setAAnnuler] = useState<number | null>(null);
-  const { echeance, paiements, factures } = donnees;
+  const { echeance, paiements, factures, charges } = donnees;
 
   if (chargement && !echeance) return <Chargement />;
   if (!echeance) return <Text className="text-muted text-center py-8">Échéance introuvable.</Text>;
@@ -322,7 +325,9 @@ function DetailEcheance({
 
       <Carte>
         <LigneInfo libelle="Loyer" valeur={formatFCFA(echeance.loyer)} />
-        <LigneInfo libelle="Toilettes" valeur={formatFCFA(echeance.toilettes)} />
+        {charges.map((c) => (
+          <LigneInfo key={c.libelle} libelle={c.libelle} valeur={formatFCFA(c.montant)} />
+        ))}
         <LigneInfo libelle="Total dû" valeur={formatFCFA(echeance.montant_du)} />
         <LigneInfo libelle="Déjà réglé" valeur={formatFCFA(echeance.paye)} />
         <LigneInfo libelle="Reste" valeur={<Text className="font-bold text-ink">{formatFCFA(echeance.reste)}</Text>} />
