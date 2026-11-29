@@ -1,7 +1,7 @@
 /**
- * Modèles ML Kit téléchargés par Google Play dès l'installation : lecteur de codes (appareil photo Expo)
- * et lecture de texte (module lecture-texte). Les deux bibliothèques déclarent le même réglage avec des
- * valeurs différentes ; le manifeste de l'application les réunit et a le dernier mot (tools:replace).
+ * Modèle ML Kit téléchargé par Google Play dès l’installation : lecture de texte (module lecture-texte).
+ * Le lecteur de codes-barres d’expo-camera est désactivé (barcodeScannerEnabled: false, 9 Mo de moins) ;
+ * si une bibliothèque déclare encore ce réglage, le manifeste de l'application a le dernier mot (tools:replace).
  */
 const { withAndroidManifest } = require('expo/config-plugins');
 
@@ -14,7 +14,7 @@ module.exports = function withMlKitDependances(config) {
     const application = manifeste.application[0];
     application['meta-data'] = (application['meta-data'] ?? []).filter((m) => m.$['android:name'] !== NOM);
     application['meta-data'].push({
-      $: { 'android:name': NOM, 'android:value': 'barcode_ui,ocr', 'tools:replace': 'android:value' },
+      $: { 'android:name': NOM, 'android:value': 'ocr', 'tools:replace': 'android:value' },
     });
     return c;
   });

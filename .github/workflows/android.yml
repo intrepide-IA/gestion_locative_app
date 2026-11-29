@@ -22,6 +22,10 @@ on:
         description: Enregistrer la version dans l'API (site + alerte de mise à jour)
         type: boolean
         default: true
+      essai:
+        description: Essai seulement (APK en pièce jointe du workflow, sans release ni publication)
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -111,6 +115,7 @@ jobs:
           retention-days: 30
 
       - name: Release GitHub
+        if: ${{ github.event.inputs.essai != 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
@@ -121,7 +126,7 @@ jobs:
           make_latest: true
 
       - name: Publier la version (site + alerte de mise à jour)
-        if: ${{ github.event_name == 'push' || github.event.inputs.publier == 'true' }}
+        if: ${{ github.event.inputs.essai != 'true' && (github.event_name == 'push' || github.event.inputs.publier == 'true') }}
         env:
           ONILE_API_URL: ${{ secrets.ONILE_API_URL }}
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}

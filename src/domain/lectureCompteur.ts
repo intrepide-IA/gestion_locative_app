@@ -300,3 +300,66 @@ export function avertissementIndex(index: number, indexPrecedent: number | null)
 export const afficheLecture = formatAffiche;
 
 const formatIndexEntier = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+/* ---------- Lecture continue : plusieurs images, un vote par chiffre ---------- */
+
+export interface EtatConsensus {
+  /** Lecture retenue (vote chiffre par chiffre), ou null tant que rien n'est lisible. */
+  lecture: LectureIndex | null;
+  /** Images qui ont voté pour cette lecture, sur le nombre d'images lisibles récentes. */
+  accord: number;
+  images: number;
+  /** Assez d'images concordantes : la lecture peut être validée sans appuyer. */
+  stable: boolean;
+}
+
+/** Nombre d'images concordantes exigé, et part minimale d'accord sur chaque chiffre. */
+export const IMAGES_REQUISES = 3;
+const ACCORD_MINIMAL = 0.7;
+/** Seules les dernières images comptent : on peut bouger le téléphone sans fausser le vote. */
+const FENETRE = 7;
+
+/**
+ * Combine les lectures de plusieurs images du même écran. Une image isolée se trompe parfois d'un
+ * chiffre (reflet, segment mal vu) ; le vote par position corrige ces écarts « d'un de plus ou de moins ».
+ */
+export function consensus(
+  lectures: LectureIndex[],
+  options: { decimales: number; indexPrecedent?: number | null }
+): EtatConsensus {
+  const recentes = lectures.slice(-FENETRE);
+  if (!recentes.length) return { lecture: null, accord: 0, images: 0, stable: false };
+  // Longueur la plus fréquente (une image qui a perdu ou gagné un chiffre ne vote pas).
+  const parLongueur = new Map<number, LectureIndex[]>();
+  for (const l of recentes) parLongueur.set(l.chiffres.length, [...(parLongueur.get(l.chiffres.length) ?? []), l]);
+  const groupe = [...parLongueur.values()].sort(
+    (a, b) => b.length - a.length || recentes.lastIndexOf(b[b.length - 1]) - recentes.lastIndexOf(a[a.length - 1])
+  )[0];
+  const longueur = groupe[0].chiffres.length;
+  let chiffres = '';
+  let accordMin = 1;
+  for (let i = 0; i < longueur; i++) {
+    const votes = new Map<string, number>();
+    for (const l of groupe) votes.set(l.chiffres[i], (votes.get(l.chiffres[i]) ?? 0) + 1);
+    const [car, n] = [...votes.entries()].sort((a, b) => b[1] - a[1])[0];
+    chiffres += car;
+    accordMin = Math.min(accordMin, n / groupe.length);
+  }
+  // Virgule : vue sur la majorité des images du groupe, avec le même nombre de décimales.
+  const virgules = groupe.filter((l) => l.virguleVue).map((l) => l.decimales);
+  const apresVirgule = virgules.length * 2 > groupe.length ? mode(virgules) : null;
+  const lecture = interpreter(chiffres, apresVirgule, options.decimales, options.indexPrecedent ?? null);
+  const accord = groupe.filter((l) => l.chiffres === chiffres).length;
+  return {
+    lecture: { ...lecture, autres: [], texteLu: groupe[groupe.length - 1].texteLu },
+    accord,
+    images: recentes.length,
+    stable: accord >= IMAGES_REQUISES && accordMin >= ACCORD_MINIMAL,
+  };
+}
+
+function mode(valeurs: number[]): number {
+  const n = new Map<number, number>();
+  for (const v of valeurs) n.set(v, (n.get(v) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0][0];
+}

@@ -1,5 +1,5 @@
 import type { LigneLue, PageLue } from '../../../modules/lecture-texte';
-import { chiffresDe, indexAvecDecimales, interpreter, lireIndex } from '../lectureCompteur';
+import { chiffresDe, consensus, indexAvecDecimales, interpreter, lireIndex } from '../lectureCompteur';
 
 const ligne = (
   texte: string,
@@ -165,4 +165,56 @@ describe('lecture de l’index sur une photo de compteur', () => {
       expect(r?.texteLu).toContain('DDS2233');
     });
   });
+});
+
+describe('lecture continue (vote sur plusieurs images)', () => {
+  const lu = (chiffres: string, virgule: number | null = 1) => interpreter(chiffres, virgule, 1, 230);
+  const opts = { decimales: 1, indexPrecedent: 230 };
+
+  test('une image se trompe d’un chiffre : le vote retient 231', () => {
+    const e = consensus([lu('0002317'), lu('0002327'), lu('0002317'), lu('0002311'), lu('0002317')], opts);
+    expect(e).toMatchObject({ stable: true });
+    expect(e.lecture?.index).toBe(231);
+  });
+
+  test('pas encore assez d’images : pas de validation automatique', () => {
+    const e = consensus([lu('0002317'), lu('0002317')], opts);
+    expect(e.stable).toBe(false);
+    expect(e.lecture?.index).toBe(231);
+  });
+
+  test('images en désaccord : pas de validation', () => {
+    const e = consensus([lu('0002317'), lu('0002387'), lu('0002357'), lu('0002397')], opts);
+    expect(e.stable).toBe(false);
+  });
+
+  test('une image qui a perdu un chiffre ne vote pas', () => {
+    const e = consensus([lu('0002317'), lu('002317'), lu('0002317'), lu('0002317')], opts);
+    expect(e).toMatchObject({ stable: true, accord: 3 });
+    expect(e.lecture?.index).toBe(231);
+  });
+
+  test('point vu sur la plupart des images', () => {
+    const e = consensus([lu('0002317', 1), lu('0002317', null), lu('0002317', 1)], opts);
+    expect(e.lecture).toMatchObject({ index: 231, virguleVue: true });
+  });
+
+  test('seules les dernières images comptent', () => {
+    const anciennes = Array.from({ length: 6 }, () => lu('0001507'));
+    const e = consensus(
+      [...anciennes, lu('0002317'), lu('0002317'), lu('0002317'), lu('0002317'), lu('0002317')],
+      opts
+    );
+    expect(e.lecture?.index).toBe(231);
+  });
+
+  test('aucune image lisible', () => {
+    expect(consensus([], opts)).toMatchObject({ lecture: null, stable: false });
+  });
+});
+
+test('lecture qui hésite entre deux valeurs (822 / 823) : jamais validée seule', () => {
+  const alterne = Array.from({ length: 7 }, (_, i) => interpreter(i % 2 ? '0008237' : '0008227', null, 1, 817));
+  for (let n = 3; n <= 7; n++)
+    expect(consensus(alterne.slice(0, n), { decimales: 1, indexPrecedent: 817 }).stable).toBe(false);
 });

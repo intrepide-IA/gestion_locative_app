@@ -78,3 +78,26 @@ export async function preparerPhotoCompteur(uri: string, zone: Zone | null): Pro
   if (!preuve.base64) throw new Error('Image illisible.');
   return { fichier: nette.uri, preuve: `data:image/jpeg;base64,${preuve.base64}` };
 }
+
+/** Image recadrée pour la lecture des chiffres (fichier temporaire, sans copie en mémoire). */
+export async function cadrerPourLecture(uri: string, zone: Zone | null): Promise<string> {
+  const recadrage = zone ? [{ crop: { originX: zone.x, originY: zone.y, width: zone.largeur, height: zone.hauteur } }] : [];
+  const r = await manipulateAsync(uri, [...recadrage, { resize: { width: zone ? Math.min(1400, zone.largeur) : 1400 } }], {
+    compress: 0.85,
+    format: SaveFormat.JPEG,
+  });
+  return r.uri;
+}
+
+/** Petite photo « data: » gardée avec le relevé comme preuve. */
+export async function preuveCompteur(fichier: string): Promise<string> {
+  const r = await manipulateAsync(fichier, [{ resize: { width: 640 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
+  if (!r.base64) throw new Error('Image illisible.');
+  return `data:image/jpeg;base64,${r.base64}`;
+}
+
+/** Efface des fichiers temporaires (lecture continue : une image par seconde). */
+export async function effacerFichiers(uris: (string | null | undefined)[]): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await Promise.all(uris.filter((u): u is string => !!u).map((u) => FileSystem.deleteAsync(u, { idempotent: true }).catch(() => undefined)));
+}
