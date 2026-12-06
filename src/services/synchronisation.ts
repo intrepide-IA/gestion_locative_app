@@ -15,6 +15,7 @@ import { APP_VERSION } from '../constants';
 import { codeValide, erreurEmail, erreurMotDePasse, nettoyerCode, normaliserEmail } from '../domain/compte';
 import { ErreurMetier } from '../domain/erreurs';
 import { aujourdhui } from '../domain/format';
+import { fetchDiagnostique, SERVEUR_INJOIGNABLE } from '../domain/reseau';
 import { exporterSauvegarde } from '../repositories/sauvegardeRepository';
 import { chiffrerFichier, preparerRestauration } from './sauvegarde';
 
@@ -47,6 +48,7 @@ function supabase(): SupabaseClient {
   if (!synchronisationConfiguree()) throw new ErreurMetier('La synchronisation n’est pas encore configurée dans cette version.');
   client ??= createClient(URL_SUPABASE, CLE_ANON, {
     auth: { storage: stockage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+    global: { fetch: fetchDiagnostique((...args) => fetch(...args)) },
   });
   return client;
 }
@@ -62,7 +64,9 @@ function traduire(message: string): string {
   if (/different from the old|same password/i.test(message)) return 'Choisissez un mot de passe différent de l’ancien.';
   if (/weak password|pwned|leaked/i.test(message)) return 'Mot de passe trop facile à deviner : choisissez-en un plus long ou plus original.';
   if (/signups not allowed|signup.*disabled/i.test(message)) return 'La création de compte est momentanément fermée. Réessayez plus tard.';
-  if (/network|fetch/i.test(message)) return 'Pas de connexion Internet. Réessayez plus tard.';
+  if (message.includes(SERVEUR_INJOIGNABLE))
+    return 'Le service de synchronisation est momentanément indisponible (votre connexion Internet fonctionne). Vos données restent sur ce téléphone : réessayez plus tard.';
+  if (/network|fetch/i.test(message)) return 'Pas de connexion Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.';
   return message;
 }
 
