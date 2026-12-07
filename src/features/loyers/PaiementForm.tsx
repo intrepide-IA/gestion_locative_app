@@ -22,7 +22,7 @@ const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeu
 
 type Objet = 'loyer' | 'frais';
 /** Catégories réservées aux encaissements automatiques (loyers, cautions, électricité). */
-const CATEGORIES_AUTOMATIQUES = ['loyer', 'toilettes', 'caution', 'electricite'];
+const CATEGORIES_AUTOMATIQUES = ['loyer', 'toilettes', 'caution', 'electricite', 'reservation'];
 
 interface Contexte {
   echeancier: Echeancier | null;

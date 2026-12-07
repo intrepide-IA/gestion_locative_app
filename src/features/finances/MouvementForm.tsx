@@ -16,7 +16,7 @@ import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerReposi
 const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
 /** Catégories saisissables à la main (celles des loyers, cautions et électricité sont alimentées automatiquement). */
-const CODES_AUTOMATIQUES = new Set(['loyer', 'caution', 'electricite', 'restitution_caution']);
+const CODES_AUTOMATIQUES = new Set(['loyer', 'caution', 'electricite', 'restitution_caution', 'reservation', 'remboursement_reservation']);
 
 const VIDE = { categories: [] as Categorie[], logements: [] as LogementAvecOccupant[] };
 

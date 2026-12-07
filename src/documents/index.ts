@@ -6,11 +6,19 @@ import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import { getDatabase, maisons } from '../db/client';
 import { aujourdhui, formatMois } from '../domain/format';
 import { emettreFactureLoyer } from '../repositories/loyerRepository';
-import { donneesAvisElectricite, donneesFacture, donneesFactureElectricite, donneesRecu } from './donnees';
-import { messageAvisElectricite, messageContrat, messageEtatDesLieux, messageFactureElectricite, messageFactureLoyer, messageRecu } from '../domain/messages';
+import { donneesAvisElectricite, donneesFacture, donneesFactureElectricite, donneesRecu, donneesRecuReservation } from './donnees';
+import {
+  messageAvisElectricite,
+  messageContrat,
+  messageEtatDesLieux,
+  messageFactureElectricite,
+  messageFactureLoyer,
+  messageRecu,
+  messageRecuReservation,
+} from '../domain/messages';
 import { donneesContrat, htmlContrat } from './contrat';
 import { donneesEtatDesLieux, htmlEtatDesLieux, sectionEtatDesLieux } from './etatDesLieux';
-import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu } from './gabarits';
+import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuReservation } from './gabarits';
 import { applicationsWhatsApp, envoyerPdfWhatsApp, ouvrirDiscussionWhatsApp, partagerFichierBinaire, partagerPdf } from './partage';
 import { htmlLivre, xlsxLivre } from './livre';
 import { donneesLivre, type PeriodeLivre } from '../repositories/livreRepository';
@@ -62,6 +70,20 @@ export async function preparerRecu(paiementId: number): Promise<DocumentPdf> {
         soldeRestant: d.soldeRestant,
         proprietaire: d.emetteur.nom,
       }),
+    },
+  };
+}
+
+/** Reçu du versement d'une réservation (chambre retenue avant l'entrée). */
+export async function preparerRecuReservation(reservationId: number): Promise<DocumentPdf> {
+  const d = await donneesRecuReservation(await getDatabase(), reservationId);
+  return {
+    html: htmlRecuReservation(d),
+    nomFichier: nomDocument('Recu-reservation', d.logement, d.destinataire.nom, d.numero),
+    titre: `Reçu ${d.numero}`,
+    whatsapp: {
+      telephone: d.destinataire.telephone,
+      message: messageRecuReservation({ nom: d.destinataire.nom, numero: d.numero, montant: d.montant, logement: d.logement, proprietaire: d.emetteur.nom }),
     },
   };
 }

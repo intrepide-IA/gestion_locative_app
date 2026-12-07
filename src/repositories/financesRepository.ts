@@ -34,6 +34,8 @@ export interface Mouvement {
   logement_reference: string | null;
   origine_type: 'paiement' | 'achat_electricite' | 'caution' | null;
   origine_id: number | null;
+  /** 1 si l'opération est le versement ou le remboursement d'une réservation (à corriger depuis la réservation). */
+  reservation_liee: 0 | 1;
   statut: StatutMouvement;
   motif_annulation: string | null;
   cree_le: string;
@@ -49,7 +51,8 @@ export async function listerCategories(db: SqlDatabase, sens: Sens): Promise<Cat
 }
 
 const SELECT_MOUVEMENTS = `
-  SELECT m.*, c.nom AS categorie_nom, l.reference AS logement_reference
+  SELECT m.*, c.nom AS categorie_nom, l.reference AS logement_reference,
+         EXISTS (SELECT 1 FROM reservations r WHERE r.mouvement_id = m.id OR r.remboursement_id = m.id) AS reservation_liee
   FROM mouvements_financiers m JOIN categories_financieres c ON c.id = m.categorie_id
   LEFT JOIN logements l ON l.id = m.logement_id`;
 
@@ -109,6 +112,8 @@ async function mouvementManuel(tx: SqlDatabase, id: number) {
   if (m.origine_type) {
     throw new ErreurMetier('Cette opération vient d’un paiement ou d’une vente : corrigez-la depuis son origine (Loyers, Électricité).');
   }
+  const reservation = await tx.get<{ n: number }>('SELECT count(*) AS n FROM reservations WHERE mouvement_id = ? OR remboursement_id = ?', [id, id]);
+  if ((reservation?.n ?? 0) > 0) throw new ErreurMetier('Cette opération vient d’une réservation : corrigez-la depuis le logement réservé.');
   return m;
 }
 

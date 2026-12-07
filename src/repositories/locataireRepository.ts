@@ -2,6 +2,7 @@ import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { prochainNumero } from './numerotation';
 import { enregistrerPaiementDans, situationLocataire } from './loyerRepository';
+import { rattacherReservationAuContrat, repartirVersement } from './reservationRepository';
 
 export type StatutLocataire = 'actif' | 'contrat_termine' | 'parti';
 
@@ -245,15 +246,21 @@ export async function getContratActif(db: SqlDatabase, locataireId: number): Pro
 
 /**
  * Entrée d'un locataire : fiche + contrat sur un logement libre, en une seule transaction.
- * Échoue sans rien écrire si le logement est occupé, archivé ou introuvable.
+ * Échoue sans rien écrire si le logement est occupé, archivé ou introuvable, ou réservé par une autre personne.
+ *
+ * Avec `reservationId` : la personne avait réservé. Son versement devient les cautions du contrat (il reste
+ * à sa date d'origine en trésorerie) ; ce qui dépasse les cautions est enregistré en paiement, gardé en
+ * avance sur les loyers (avec son reçu). Si les cautions dépassent le versement, le complément est compté
+ * avec le versement.
  */
 export async function entrerLocataire(
   db: SqlDatabase,
   fiche: FicheLocataire,
   logementId: number,
   conditions: ConditionsContrat,
-  maintenant: () => string = () => new Date().toISOString()
-): Promise<{ locataireId: number; contratId: number }> {
+  maintenant: () => string = () => new Date().toISOString(),
+  options: { reservationId?: number | null } = {}
+): Promise<{ locataireId: number; contratId: number; avanceRecuNumero: string | null }> {
   const f = validerFiche(fiche);
   const c = validerConditions(conditions);
   return db.transaction(async (tx) => {
@@ -265,6 +272,14 @@ export async function entrerLocataire(
       [logementId]
     );
     if ((occupe?.n ?? 0) > 0) throw new ErreurMetier('Ce logement est déjà occupé.');
+    const reserve = await tx.get<{ id: number; nom_complet: string }>(
+      "SELECT id, nom_complet FROM reservations WHERE logement_id = ? AND statut = 'en_attente'",
+      [logementId]
+    );
+    if (reserve && reserve.id !== options.reservationId) {
+      throw new ErreurMetier(`Ce logement est réservé par ${reserve.nom_complet} : faites entrer cette personne depuis sa réservation, ou annulez la réservation.`);
+    }
+    if (options.reservationId && !reserve) throw new ErreurMetier('Cette réservation n’est plus en attente sur ce logement.');
 
     const now = maintenant();
     const { lastInsertRowId: locataireId } = await tx.run(
@@ -294,9 +309,32 @@ export async function entrerLocataire(
       ]
     );
     await enregistrerCharges(tx, contratId, c.charges, now);
+    const reservation = options.reservationId ? await rattacherReservationAuContrat(tx, options.reservationId, logementId, contratId, now) : null;
     // Les cautions reçues entrent en trésorerie, distinguées des loyers (catégorie « Cautions reçues »).
-    await enregistrerCautionEnTresorerie(tx, contratId, logementId, f.nom_complet, c, c.date_debut, now);
-    return { locataireId, contratId };
+    await enregistrerCautionEnTresorerie(tx, contratId, logementId, f.nom_complet, c, reservation?.date_versement ?? c.date_debut, now);
+    let avanceRecuNumero: string | null = null;
+    if (reservation) {
+      const { avance } = repartirVersement(reservation.montant, cautionTotale(c));
+      if (avance > 0) {
+        const r = await enregistrerPaiementDans(
+          tx,
+          {
+            locataireId,
+            montant: avance,
+            mode: reservation.mode,
+            datePaiement: reservation.date_versement,
+            reference: reservation.reference,
+            note: `Avance versée à la réservation ${reservation.numero}`,
+          },
+          reservation.date_versement,
+          avance,
+          now,
+          { tresorerie: true }
+        );
+        avanceRecuNumero = r.recuNumero;
+      }
+    }
+    return { locataireId, contratId, avanceRecuNumero };
   });
 }
 

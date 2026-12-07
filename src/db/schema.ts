@@ -397,6 +397,50 @@ INSERT OR IGNORE INTO parametres (cle, valeur) VALUES
   ('decimales_eau', '3');
 `;
 
+/**
+ * V10 : réservation d'un logement libre avant l'entrée. La personne verse une somme (souvent 3 mois)
+ * pour retenir la chambre, sans date d'entrée connue (travaux en cours) : reçu numéroté, entrée en
+ * trésorerie, aucun loyer ni échéance. À l'entrée, le versement devient la caution (le surplus, une
+ * avance sur les loyers) ; en cas de désistement, la réservation est annulée et le remboursement tracé.
+ * Les mouvements de trésorerie liés sont retrouvés par `mouvement_id` et `remboursement_id`.
+ */
+const V10 = `
+CREATE TABLE reservations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  numero TEXT NOT NULL UNIQUE,
+  logement_id INTEGER NOT NULL REFERENCES logements (id) ON DELETE RESTRICT,
+  nom_complet TEXT NOT NULL CHECK (length(trim(nom_complet)) > 0),
+  telephone TEXT,
+  piece_identite TEXT,
+  notes TEXT,
+  date_versement TEXT NOT NULL,
+  montant INTEGER NOT NULL CHECK (montant > 0),
+  mode TEXT NOT NULL CHECK (mode IN ${MODES_PAIEMENT}),
+  reference TEXT,
+  statut TEXT NOT NULL DEFAULT 'en_attente' CHECK (statut IN ('en_attente', 'convertie', 'annulee')),
+  mouvement_id INTEGER REFERENCES mouvements_financiers (id) ON DELETE RESTRICT,
+  contrat_id INTEGER REFERENCES contrats (id) ON DELETE RESTRICT,
+  converti_le TEXT,
+  annule_le TEXT,
+  motif_annulation TEXT,
+  montant_rembourse INTEGER NOT NULL DEFAULT 0 CHECK (montant_rembourse >= 0 AND montant_rembourse <= montant),
+  remboursement_id INTEGER REFERENCES mouvements_financiers (id) ON DELETE RESTRICT,
+  cree_le TEXT NOT NULL,
+  CHECK (statut <> 'annulee' OR (annule_le IS NOT NULL AND motif_annulation IS NOT NULL)),
+  CHECK (statut <> 'convertie' OR contrat_id IS NOT NULL)
+);
+-- Une seule réservation en attente par logement.
+CREATE UNIQUE INDEX reservations_une_par_logement ON reservations (logement_id) WHERE statut = 'en_attente';
+CREATE INDEX reservations_mouvement ON reservations (mouvement_id);
+CREATE INDEX reservations_remboursement ON reservations (remboursement_id);
+
+INSERT OR IGNORE INTO categories_financieres (nom, sens) VALUES
+  ('Réservations de logement', 'entree'),
+  ('Remboursements de réservation', 'sortie');
+UPDATE categories_financieres SET code = 'reservation' WHERE nom = 'Réservations de logement' AND sens = 'entree' AND code IS NULL;
+UPDATE categories_financieres SET code = 'remboursement_reservation' WHERE nom = 'Remboursements de réservation' AND sens = 'sortie' AND code IS NULL;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -407,6 +451,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 7, description: 'Journal des corrections', sql: V7 },
   { version: 8, description: 'Clients électricité seule', sql: V8 },
   { version: 9, description: 'Frais en plus du loyer, eau au compteur, photo des relevés', sql: V9 },
+  { version: 10, description: 'Réservation d’un logement avant l’entrée', sql: V10 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

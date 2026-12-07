@@ -1,5 +1,5 @@
 import { avisElectricite } from '../electricite';
-import { messageAvisElectricite, messageContrat, messageEtatDesLieux, messageFactureLoyer, messageRecu } from '../messages';
+import { messageAvisElectricite, messageContrat, messageEtatDesLieux, messageFactureLoyer, messageRecu, messageRecuReservation } from '../messages';
 import { lienWhatsApp, numeroLisible, numeroWhatsApp } from '../whatsapp';
 
 describe('numéro WhatsApp', () => {
@@ -112,4 +112,12 @@ describe('avis d’électricité', () => {
 test('numéro lisible', () => {
   expect(numeroLisible('2290162000002')).toBe('+229 01 62 00 00 02');
   expect(numeroLisible('33612345678')).toBe('+33612345678');
+});
+
+test('message du reçu de réservation', () => {
+  const m = messageRecuReservation({ nom: 'Koffi', numero: 'REC-2026-00001', montant: 75000, logement: 'Chambre 3', proprietaire: 'Moussa' });
+  expect(m).toContain('Bonjour Koffi,');
+  expect(m).toContain('réservation de Chambre 3');
+  expect(m).toContain('REC-2026-00001');
+  expect(m.endsWith('Moussa')).toBe(true);
 });

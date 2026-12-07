@@ -342,12 +342,13 @@ const ORIGINES: Record<string, string> = {
   paiement: 'Paiement de loyer (à corriger depuis l’onglet Loyers)',
   achat_electricite: 'Vente d’électricité (à corriger depuis Électricité)',
   caution: 'Caution reçue à l’entrée du locataire',
+  reservation: 'Réservation d’un logement (à corriger depuis le logement réservé)',
 };
 
 function DetailMouvement({ mouvement: m, onModifie }: { mouvement: Mouvement; onModifie: () => void }) {
   const [enCours, setEnCours] = useState(false);
   const [motif, setMotif] = useState(false);
-  const manuel = !m.origine_type;
+  const manuel = !m.origine_type && !m.reservation_liee;
 
   const agir = async (travail: () => Promise<void>) => {
     setEnCours(true);
@@ -378,7 +379,9 @@ function DetailMouvement({ mouvement: m, onModifie }: { mouvement: Mouvement; on
         />
         {m.description ? <Text className="text-muted pt-3">{m.description}</Text> : null}
         {m.motif_annulation ? <Text className="text-danger text-sm pt-2">Motif d’annulation : {m.motif_annulation}</Text> : null}
-        {m.origine_type ? <Text className="text-muted text-sm pt-3">{ORIGINES[m.origine_type]}</Text> : null}
+        {m.origine_type || m.reservation_liee ? (
+          <Text className="text-muted text-sm pt-3">{ORIGINES[m.origine_type ?? 'reservation']}</Text>
+        ) : null}
       </Carte>
       {manuel && m.statut === 'brouillon' ? (
         <Bouton titre="Marquer comme payée aujourd’hui" chargement={enCours} onPress={() => agir(async () => validerMouvement(await getDatabase(), m.id, aujourdhui()))} />

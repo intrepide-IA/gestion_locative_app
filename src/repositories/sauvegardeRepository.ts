@@ -35,6 +35,7 @@ export const TABLES_SAUVEGARDEES = [
   'justificatifs',
   'parametres',
   'journal_modifications',
+  'reservations',
 ] as const;
 
 type NomTable = (typeof TABLES_SAUVEGARDEES)[number];
@@ -148,6 +149,7 @@ export async function restaurerSauvegarde(db: SqlDatabase, brut: unknown): Promi
 export async function reinitialiserDonnees(db: SqlDatabase): Promise<void> {
   await db.transaction(async (tx) => {
     for (const t of [
+      'reservations',
       'justificatifs',
       'mouvements_financiers',
       'recus',

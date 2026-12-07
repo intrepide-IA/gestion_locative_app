@@ -14,6 +14,7 @@ import { dateEcheance, jourEcheanceParDefaut, premierMoisFacture } from '../../d
 import { useRessource } from '../../hooks/useRessource';
 import { listerLogements, type LogementAvecOccupant } from '../../repositories/logementRepository';
 import { entrerLocataire } from '../../repositories/locataireRepository';
+import { repartirVersement, type ReservationDetaillee } from '../../repositories/reservationRepository';
 import { lireParametreNombre } from '../../repositories/parametresRepository';
 import { ChargesEditeur, lireFrais, type LigneFrais } from './ChargesEditeur';
 
@@ -22,14 +23,16 @@ interface Props {
   onFermer: () => void;
   /** Logement présélectionné (depuis la fiche d'un logement libre). */
   logementId?: number | null;
+  /** Entrée de la personne qui a réservé : fiche préremplie, versement repris dans la caution. */
+  reservation?: ReservationDetaillee | null;
   onEnregistre: (locataireId: number) => void;
 }
 
 /** Entrée d'un locataire : fiche, logement libre et conditions du contrat, enregistrés ensemble. */
-export function EntreeLocataireForm({ ouverte, onFermer, logementId, onEnregistre }: Props) {
+export function EntreeLocataireForm({ ouverte, onFermer, logementId, reservation = null, onEnregistre }: Props) {
   return (
-    <Feuille ouverte={ouverte} onFermer={onFermer} titre="Nouveau locataire">
-      <Formulaire logementInitial={logementId ?? null} onEnregistre={onEnregistre} />
+    <Feuille ouverte={ouverte} onFermer={onFermer} titre={reservation ? `Entrée de ${reservation.nom_complet}` : 'Nouveau locataire'}>
+      <Formulaire logementInitial={logementId ?? null} reservation={reservation} onEnregistre={onEnregistre} />
     </Feuille>
   );
 }
@@ -53,33 +56,60 @@ const lireContexte = async (db: SqlDatabase): Promise<Contexte> => {
 
 const CONTEXTE_VIDE: Contexte = { logementsLibres: [], prixKwh: 250, prixM3: 600, jourEcheance: 5 };
 
-function Formulaire({ logementInitial, onEnregistre }: { logementInitial: number | null; onEnregistre: (id: number) => void }) {
-  const { donnees: ctx, chargement } = useRessource(lireContexte, CONTEXTE_VIDE);
+function Formulaire({
+  logementInitial,
+  reservation,
+  onEnregistre,
+}: {
+  logementInitial: number | null;
+  reservation: ReservationDetaillee | null;
+  onEnregistre: (id: number) => void;
+}) {
+  const { donnees: brut, chargement } = useRessource(lireContexte, CONTEXTE_VIDE);
   if (chargement) return <Chargement />;
+  // Une chambre réservée n'est proposée qu'à la personne qui l'a réservée.
+  const ctx = {
+    ...brut,
+    logementsLibres: reservation
+      ? brut.logementsLibres.filter((l) => l.id === reservation.logement_id)
+      : brut.logementsLibres.filter((l) => l.reservation_id === null),
+  };
   if (ctx.logementsLibres.length === 0) {
     return (
       <View className="py-6">
         <Text className="text-ink font-semibold text-center">Aucun logement libre</Text>
         <Text className="text-muted text-center mt-1">
-          Ajoutez un logement, ou enregistrez le départ d’un locataire, avant une nouvelle entrée.
+          Ajoutez un logement, ou enregistrez le départ d’un locataire, avant une nouvelle entrée. Une chambre réservée s’ouvre depuis sa
+          réservation.
         </Text>
       </View>
     );
   }
-  return <Champs ctx={ctx} logementInitial={logementInitial} onEnregistre={onEnregistre} />;
+  return <Champs ctx={ctx} logementInitial={logementInitial} reservation={reservation} onEnregistre={onEnregistre} />;
 }
 
-function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logementInitial: number | null; onEnregistre: (id: number) => void }) {
+function Champs({
+  ctx,
+  logementInitial,
+  reservation,
+  onEnregistre,
+}: {
+  ctx: Contexte;
+  logementInitial: number | null;
+  reservation: ReservationDetaillee | null;
+  onEnregistre: (id: number) => void;
+}) {
   const initial = ctx.logementsLibres.find((l) => l.id === logementInitial) ?? (ctx.logementsLibres.length === 1 ? ctx.logementsLibres[0] : null);
 
-  const [nom, setNom] = useState('');
-  const [telephone, setTelephone] = useState('');
-  const [piece, setPiece] = useState('');
+  const [nom, setNom] = useState(reservation?.nom_complet ?? '');
+  const [telephone, setTelephone] = useState(reservation?.telephone ?? '');
+  const [piece, setPiece] = useState(reservation?.piece_identite ?? '');
   const [logementId, setLogementId] = useState<number | null>(initial?.id ?? null);
   const [dateEntree, setDateEntree] = useState(aujourdhui());
   const [loyer, setLoyer] = useState(initial ? String(initial.loyer_indicatif) : '');
   const [toilettes, setToilettes] = useState(initial ? String(initial.toilettes) : '');
-  const [caution, setCaution] = useState('');
+  // Règle de la maison : le versement de réservation (3 mois) devient la caution de loyer.
+  const [caution, setCaution] = useState(reservation ? String(reservation.montant) : '');
   const [cautionElec, setCautionElec] = useState('');
   const [cautionEau, setCautionEau] = useState('');
   const [prixKwh, setPrixKwh] = useState(String(ctx.prixKwh));
@@ -157,7 +187,9 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
           charges: lecture.charges,
           prix_m3: montants.prixM3,
           releve_initial_eau: montants.releveEau,
-        }
+        },
+        undefined,
+        { reservationId: reservation?.id ?? null }
       );
       onEnregistre(locataireId);
     } catch (error) {
@@ -266,10 +298,40 @@ function Champs({ ctx, logementInitial, onEnregistre }: { ctx: Contexte; logemen
           />
         </>
       ) : null}
+      {reservation ? (
+        <RepriseVersement
+          versement={reservation.montant}
+          numero={reservation.numero}
+          cautions={[caution, cautionElec, cautionEau].reduce((s, v) => s + (lireMontant(v) ?? 0), 0) + lireFraisCautions(frais)}
+        />
+      ) : null}
       <PremierLoyer dateEntree={dateEntree} jour={jour} />
       {erreurGenerale ? <Text className="text-danger text-center">{erreurGenerale}</Text> : null}
       <Bouton titre="Enregistrer l’entrée" onPress={enregistrer} chargement={enCours} />
     </>
+  );
+}
+
+/** Cautions des frais saisis (lignes valides seulement). */
+function lireFraisCautions(frais: LigneFrais[]): number {
+  const lecture = lireFrais(frais);
+  return 'erreur' in lecture ? 0 : lecture.charges.reduce((s, c) => s + c.caution, 0);
+}
+
+/** Ce que devient le versement de la réservation : caution, avance sur les loyers, ou complément à demander. */
+function RepriseVersement({ versement, numero, cautions }: { versement: number; numero: string; cautions: number }) {
+  const { caution, avance, resteCaution } = repartirVersement(versement, cautions);
+  return (
+    <View className="bg-primary/10 rounded-xl px-4 py-3 gap-1">
+      <Text className="text-ink text-sm">
+        Versement de la réservation ({numero}) : <Text className="font-bold">{formatFCFA(versement)}</Text>
+      </Text>
+      <Text className="text-ink text-sm">• Repris dans les cautions : {formatFCFA(caution)}</Text>
+      {avance > 0 ? <Text className="text-ink text-sm">• Gardé en avance sur les loyers : {formatFCFA(avance)} (un reçu est créé)</Text> : null}
+      {resteCaution > 0 ? (
+        <Text className="text-attention text-sm font-semibold">• Reste à encaisser pour les cautions : {formatFCFA(resteCaution)}</Text>
+      ) : null}
+    </View>
   );
 }
 

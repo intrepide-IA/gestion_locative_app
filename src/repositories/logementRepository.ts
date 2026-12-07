@@ -28,6 +28,10 @@ export interface LogementAvecOccupant extends Logement {
   locataire_telephone: string | null;
   loyer_contrat: number | null;
   toilettes_contrat: number | null;
+  /** Réservation en attente sur ce logement libre (versement reçu, entrée à venir). */
+  reservation_id: number | null;
+  reservation_nom: string | null;
+  reservation_montant: number | null;
 }
 
 export interface DonneesLogement {
@@ -40,10 +44,12 @@ export interface DonneesLogement {
 
 const SELECT_AVEC_OCCUPANT = `
   SELECT l.*, c.id AS contrat_id, c.locataire_id, t.nom_complet AS locataire_nom, t.telephone AS locataire_telephone,
-         c.loyer AS loyer_contrat, c.toilettes + c.charges_mensuelles AS toilettes_contrat
+         c.loyer AS loyer_contrat, c.toilettes + c.charges_mensuelles AS toilettes_contrat,
+         r.id AS reservation_id, r.nom_complet AS reservation_nom, r.montant AS reservation_montant
   FROM logements l
   LEFT JOIN contrats c ON c.logement_id = l.id AND c.statut = 'actif'
-  LEFT JOIN locataires t ON t.id = c.locataire_id`;
+  LEFT JOIN locataires t ON t.id = c.locataire_id
+  LEFT JOIN reservations r ON r.logement_id = l.id AND r.statut = 'en_attente'`;
 
 function valider(donnees: DonneesLogement) {
   const reference = donnees.reference.trim();
@@ -116,7 +122,12 @@ export async function retirerLogement(db: SqlDatabase, id: number): Promise<'sup
     if (await aUnContratActif(tx, id)) {
       throw new ErreurMetier('Ce logement est occupé : terminez d’abord le contrat du locataire.');
     }
-    const historique = await tx.get<{ n: number }>('SELECT count(*) AS n FROM contrats WHERE logement_id = ?', [id]);
+    const reserve = await tx.get<{ nom_complet: string }>("SELECT nom_complet FROM reservations WHERE logement_id = ? AND statut = 'en_attente'", [id]);
+    if (reserve) throw new ErreurMetier(`Ce logement est réservé par ${reserve.nom_complet} : annulez d’abord la réservation.`);
+    const historique = await tx.get<{ n: number }>(
+      'SELECT (SELECT count(*) FROM contrats WHERE logement_id = ?) + (SELECT count(*) FROM reservations WHERE logement_id = ?) AS n',
+      [id, id]
+    );
     if ((historique?.n ?? 0) === 0) {
       await tx.run('DELETE FROM logements WHERE id = ?', [id]);
       return 'supprime';

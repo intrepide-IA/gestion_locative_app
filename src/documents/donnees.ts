@@ -6,7 +6,8 @@ import { chargesDeLEcheance, LIBELLES_MODE, type ModePaiement } from '../reposit
 import { avisElectricite } from '../domain/electricite';
 import { situationElectricite } from '../repositories/electriciteRepository';
 import { lireParametreNombre } from '../repositories/parametresRepository';
-import type { DonneesAvisElectricite, DonneesFacture, DonneesFactureElectricite, DonneesRecu, Emetteur } from './gabarits';
+import type { DonneesAvisElectricite, DonneesFacture, DonneesFactureElectricite, DonneesRecu, DonneesRecuReservation, Emetteur } from './gabarits';
+import { getReservation } from '../repositories/reservationRepository';
 
 async function emetteur(db: SqlDatabase): Promise<Emetteur> {
   const p = await db.get<Emetteur>('SELECT nom, telephone, adresse, signature FROM proprietaire WHERE id = 1');
@@ -59,6 +60,27 @@ export async function donneesRecu(db: SqlDatabase, paiementId: number): Promise<
     annule: p.annule_le ? { le: p.annule_le, motif: p.motif_annulation ?? '' } : null,
     emetteur: await emetteur(db),
     destinataire: { nom: p.nom_complet, telephone: p.telephone, pieceIdentite: p.piece_identite, logement: logement?.reference ?? '—' },
+  };
+}
+
+export async function donneesRecuReservation(db: SqlDatabase, reservationId: number): Promise<DonneesRecuReservation> {
+  const r = await getReservation(db, reservationId);
+  if (!r) throw new ErreurMetier('Réservation introuvable.');
+  const entree = r.contrat_id ? await db.get<{ date_debut: string }>('SELECT date_debut FROM contrats WHERE id = ?', [r.contrat_id]) : null;
+  return {
+    numero: r.numero,
+    date: r.date_versement,
+    enregistreLe: r.cree_le,
+    montant: r.montant,
+    mode: LIBELLES_MODE[r.mode],
+    reference: r.reference,
+    logement: r.logement_reference,
+    loyerMensuel: r.loyer_indicatif + r.toilettes_indicatives,
+    statut: r.statut,
+    dateEntree: entree?.date_debut ?? null,
+    annulation: r.statut === 'annulee' && r.annule_le ? { le: r.annule_le, motif: r.motif_annulation ?? '', rembourse: r.montant_rembourse } : null,
+    emetteur: await emetteur(db),
+    destinataire: { nom: r.nom_complet, telephone: r.telephone, pieceIdentite: r.piece_identite, logement: r.logement_reference },
   };
 }
 

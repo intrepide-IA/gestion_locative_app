@@ -5,8 +5,9 @@ import { creerLogement } from '../../repositories/logementRepository';
 import { entrerLocataire } from '../../repositories/locataireRepository';
 import { annulerPaiement, emettreFactureLoyer, enregistrerPaiement, genererEcheances, listerEcheancesDuMois } from '../../repositories/loyerRepository';
 import { enregistrerProprietaire } from '../../repositories/proprietaireRepository';
-import { donneesFacture, donneesRecu } from '../donnees';
-import { echapper, htmlFacture, htmlRecu } from '../gabarits';
+import { donneesFacture, donneesRecu, donneesRecuReservation } from '../donnees';
+import { annulerReservation, reserverLogement } from '../../repositories/reservationRepository';
+import { echapper, htmlFacture, htmlRecu, htmlRecuReservation } from '../gabarits';
 
 async function scenario() {
   const db = await createMigratedDatabase();
@@ -97,4 +98,32 @@ test('contrat avec le modèle personnalisé du propriétaire', async () => {
   expect(html).not.toContain('Article 9 : Obligations du bailleur');
   await enregistrerModeleContrat(db, null);
   expect(htmlContrat(await donneesContrat(db, contratId))).toContain('Article 9 : Obligations du bailleur');
+});
+
+describe('reçu de réservation', () => {
+  test('montant, logement, date d’entrée à fixer, noms échappés ; filigrane après annulation', async () => {
+    const db = await createMigratedDatabase();
+    await enregistrerProprietaire(db, { nom: 'Moussa Adé', telephone: '+229 01 00 00 00', adresse: 'Cotonou' });
+    const logementId = await creerLogement(db, { reference: 'Chambre 3', type: 'entree_couchee', loyer_indicatif: 25000, toilettes: 0 });
+    const { id, numero } = await reserverLogement(db, {
+      logementId,
+      nom_complet: 'Koffi <b>Mensah</b>',
+      montant: 75000,
+      mode: 'mobile_money',
+      dateVersement: '2026-12-07',
+      reference: 'MM-123',
+    });
+    const html = htmlRecuReservation(await donneesRecuReservation(db, id));
+    expect(html).toContain(numero);
+    expect(html).toContain('Réservation · N° ');
+    expect(html).toContain('Réservation de Chambre 3');
+    expect(html).toContain('Date d’entrée à fixer');
+    expect(html).toContain('Koffi &lt;b&gt;Mensah&lt;/b&gt;');
+    expect(html).not.toContain('<b>Mensah</b>');
+    expect(html).not.toContain('ANNULÉE');
+    await annulerReservation(db, id, { cas: 'desistement', motif: 'Renonce', montantRembourse: 75000, dateRemboursement: '2026-12-08' });
+    const annule = htmlRecuReservation(await donneesRecuReservation(db, id));
+    expect(annule).toContain('ANNULÉE');
+    expect(annule).toContain('Somme rendue');
+  });
 });

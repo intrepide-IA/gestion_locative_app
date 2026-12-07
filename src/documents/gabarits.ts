@@ -170,6 +170,44 @@ ${d.annule ? `<p style="color:${colors.danger};margin-top:18px"><b>Paiement annu
   return page('REÇU', d.numero, corps, d, d.annule ? 'ANNULÉ' : undefined);
 }
 
+export interface DonneesRecuReservation {
+  numero: string;
+  date: string;
+  enregistreLe: string;
+  montant: number;
+  mode: string;
+  reference: string | null;
+  logement: string;
+  loyerMensuel: number;
+  statut: 'en_attente' | 'convertie' | 'annulee';
+  /** Entrée effective (réservation convertie). */
+  dateEntree: string | null;
+  annulation: { le: string; motif: string; rembourse: number } | null;
+  emetteur: Emetteur;
+  destinataire: Destinataire;
+}
+
+/** Reçu d'un versement de réservation : pas encore de contrat, la date d'entrée reste à fixer. */
+export function htmlRecuReservation(d: DonneesRecuReservation): string {
+  const suite =
+    d.statut === 'convertie' && d.dateEntree
+      ? `Entrée effectuée le <b>${formatDate(d.dateEntree)}</b> : ce versement a été repris dans la caution et, s’il la dépassait, en avance sur les loyers.`
+      : d.statut === 'annulee' && d.annulation
+        ? `<span style="color:${colors.danger}"><b>Réservation annulée le ${formatDate(d.annulation.le)}</b> : ${echapper(d.annulation.motif)}.${
+            d.annulation.rembourse > 0 ? ` Somme rendue : ${formatFCFA(d.annulation.rembourse)}.` : ''
+          }</span>`
+        : 'Date d’entrée à fixer d’un commun accord, quand le logement sera prêt. Ce versement sera déduit des sommes dues à l’entrée (caution, puis loyers), à la signature du contrat. Aucun loyer n’est dû avant l’entrée.';
+  const corps = `<div class="bloc"><h2>Versement</h2>Date : <b>${formatDate(d.date)}</b><br>Enregistré le ${formatDateHeure(d.enregistreLe)}<br>Mode : ${echapper(d.mode)}${
+    d.reference ? `<br>Référence : ${echapper(d.reference)}` : ''
+  }</div><!--blocs-->
+<table><thead><tr><th>Objet</th><th class="num">Montant</th></tr></thead><tbody>
+  <tr><td>Réservation de ${echapper(d.logement)}${d.loyerMensuel > 0 ? ` (loyer mensuel ${formatFCFA(d.loyerMensuel)})` : ''}</td><td class="num">${formatFCFA(d.montant)}</td></tr>
+</tbody></table>
+<table class="totaux"><tr class="grand"><td>Montant reçu</td><td class="num">${formatFCFA(d.montant)}</td></tr></table>
+<p style="margin-top:16px;line-height:1.5">${suite}</p>`;
+  return page('REÇU', d.numero, corps, d, d.statut === 'annulee' ? 'ANNULÉE' : undefined, `Réservation · N° ${d.numero}`);
+}
+
 export function htmlFacture(d: DonneesFacture): string {
   const reste = Math.max(0, d.montant - d.regle);
   const statut = reste === 0 ? 'Réglée' : d.regle > 0 ? 'Partiellement réglée' : 'À régler';

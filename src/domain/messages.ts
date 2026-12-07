@@ -57,6 +57,19 @@ export function messageRecu(d: {
   );
 }
 
+/** Reçu d'une réservation : la chambre est retenue, l'entrée se fera quand elle sera prête. */
+export function messageRecuReservation(d: { nom: string; numero: string; montant: number; logement: string; proprietaire: string }): string {
+  return message(
+    [
+      bonjour(d.nom),
+      `Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour la réservation de ${d.logement}. La chambre vous est réservée.`,
+      'Je vous préviens dès qu’elle est prête : nous signerons alors le contrat et vous pourrez entrer. Cette somme sera déduite de ce que vous devrez à l’entrée.',
+      `Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
+    ],
+    d.proprietaire
+  );
+}
+
 export function messageFactureLoyer(d: {
   nom: string;
   numero: string;

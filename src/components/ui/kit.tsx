@@ -82,13 +82,14 @@ export function BoutonFlottant({ onPress, libelle, cible }: { onPress: () => voi
 
 /* ---------- Badges de statut (couleur + libellé + icône) ---------- */
 
-type TonBadge = 'succes' | 'attention' | 'erreur' | 'neutre';
+type TonBadge = 'succes' | 'attention' | 'erreur' | 'neutre' | 'info';
 
 const STYLES_BADGE: Record<TonBadge, { fond: string; texte: string; couleur: string }> = {
   succes: { fond: 'bg-secondary/15', texte: 'text-primary', couleur: colors.primary },
   attention: { fond: 'bg-accent/20', texte: 'text-attention', couleur: colors.attention },
   erreur: { fond: 'bg-danger/10', texte: 'text-danger', couleur: colors.danger },
   neutre: { fond: 'bg-background', texte: 'text-muted', couleur: colors.muted },
+  info: { fond: 'bg-primary/10', texte: 'text-primary', couleur: colors.primary },
 };
 
 export function Badge({ libelle, ton }: { libelle: string; ton: TonBadge }) {

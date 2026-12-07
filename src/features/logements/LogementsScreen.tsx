@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronRight, House, Pencil, Trash2, UserPlus, UserRound, Wallet, Zap } from 'lucide-react-native';
+import { BookmarkPlus, ChevronRight, House, Pencil, Trash2, UserPlus, UserRound, Wallet, Zap } from 'lucide-react-native';
 
 import { BoutonsContact } from '../../components/ui/Contact';
 import { Cible, useVisite, useVisiteSi } from '../../components/visite/Visite';
@@ -45,8 +45,10 @@ import { EntreeLocataireForm } from '../locataires/EntreeLocataireForm';
 import { LocataireDetail } from '../locataires/LocataireDetail';
 import { PaiementForm } from '../loyers/PaiementForm';
 import { LogementForm } from './LogementForm';
+import { AnnulationReservationForm, ReservationEnCours, ReservationForm } from './Reservation';
+import type { ReservationDetaillee } from '../../repositories/reservationRepository';
 
-type Filtre = 'tous' | 'occupes' | 'libres' | 'retard' | 'attention';
+type Filtre = 'tous' | 'occupes' | 'libres' | 'reserves' | 'retard' | 'attention';
 
 const AUCUN: LogementAvecOccupant[] = [];
 const AUCUNE_SITUATION = new Map<number, SituationContrat>();
@@ -61,7 +63,7 @@ export function LogementsScreen() {
   };
   const niveau = (l: LogementAvecOccupant) => (l.contrat_id !== null ? situations.get(l.contrat_id)?.niveau : undefined);
   const [recherche, setRecherche] = useState('');
-  const [filtre, setFiltre] = useState<Filtre>('tous');
+  const [filtreChoisi, setFiltre] = useState<Filtre>('tous');
   const [creation, setCreation] = useState(false);
   const [selection, setSelection] = useState<LogementAvecOccupant | null>(null);
   const [edition, setEdition] = useState<LogementAvecOccupant | null>(null);
@@ -70,8 +72,16 @@ export function LogementsScreen() {
   const [fiche, setFiche] = useState<number | null>(null);
   const [encaisser, setEncaisser] = useState<{ id: number; nom: string; du: number } | null>(null);
   const [electricite, setElectricite] = useState<number | null>(null);
+  // Réservation : nouvelle, entrée de la personne qui a réservé, annulation.
+  const [reserver, setReserver] = useState<{ id: number; reference: string; loyerMensuel: number } | null>(null);
+  const [entreeReservee, setEntreeReservee] = useState<ReservationDetaillee | null>(null);
+  const [annulation, setAnnulation] = useState<ReservationDetaillee | null>(null);
 
   const occupes = logements.filter((l) => l.contrat_id !== null).length;
+  const reserves = logements.filter((l) => l.contrat_id === null && l.reservation_id !== null).length;
+  const libres = logements.length - occupes - reserves;
+  // Le filtre « Réservés » disparaît quand il n'y a plus de réservation : on revient alors à « Tous ».
+  const filtre: Filtre = filtreChoisi === 'reserves' && reserves === 0 ? 'tous' : filtreChoisi;
   const enRetard = logements.filter((l) => niveau(l) === 'retard').length;
   const aSurveiller = logements.filter((l) => niveau(l) === 'attention').length;
   useVisite('logements', VISITES.logements, { pret: !chargement });
@@ -79,9 +89,15 @@ export function LogementsScreen() {
     const q = recherche.trim().toLowerCase();
     return logements.filter((l) => {
       if (filtre === 'occupes' && l.contrat_id === null) return false;
-      if (filtre === 'libres' && l.contrat_id !== null) return false;
+      if (filtre === 'libres' && (l.contrat_id !== null || l.reservation_id !== null)) return false;
+      if (filtre === 'reserves' && (l.contrat_id !== null || l.reservation_id === null)) return false;
       if ((filtre === 'retard' || filtre === 'attention') && niveau(l) !== filtre) return false;
-      return !q || l.reference.toLowerCase().includes(q) || (l.locataire_nom ?? '').toLowerCase().includes(q);
+      return (
+        !q ||
+        l.reference.toLowerCase().includes(q) ||
+        (l.locataire_nom ?? '').toLowerCase().includes(q) ||
+        (l.reservation_nom ?? '').toLowerCase().includes(q)
+      );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logements, recherche, filtre, situations]);
@@ -111,7 +127,7 @@ export function LogementsScreen() {
         titre="Logements"
         sousTitre={
           logements.length
-            ? `${logements.length} logement(s) · ${occupes} occupé(s) · ${logements.length - occupes} libre(s)${enRetard ? ` · ${enRetard} en retard` : ''}`
+            ? `${logements.length} logement(s) · ${occupes} occupé(s) · ${libres} libre(s)${reserves ? ` · ${reserves} réservé(s)` : ''}${enRetard ? ` · ${enRetard} en retard` : ''}`
             : undefined
         }
       />
@@ -123,7 +139,8 @@ export function LogementsScreen() {
             options={[
               { valeur: 'tous', libelle: `Tous (${logements.length})` },
               { valeur: 'occupes', libelle: `Occupés (${occupes})` },
-              { valeur: 'libres', libelle: `Libres (${logements.length - occupes})` },
+              { valeur: 'libres', libelle: `Libres (${libres})` },
+              ...(reserves ? [{ valeur: 'reserves' as Filtre, libelle: `Réservés (${reserves})` }] : []),
               { valeur: 'retard', libelle: `En retard (${enRetard})` },
               { valeur: 'attention', libelle: `À surveiller (${aSurveiller})` },
             ]}
@@ -208,6 +225,18 @@ export function LogementsScreen() {
               setSelection(null);
               setElectricite(contratId);
             }}
+            onReserver={() => {
+              setReserver({ id: selection.id, reference: selection.reference, loyerMensuel: selection.loyer_indicatif + selection.toilettes });
+              setSelection(null);
+            }}
+            onEntrerReservation={(r) => {
+              setSelection(null);
+              setEntreeReservee(r);
+            }}
+            onAnnulerReservation={(r) => {
+              setSelection(null);
+              setAnnulation(r);
+            }}
           />
         ) : null}
       </Feuille>
@@ -226,12 +255,28 @@ export function LogementsScreen() {
       />
 
       <EntreeLocataireForm
-        ouverte={attribution !== null}
-        logementId={attribution}
-        onFermer={() => setAttribution(null)}
+        ouverte={attribution !== null || entreeReservee !== null}
+        logementId={entreeReservee?.logement_id ?? attribution}
+        reservation={entreeReservee}
+        onFermer={() => {
+          setAttribution(null);
+          setEntreeReservee(null);
+        }}
         onEnregistre={() => {
           setAttribution(null);
+          setEntreeReservee(null);
           rafraichir();
+        }}
+      />
+
+      <ReservationForm logement={reserver} onFermer={() => setReserver(null)} onEnregistre={rafraichir} />
+      <AnnulationReservationForm
+        reservation={annulation}
+        onFermer={() => setAnnulation(null)}
+        onAnnulee={() => {
+          setAnnulation(null);
+          rafraichir();
+          informer('Réservation annulée', 'La chambre est de nouveau libre.');
         }}
       />
     </SafeAreaView>
@@ -253,23 +298,24 @@ function CarteLogement({
   onLocataire?: () => void;
 }) {
   const occupe = logement.contrat_id !== null;
+  const reserve = !occupe && logement.reservation_id !== null;
   const loyer = occupe ? (logement.loyer_contrat ?? 0) + (logement.toilettes_contrat ?? 0) : logement.loyer_indicatif + logement.toilettes;
   return (
     <Cible id={premierOccupe ? 'logements.carte' : `logements.carte.${logement.id}`}>
     <View className="bg-white rounded-2xl border border-border overflow-hidden">
       <Pressable onPress={onPress} accessibilityRole="button" className="p-4 active:bg-background">
         <View className="flex-row items-center">
-          <PastilleIcone ton={occupe ? 'vert' : 'jaune'}>
-            <House size={22} color={occupe ? colors.white : colors.attention} />
+          <PastilleIcone ton={occupe ? 'vert' : reserve ? 'gris' : 'jaune'}>
+            <House size={22} color={occupe ? colors.white : reserve ? colors.primary : colors.attention} />
           </PastilleIcone>
           <View className="flex-1 ml-3">
             <Text className="text-base font-semibold text-ink">{logement.reference}</Text>
             <Text className="text-sm text-muted" numberOfLines={1}>
-              {occupe ? logement.locataire_nom : LIBELLES_TYPE_LOGEMENT[logement.type]}
+              {occupe ? logement.locataire_nom : reserve ? `Réservé par ${logement.reservation_nom}` : LIBELLES_TYPE_LOGEMENT[logement.type]}
             </Text>
           </View>
           <View className="items-end">
-            <Badge libelle={occupe ? 'Occupé' : 'Libre'} ton={occupe ? 'succes' : 'attention'} />
+            <Badge libelle={occupe ? 'Occupé' : reserve ? 'Réservé' : 'Libre'} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />
             <Text className="text-sm font-semibold text-ink mt-1.5">{formatFCFA(loyer)}</Text>
           </View>
         </View>
@@ -304,6 +350,9 @@ function DetailLogement({
   onFiche,
   onEncaisser,
   onElectricite,
+  onReserver,
+  onEntrerReservation,
+  onAnnulerReservation,
 }: {
   logement: LogementAvecOccupant;
   onModifier: () => void;
@@ -312,24 +361,41 @@ function DetailLogement({
   onFiche: (locataireId: number) => void;
   onEncaisser: (l: { id: number; nom: string; du: number }) => void;
   onElectricite: (contratId: number) => void;
+  onReserver: () => void;
+  onEntrerReservation: (r: ReservationDetaillee) => void;
+  onAnnulerReservation: (r: ReservationDetaillee) => void;
 }) {
   const occupe = logement.contrat_id !== null && logement.locataire_id !== null;
+  const reserve = !occupe && logement.reservation_id !== null;
   return (
     <>
       <Carte>
         <LigneInfo libelle="Type" valeur={LIBELLES_TYPE_LOGEMENT[logement.type]} />
-        <LigneInfo libelle="Statut" valeur={<Badge libelle={occupe ? 'Occupé' : 'Libre'} ton={occupe ? 'succes' : 'attention'} />} />
+        <LigneInfo
+          libelle="Statut"
+          valeur={<Badge libelle={occupe ? 'Occupé' : reserve ? 'Réservé' : 'Libre'} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />}
+        />
         <LigneInfo libelle="Loyer proposé" valeur={formatFCFA(logement.loyer_indicatif)} />
         <LigneInfo libelle="Toilettes" valeur={formatFCFA(logement.toilettes)} />
         {logement.description ? <Text className="text-muted pt-3">{logement.description}</Text> : null}
       </Carte>
       {occupe ? (
         <Occupant logement={logement} onFiche={onFiche} onEncaisser={onEncaisser} onElectricite={onElectricite} />
+      ) : reserve ? (
+        <ReservationEnCours logementId={logement.id} onEntrer={onEntrerReservation} onAnnuler={onAnnulerReservation} />
       ) : (
-        <Bouton titre="Attribuer à un locataire" icone={<UserPlus size={18} color={colors.white} />} onPress={onAttribuer} />
+        <>
+          <Bouton titre="Attribuer à un locataire" icone={<UserPlus size={18} color={colors.white} />} onPress={onAttribuer} />
+          <Bouton
+            titre="Réserver la chambre"
+            variante="secondaire"
+            icone={<BookmarkPlus size={18} color={colors.primary} />}
+            onPress={onReserver}
+          />
+        </>
       )}
       <Bouton titre="Modifier le logement" variante="secondaire" icone={<Pencil size={18} color={colors.primary} />} onPress={onModifier} />
-      {!occupe ? (
+      {!occupe && !reserve ? (
         <Bouton titre="Retirer ce logement" variante="danger" icone={<Trash2 size={18} color={colors.danger} />} onPress={onRetirer} />
       ) : null}
     </>
