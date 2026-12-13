@@ -183,6 +183,19 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
   );
 }
 
+export function messageLienSignature(d: { nom: string; logement: string; lien: string; expire: string; proprietaire: string }): string {
+  return message(
+    [
+      bonjour(d.nom),
+      `Voici votre contrat de location pour ${d.logement}. Vous pouvez le lire et le signer depuis votre téléphone :`,
+      d.lien,
+      `Préparez votre pièce d’identité, il faudra la prendre en photo. Le lien est personnel et marche jusqu’au ${formatDate(d.expire)}.`,
+      'Dites-moi si vous avez des questions. Bonne journée !',
+    ],
+    d.proprietaire
+  );
+}
+
 export function messageContrat(d: { nom: string; logement: string; signe: boolean; proprietaire: string }): string {
   return message(
     d.signe

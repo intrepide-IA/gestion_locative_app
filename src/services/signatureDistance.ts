@@ -1,0 +1,132 @@
+/**
+ * Signature du contrat à distance : le contrat part chiffré vers l'API Onílé, le locataire signe sur la page
+ * web du lien, l'application récupère la signature dès qu'il y a du réseau, puis efface la copie du serveur.
+ */
+import { informer } from '../components/ui/confirmer';
+import { getDatabase } from '../db/client';
+import { depuisBase64, depuisUtf8, versBase64 } from '../domain/chiffrementSauvegarde';
+import { ErreurMetier } from '../domain/erreurs';
+import { aujourdhui } from '../domain/format';
+import { lireReponseSignature, type ReponseSignature } from '../domain/signature';
+import { appliquerReponse, ecrireLien, lireLiens, preparerEnvoi, type LienSignature } from '../documents/signatureDistance';
+import { getBail } from '../repositories/bauxRepository';
+import { aesExpo } from './sauvegarde';
+import { jetonSession } from './synchronisation';
+
+const URL_API = (process.env.EXPO_PUBLIC_API_URL || 'https://onile-api.onrender.com').replace(/\/$/, '');
+/** Le serveur gratuit s'endort : sa première réponse peut prendre près d'une minute. */
+const DELAI_MS = 75_000;
+
+type Enveloppe = { iv: string; donnees: string };
+
+const enHexa = (o: Uint8Array) => Array.from(o, (n) => n.toString(16).padStart(2, '0')).join('');
+const depuisHexa = (t: string) => Uint8Array.from(t.match(/../g) ?? [], (h) => parseInt(h, 16));
+
+export const adresseLien = (lien: LienSignature) => `${URL_API}/signer#${lien.id}.${lien.cle}`;
+
+async function appeler(methode: string, chemin: string, jeton: string, corps?: unknown): Promise<{ statut: number; donnees: Record<string, unknown> }> {
+  const controleur = new AbortController();
+  const minuterie = setTimeout(() => controleur.abort(), DELAI_MS);
+  try {
+    const r = await fetch(`${URL_API}/api/signatures${chemin}`, {
+      method: methode,
+      headers: { Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' },
+      body: corps === undefined ? undefined : JSON.stringify(corps),
+      signal: controleur.signal,
+    });
+    return { statut: r.status, donnees: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+  } catch {
+    throw new ErreurMetier('Pas de réponse du serveur. Vérifiez votre connexion Internet, puis réessayez.');
+  } finally {
+    clearTimeout(minuterie);
+  }
+}
+
+async function exigerJeton(): Promise<string> {
+  const jeton = await jetonSession();
+  if (!jeton) throw new ErreurMetier('Connectez-vous d’abord à votre compte : Paramètres, puis Synchronisation. La signature du locataire vous reviendra par ce compte.');
+  return jeton;
+}
+
+export async function creerLien(contratId: number): Promise<void> {
+  const jeton = await exigerJeton();
+  const db = await getDatabase();
+  const { document, empreinte } = await preparerEnvoi(db, contratId);
+  const cle = aesExpo.aleatoire(32);
+  const scelle = await aesExpo.chiffrer(cle, new TextEncoder().encode(JSON.stringify(document)));
+  const { statut, donnees } = await appeler('POST', '', jeton, { document: { iv: versBase64(scelle.iv), donnees: versBase64(scelle.donnees) } });
+  if (statut !== 201) throw new ErreurMetier(typeof donnees.erreur === 'string' ? donnees.erreur : 'Le lien n’a pas pu être créé. Réessayez dans un instant.');
+  await ecrireLien(db, contratId, {
+    id: String(donnees.id),
+    cle: enHexa(cle),
+    expire_le: String(donnees.expire_le),
+    empreinte,
+    etatDesLieux: document.etatDesLieux,
+  });
+}
+
+export async function annulerLien(contratId: number, lien: LienSignature): Promise<void> {
+  const { statut } = await appeler('DELETE', `/${lien.id}`, await exigerJeton());
+  if (statut !== 200 && statut !== 404) throw new ErreurMetier('Le lien n’a pas pu être annulé. Réessayez dans un instant.');
+  await ecrireLien(await getDatabase(), contratId, null);
+}
+
+let enCours: Promise<number> | null = null;
+
+/**
+ * Récupère les signatures arrivées et prévient le propriétaire ; renvoie le nombre de liens traités.
+ * Les appels simultanés (ouverture, retour dans l'application, écran du contrat) partagent la même vérification.
+ *
+ * shortcut: seule la maison ouverte est vérifiée, à étendre si des liens partent souvent de plusieurs maisons à la fois.
+ */
+export function recevoirSignatures(): Promise<number> {
+  enCours ??= recevoir().finally(() => {
+    enCours = null;
+  });
+  return enCours;
+}
+
+async function recevoir(): Promise<number> {
+  const db = await getDatabase();
+  const liens = await lireLiens(db);
+  if (!liens.length) return 0;
+  const jeton = await exigerJeton();
+  let traites = 0;
+  for (const { contratId, lien } of liens) {
+    const { statut, donnees } = await appeler('GET', `/${lien.id}/reponse`, jeton);
+    if (statut === 404) {
+      // Lien trop ancien (effacé par le serveur) ou créé avec un autre compte.
+      await ecrireLien(db, contratId, null);
+      traites++;
+      if (!(await getBail(db, contratId)).signature_locataire) informer('Lien de signature effacé', 'Le locataire n’a pas signé à temps. Envoyez-lui un nouveau lien depuis le contrat.');
+      continue;
+    }
+    if (statut !== 200) throw new ErreurMetier('Le serveur ne répond pas correctement. Réessayez dans un instant.');
+    const recu = donnees.reponse as Enveloppe | null;
+    if (!recu) continue;
+
+    const { locataire } = (await preparerEnvoi(db, contratId)).document;
+    let reponse: ReponseSignature | null = null;
+    try {
+      const clair = await aesExpo.dechiffrer(depuisHexa(lien.cle), depuisBase64(recu.iv), depuisBase64(recu.donnees));
+      reponse = lireReponseSignature(depuisUtf8(clair));
+    } catch {
+      informer('Signature illisible', `La réponse de ${locataire} est abîmée. Envoyez un nouveau lien.`);
+    }
+    if (reponse) {
+      // Une erreur d'enregistrement remonte : la copie du serveur est gardée et on réessaiera.
+      const enregistree = await appliquerReponse(db, contratId, lien, reponse, aujourdhui());
+      informer(
+        enregistree ? 'Contrat signé à distance' : 'Signature à refaire',
+        enregistree
+          ? `${locataire} a signé. Sa signature et la photo de sa pièce sont dans le contrat.`
+          : `${locataire} a signé, mais le contrat a changé depuis l’envoi du lien. La photo de la pièce est gardée. Envoyez un nouveau lien pour faire signer le nouveau texte.`
+      );
+    }
+    // D'abord enregistré sur le téléphone, ensuite seulement effacé du serveur.
+    await ecrireLien(db, contratId, null);
+    traites++;
+    await appeler('DELETE', `/${lien.id}`, jeton).catch(() => undefined);
+  }
+  return traites;
+}

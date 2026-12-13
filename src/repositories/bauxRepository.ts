@@ -82,7 +82,10 @@ const entierOuNull = (n: number | null) => {
   return n;
 };
 
-/** Enregistre les clauses ; modifier un bail signé efface les signatures (il faut le signer à nouveau). */
+/**
+ * Enregistre les clauses. Clauses identiques : rien ne change et les signatures restent. Clauses réellement
+ * modifiées : les signatures portaient sur l'ancien texte, elles sont effacées (l'écran demande confirmation).
+ */
 export async function enregistrerClauses(db: SqlDatabase, contratId: number, c: ClausesBail, maintenant = new Date().toISOString()): Promise<void> {
   if (!Number.isInteger(c.duree_annees) || c.duree_annees < 1) throw new ErreurMetier('Durée du bail : au moins 1 an.');
   if (!Number.isInteger(c.preavis_mois) || c.preavis_mois < 0) throw new ErreurMetier('Préavis : nombre de mois invalide.');
@@ -109,7 +112,10 @@ export async function enregistrerClauses(db: SqlDatabase, contratId: number, c: 
        cuisine = excluded.cuisine, salle_de_bain = excluded.salle_de_bain, autres = excluded.autres,
        locataire_adresse = excluded.locataire_adresse, duree_annees = excluded.duree_annees,
        preavis_mois = excluded.preavis_mois, mois_impayes = excluded.mois_impayes, fait_a = excluded.fait_a,
-       signature_bailleur = NULL, signature_locataire = NULL, signe_le = NULL, modifie_le = ?`,
+       signature_bailleur = NULL, signature_locataire = NULL, signe_le = NULL, modifie_le = ?
+     WHERE (adresse_logement, chambres, salon, cuisine, salle_de_bain, autres, locataire_adresse, duree_annees, preavis_mois, mois_impayes, fait_a)
+       IS NOT (excluded.adresse_logement, excluded.chambres, excluded.salon, excluded.cuisine, excluded.salle_de_bain, excluded.autres,
+               excluded.locataire_adresse, excluded.duree_annees, excluded.preavis_mois, excluded.mois_impayes, excluded.fait_a)`,
     [contratId, ...valeurs, maintenant, maintenant]
   );
 }
@@ -130,6 +136,12 @@ export async function signerBail(db: SqlDatabase, contratId: number, qui: Signat
      WHERE contrat_id = ?`,
     [image, qui === 'bailleur' ? image : null, qui === 'locataire' ? image : null, jour, contratId]
   );
+}
+
+/** Supprime une signature à la demande du propriétaire ; l'autre partie reste signée. */
+export async function retirerSignature(db: SqlDatabase, contratId: number, qui: Signataire): Promise<void> {
+  const colonne = qui === 'bailleur' ? 'signature_bailleur' : 'signature_locataire';
+  await db.run(`UPDATE baux SET ${colonne} = NULL, signe_le = NULL WHERE contrat_id = ?`, [contratId]);
 }
 
 /** Photo de la pièce d'identité (JPEG « data: », déjà réduite) ou null pour la retirer. */

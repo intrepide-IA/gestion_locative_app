@@ -5,35 +5,8 @@ import { Eraser } from 'lucide-react-native';
 
 import { Text } from './Text';
 import { Bouton } from './kit';
+import { signatureEnImage, tracer, type Point } from '../../domain/signature';
 import { colors } from '../../theme/colors';
-
-type Point = { x: number; y: number };
-
-/** Trait lissé : courbes passant par le milieu des segments successifs. */
-function tracer(points: Point[]): string {
-  if (points.length === 0) return '';
-  const f = (n: number) => Math.round(n * 10) / 10;
-  if (points.length < 3) return `M${f(points[0].x)},${f(points[0].y)} ${points.map((p) => `L${f(p.x)},${f(p.y)}`).join(' ')}`;
-  let d = `M${f(points[0].x)},${f(points[0].y)}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const milieu = { x: (points[i].x + points[i + 1].x) / 2, y: (points[i].y + points[i + 1].y) / 2 };
-    d += ` Q${f(points[i].x)},${f(points[i].y)} ${f(milieu.x)},${f(milieu.y)}`;
-  }
-  const dernier = points[points.length - 1];
-  return `${d} L${f(dernier.x)},${f(dernier.y)}`;
-}
-
-/** Image SVG « data: » des traits (encre bleu nuit, fond transparent). */
-export function signatureEnImage(traits: Point[][], largeur: number, hauteur: number): string {
-  const chemins = traits
-    .filter((t) => t.length)
-    .map((t) => `<path d="${tracer(t)}" fill="none" stroke="#1E2A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`)
-    .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.round(largeur)} ${Math.round(hauteur)}" width="${Math.round(
-    largeur
-  )}" height="${Math.round(hauteur)}">${chemins}</svg>`;
-  return `data:image/svg+xml;base64,${btoa(svg)}`;
-}
 
 /**
  * Zone de signature au doigt. « Valider » renvoie une image SVG ; rien n'est enregistré avant.

@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { PenLine } from 'lucide-react-native';
+import { PenLine, Trash2 } from 'lucide-react-native';
 
 import { ApercuSignature } from './ApercuSignature';
+import { confirmer } from './confirmer';
 import { Badge, Bouton } from './kit';
 import { Text } from './Text';
 import { colors } from '../../theme/colors';
@@ -14,6 +15,7 @@ export function BlocSignature({
   image,
   desactive,
   onSigner,
+  onSupprimer,
   supplement,
 }: {
   titre: string;
@@ -21,8 +23,13 @@ export function BlocSignature({
   image: string | null;
   desactive?: boolean;
   onSigner: () => void;
+  /** Appelé après confirmation. */
+  onSupprimer: () => void;
   supplement?: ReactNode;
 }) {
+  const supprimer = async () => {
+    if (await confirmer('Supprimer cette signature ?', `${nom} devra signer à nouveau.`, 'Supprimer', true)) onSupprimer();
+  };
   return (
     <View className="border-t border-border pt-3 mt-1 mb-2 gap-2">
       <View className="flex-row items-center justify-between">
@@ -33,10 +40,13 @@ export function BlocSignature({
         {image ? <Badge libelle="Signé" ton="succes" /> : null}
       </View>
       {image ? (
-        <Pressable onPress={onSigner} accessibilityRole="button" accessibilityLabel={`Refaire la signature : ${titre}`} className="bg-background rounded-xl p-2">
-          <ApercuSignature image={image} hauteur={70} />
-          <Text className="text-xs text-primary text-center">Toucher pour signer à nouveau</Text>
-        </Pressable>
+        <>
+          <Pressable onPress={onSigner} accessibilityRole="button" accessibilityLabel={`Refaire la signature : ${titre}`} className="bg-background rounded-xl p-2">
+            <ApercuSignature image={image} hauteur={70} />
+            <Text className="text-xs text-primary text-center">Toucher pour signer à nouveau</Text>
+          </Pressable>
+          <Bouton titre="Supprimer la signature" variante="discret" icone={<Trash2 size={18} color={colors.danger} />} onPress={() => void supprimer()} />
+        </>
       ) : (
         <>
           {supplement}

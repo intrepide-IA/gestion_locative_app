@@ -89,7 +89,7 @@ export async function getEtatDesLieux(db: SqlDatabase, contratId: number, type: 
   };
 }
 
-/** Enregistre la grille ; toute modification efface les signatures (il faut signer à nouveau). */
+/** Enregistre la grille ; une vraie modification efface les signatures (il faut signer à nouveau). */
 export async function enregistrerEtatDesLieux(
   db: SqlDatabase,
   contratId: number,
@@ -105,7 +105,8 @@ export async function enregistrerEtatDesLieux(
   await db.run(
     `INSERT INTO etats_des_lieux (contrat_id, type, date_etat, elements, observations, cree_le) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (contrat_id, type) DO UPDATE SET date_etat = excluded.date_etat, elements = excluded.elements,
-       observations = excluded.observations, signature_bailleur = NULL, signature_locataire = NULL, signe_le = NULL, modifie_le = ?`,
+       observations = excluded.observations, signature_bailleur = NULL, signature_locataire = NULL, signe_le = NULL, modifie_le = ?
+     WHERE (date_etat, elements, observations) IS NOT (excluded.date_etat, excluded.elements, excluded.observations)`,
     [contratId, type, saisie.date_etat, JSON.stringify(elements), texteOuNull(saisie.observations), maintenant, maintenant]
   );
 }
@@ -128,6 +129,11 @@ export async function signerEtatDesLieux(
      WHERE contrat_id = ? AND type = ?`,
     [image, qui === 'bailleur' ? image : null, qui === 'locataire' ? image : null, jour, contratId, type]
   );
+}
+
+export async function retirerSignatureEtatDesLieux(db: SqlDatabase, contratId: number, type: TypeEtat, qui: 'bailleur' | 'locataire'): Promise<void> {
+  const colonne = qui === 'bailleur' ? 'signature_bailleur' : 'signature_locataire';
+  await db.run(`UPDATE etats_des_lieux SET ${colonne} = NULL, signe_le = NULL WHERE contrat_id = ? AND type = ?`, [contratId, type]);
 }
 
 /** Éléments plus abîmés à la sortie qu'à l'entrée (base d'une retenue éventuelle sur la caution). */

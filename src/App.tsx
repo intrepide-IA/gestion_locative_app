@@ -13,6 +13,7 @@ import { FournisseurMaisons } from './components/maisons/Maisons';
 import { FournisseurVisite } from './components/visite/Visite';
 import { useOuvertureDepuisNotification } from './components/navigation/OuvertureNotification';
 import { programmerVerificationMiseAJour, signalerMiseAJour } from './services/alerteMiseAJour';
+import { recevoirSignatures } from './services/signatureDistance';
 import { StatusBar } from 'expo-status-bar';
 import { loadFonts } from './theme/fonts';
 import { installerDemo } from './dev/installerDemo';
@@ -151,12 +152,19 @@ function useAccess(ready: boolean) {
         void signalerMiseAJour();
         if (shouldLockOnResume(backgroundSince.current, Date.now())) {
           setAccess((current) => (current === 'unlocked' ? 'locked' : current));
+        } else if (access === 'unlocked') {
+          recevoirSignatures().catch(() => undefined);
         }
         backgroundSince.current = null;
       }
     });
     return () => subscription.remove();
-  }, []);
+  }, [access]);
+
+  // Contrats signés à distance : récupérés à l'ouverture et à chaque retour ; sans réseau, ce sera pour la prochaine fois.
+  useEffect(() => {
+    if (access === 'unlocked') recevoirSignatures().catch(() => undefined);
+  }, [access]);
 
   return { access, unlock: () => setAccess('unlocked'), lock: () => setAccess('locked') };
 }

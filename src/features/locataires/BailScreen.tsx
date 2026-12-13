@@ -1,10 +1,10 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AppState, Image, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, CheckCircle2, ClipboardCheck, Download, FileSignature, ImageIcon, PenLine, Share2 } from 'lucide-react-native';
 
 import { Feuille } from '../../components/ui/Feuille';
-import { informer } from '../../components/ui/confirmer';
+import { confirmer, informer } from '../../components/ui/confirmer';
 import { Badge, Bouton, BoutonRetour, Carte, Champ, Chargement, EnTete, EtatErreur, LigneInfo } from '../../components/ui/kit';
 import { BlocSignature } from '../../components/ui/BlocSignature';
 import { PadSignature } from '../../components/ui/PadSignature';
@@ -15,15 +15,26 @@ import type { SqlDatabase } from '../../db/types';
 import { preparerContrat } from '../../documents';
 import { useApercu } from '../../components/documents/Apercu';
 import { donneesContrat, type DonneesContrat } from '../../documents/contrat';
+import { lireLiens, type LienSignature } from '../../documents/signatureDistance';
 import { messageErreur } from '../../domain/erreurs';
 import { aujourdhui, formatDate, formatFCFA } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
-import { definirPhotoPiece, enregistrerClauses, signerBail, type ClausesBail, type Signataire } from '../../repositories/bauxRepository';
+import { definirPhotoPiece, enregistrerClauses, retirerSignature, signerBail, type Bail, type Signataire } from '../../repositories/bauxRepository';
+import { getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { definirSignature } from '../../repositories/proprietaireRepository';
 import { importerImage, partagerImage } from '../../services/images';
+import { creerLien, recevoirSignatures } from '../../services/signatureDistance';
 import { colors } from '../../theme/colors';
+import { SignatureDistance } from './SignatureDistance';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
+
+interface Donnees {
+  d: DonneesContrat;
+  signatureEtat: string | null;
+  lien: LienSignature | null;
+  lienExpire: boolean;
+}
 
 /**
  * Contrat de bail numérique : clauses du modèle, photo de la pièce d'identité, signatures au doigt
@@ -38,8 +49,29 @@ export function BailScreen({
   onRetour: () => void;
   onEtatDesLieux: (type: 'entree' | 'sortie') => void;
 }) {
-  const lire = useCallback((db: SqlDatabase) => donneesContrat(db, contratId), [contratId]);
-  const { donnees: d, chargement, erreur, rafraichir } = useRessource<DonneesContrat | null>(lire, null);
+  const lire = useCallback(
+    async (db: SqlDatabase) => {
+      const lien = (await lireLiens(db)).find((l) => l.contratId === contratId)?.lien ?? null;
+      return {
+        d: await donneesContrat(db, contratId),
+        signatureEtat: (await getEtatDesLieux(db, contratId, 'entree', aujourdhui())).signature_locataire,
+        lien,
+        lienExpire: lien !== null && Date.parse(lien.expire_le) < Date.now(),
+      };
+    },
+    [contratId]
+  );
+  const { donnees, chargement, erreur, rafraichir } = useRessource<Donnees | null>(lire, null);
+  const d = donnees?.d ?? null;
+
+  // Le locataire a peut-être signé à distance entre-temps.
+  useEffect(() => {
+    const verifier = () => void recevoirSignatures().then((n) => n && rafraichir(), () => undefined);
+    verifier();
+    const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && verifier());
+    return () => abonnement.remove();
+  }, [rafraichir]);
+
   const [clauses, setClauses] = useState(false);
   const [signataire, setSignataire] = useState<Signataire | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
@@ -98,6 +130,9 @@ export function BailScreen({
       'Signature impossible'
     );
 
+  const supprimerSignature = (qui: Signataire) =>
+    void action(`supprimer-${qui}`, async () => retirerSignature(await getDatabase(), contratId, qui), 'Suppression impossible');
+
   if (erreur) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -146,7 +181,7 @@ export function BailScreen({
             <Bouton titre={b.enregistre ? 'Modifier les clauses' : 'Vérifier et enregistrer'} variante={b.enregistre ? 'secondaire' : 'principal'} onPress={() => setClauses(true)} />
           </View>
           {b.enregistre && (b.signature_bailleur || b.signature_locataire) ? (
-            <Text className="text-xs text-muted mt-2">Modifier les clauses efface les signatures : il faudra signer à nouveau.</Text>
+            <Text className="text-xs text-muted mt-2">Les signatures restent enregistrées. Seul un changement réel des clauses les efface.</Text>
           ) : null}
         </Etape>
 
@@ -195,23 +230,50 @@ export function BailScreen({
             titre="Le locataire"
             nom={d.locataire.nom}
             image={b.signature_locataire}
-                        // Le locataire lit d'abord le contrat complet, puis signe depuis l'aperçu.
+            onSupprimer={() => supprimerSignature('locataire')}
+            // Le locataire lit d'abord le contrat complet, puis signe depuis l'aperçu.
             onSigner={() =>
               ouvrirApercu(() => preparerContrat(contratId), { titre: 'Lu et approuvé : signer', onPress: () => setSignataire('locataire') })
+            }
+            supplement={
+              <>
+                {donnees?.signatureEtat ? (
+                  <Bouton
+                    titre="Utiliser la signature de l’état des lieux"
+                    icone={<PenLine size={18} color={colors.white} />}
+                    onPress={() => signer('locataire', donnees.signatureEtat!)}
+                    chargement={enCours === 'signer-locataire'}
+                  />
+                ) : null}
+                <SignatureDistance
+                  contratId={contratId}
+                  lien={donnees?.lien ?? null}
+                  expire={donnees?.lienExpire ?? false}
+                  locataire={d.locataire}
+                  logement={d.logement}
+                  proprietaire={d.bailleur.nom}
+                  onCreer={async () => {
+                    await assurerClauses();
+                    await creerLien(contratId);
+                  }}
+                  onChange={rafraichir}
+                />
+              </>
             }
           />
           <BlocSignature
             titre="Le bailleur"
             nom={d.bailleur.nom}
             image={b.signature_bailleur}
-                        onSigner={() => setSignataire('bailleur')}
+            onSupprimer={() => supprimerSignature('bailleur')}
+            onSigner={() => setSignataire('bailleur')}
             supplement={
               d.bailleur.signatureProfil && !b.signature_bailleur ? (
                 <Bouton
                   titre="Apposer ma signature enregistrée"
                   icone={<PenLine size={18} color={colors.white} />}
                   onPress={() => signer('bailleur', d.bailleur.signatureProfil!)}
-                                    chargement={enCours === 'signer-bailleur'}
+                  chargement={enCours === 'signer-bailleur'}
                 />
               ) : null
             }
@@ -289,9 +351,9 @@ function Etape({ numero, titre, fait, facultatif, children }: { numero: number; 
   );
 }
 
-function FormClauses({ contratId, initial, onEnregistre }: { contratId: number; initial: ClausesBail; onEnregistre: () => void }) {
+function FormClauses({ contratId, initial, onEnregistre }: { contratId: number; initial: Bail; onEnregistre: () => void }) {
   const texte = (n: number | null) => (n === null ? '' : String(n));
-  const [v, setV] = useState({
+  const depart = {
     adresse_logement: initial.adresse_logement ?? '',
     chambres: texte(initial.chambres),
     salon: texte(initial.salon),
@@ -303,13 +365,20 @@ function FormClauses({ contratId, initial, onEnregistre }: { contratId: number; 
     preavis_mois: String(initial.preavis_mois),
     mois_impayes: String(initial.mois_impayes),
     fait_a: initial.fait_a ?? '',
-  });
+  };
+  const [v, setV] = useState(depart);
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
   const champ = (cle: keyof typeof v) => ({ value: v[cle], onChangeText: (t: string) => setV((x) => ({ ...x, [cle]: t })) });
   const nombre = (t: string) => (t.trim() === '' ? null : Number(t.trim()));
 
   const enregistrer = async () => {
+    if (
+      (initial.signature_bailleur || initial.signature_locataire) &&
+      JSON.stringify(v) !== JSON.stringify(depart) &&
+      !(await confirmer('Modifier un contrat signé ?', 'Les signatures portaient sur l’ancien texte : elles seront effacées et il faudra signer à nouveau.', 'Modifier', true))
+    )
+      return;
     setEnCours(true);
     setErreur('');
     try {

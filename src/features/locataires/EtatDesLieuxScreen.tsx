@@ -6,7 +6,7 @@ import { CheckCircle2, ClipboardCheck, Plus, Share2 } from 'lucide-react-native'
 import { BlocSignature } from '../../components/ui/BlocSignature';
 import { ChampDate } from '../../components/ui/ChampDate';
 import { Feuille } from '../../components/ui/Feuille';
-import { informer } from '../../components/ui/confirmer';
+import { confirmer, informer } from '../../components/ui/confirmer';
 import { Bouton, BoutonRetour, Carte, Chargement, EnTete, EtatErreur } from '../../components/ui/kit';
 import { PadSignature } from '../../components/ui/PadSignature';
 import { Text } from '../../components/ui/Text';
@@ -22,12 +22,14 @@ import {
   enregistrerEtatDesLieux,
   getEtatDesLieux,
   LIBELLES_NOTE,
+  retirerSignatureEtatDesLieux,
   signerEtatDesLieux,
   type EtatDesLieux,
   type LigneEtat,
   type Note,
   type TypeEtat,
 } from '../../repositories/etatDesLieuxRepository';
+import { getBail } from '../../repositories/bauxRepository';
 import { getProprietaire } from '../../repositories/proprietaireRepository';
 import { colors } from '../../theme/colors';
 
@@ -40,6 +42,8 @@ interface Donnees {
   locataire: string;
   proprietaire: string;
   signatureProfil: string | null;
+  /** Signature du locataire sur le contrat de bail, réutilisable ici. */
+  signatureContrat: string | null;
 }
 
 const COULEURS: Record<Note, string> = { bon: colors.secondary, moyen: colors.accent, mauvais: colors.danger };
@@ -49,10 +53,11 @@ export function EtatDesLieuxScreen({ contratId, type, onRetour }: { contratId: n
   const lire = useCallback(
     async (db: SqlDatabase): Promise<Donnees> => {
       const jour = aujourdhui();
-      const [etat, entree, p, t] = await Promise.all([
+      const [etat, entree, p, bail, t] = await Promise.all([
         getEtatDesLieux(db, contratId, type, jour),
         type === 'sortie' ? getEtatDesLieux(db, contratId, 'entree', jour) : Promise.resolve(null),
         getProprietaire(db),
+        getBail(db, contratId),
         db.get<{ nom_complet: string }>('SELECT t.nom_complet FROM contrats c JOIN locataires t ON t.id = c.locataire_id WHERE c.id = ?', [contratId]),
       ]);
       return {
@@ -61,6 +66,7 @@ export function EtatDesLieuxScreen({ contratId, type, onRetour }: { contratId: n
         locataire: t?.nom_complet ?? '',
         proprietaire: p?.nom ?? '',
         signatureProfil: p?.signature ?? null,
+        signatureContrat: bail.signature_locataire,
       };
     },
     [contratId, type]
@@ -121,8 +127,13 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
     }
   };
 
-  const enregistrer = () =>
-    action(
+  const enregistrer = async () => {
+    if (
+      (d.etat.signature_bailleur || d.etat.signature_locataire) &&
+      !(await confirmer('Modifier un état des lieux signé ?', 'Les signatures portent sur l’ancienne version : elles seront effacées et il faudra signer à nouveau.', 'Modifier', true))
+    )
+      return;
+    await action(
       'enregistrer',
       async () => {
         await enregistrerEtatDesLieux(await getDatabase(), contratId, type, { date_etat: date, elements: lignes, observations });
@@ -130,6 +141,10 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
       },
       'Enregistrement impossible'
     );
+  };
+
+  const supprimerSignature = (qui: 'bailleur' | 'locataire') =>
+    action(`supprimer-${qui}`, async () => retirerSignatureEtatDesLieux(await getDatabase(), contratId, type, qui), 'Suppression impossible');
 
   const signer = (qui: 'bailleur' | 'locataire', image: string) =>
     action(
@@ -265,6 +280,16 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               onSigner={() =>
                 ouvrirApercu(() => preparerEtatDesLieux(contratId), { titre: 'Lu et approuvé : signer', onPress: () => setSignataire('locataire') })
               }
+              onSupprimer={() => void supprimerSignature('locataire')}
+              supplement={
+                d.signatureContrat ? (
+                  <Bouton
+                    titre="Utiliser la signature du contrat"
+                    onPress={() => signer('locataire', d.signatureContrat!)}
+                    chargement={enCours === 'signer-locataire'}
+                  />
+                ) : null
+              }
             />
             <BlocSignature
               titre="Le propriétaire"
@@ -272,6 +297,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               image={d.etat.signature_bailleur}
               desactive={false}
               onSigner={() => setSignataire('bailleur')}
+              onSupprimer={() => void supprimerSignature('bailleur')}
               supplement={
                 d.signatureProfil && !d.etat.signature_bailleur ? (
                   <Bouton

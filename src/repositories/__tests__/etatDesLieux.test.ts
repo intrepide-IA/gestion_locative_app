@@ -1,5 +1,5 @@
 import { createMigratedDatabase } from '../../db/__tests__/nodeDatabase';
-import { degradations, ELEMENTS_ETAT, enregistrerEtatDesLieux, getEtatDesLieux, signerEtatDesLieux } from '../etatDesLieuxRepository';
+import { degradations, ELEMENTS_ETAT, enregistrerEtatDesLieux, getEtatDesLieux, retirerSignatureEtatDesLieux, signerEtatDesLieux } from '../etatDesLieuxRepository';
 import { creerLogement } from '../logementRepository';
 import { entrerLocataire } from '../locataireRepository';
 import { exporterSauvegarde, restaurerSauvegarde } from '../sauvegardeRepository';
@@ -51,6 +51,12 @@ test('enregistrement, signatures, effacement des signatures si on modifie, sauve
   const autre = await createMigratedDatabase();
   await restaurerSauvegarde(autre, JSON.parse(JSON.stringify(await exporterSauvegarde(db))));
   expect((await getEtatDesLieux(autre, contratId, 'entree', '2026-10-15')).signe_le).toBe('2026-10-15');
+
+  // Enregistrer à nouveau sans rien changer garde les signatures ; on peut en retirer une seule.
+  await enregistrerEtatDesLieux(db, contratId, 'entree', signe);
+  expect((await getEtatDesLieux(db, contratId, 'entree', '2026-10-15')).signe_le).toBe('2026-10-15');
+  await retirerSignatureEtatDesLieux(db, contratId, 'entree', 'bailleur');
+  expect(await getEtatDesLieux(db, contratId, 'entree', '2026-10-15')).toMatchObject({ signe_le: null, signature_bailleur: null, signature_locataire: SIGNATURE });
 
   await enregistrerEtatDesLieux(db, contratId, 'entree', { date_etat: '2026-10-15', elements: notes, observations: null });
   expect(await getEtatDesLieux(db, contratId, 'entree', '2026-10-15')).toMatchObject({ signe_le: null, signature_locataire: null });

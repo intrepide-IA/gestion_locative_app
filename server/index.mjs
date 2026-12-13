@@ -11,6 +11,8 @@
  *   GET  /api/newsletter/desinscription → désinscription en un clic (?jeton=…)
  *   GET  /api/admin/stats | /abonnes | /envois, POST /api/admin/newsletter
  *        → espace d'administration (session Supabase d'un e-mail listé dans ADMIN_EMAILS)
+ *   GET  /signer                        → page où le locataire lit et signe son contrat (lien envoyé par le propriétaire)
+ *        /api/signatures[/<id>[/reponse]] → contrats à signer à distance, chiffrés de bout en bout (signatures.mjs)
  *
  * Variables d'environnement : SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ADMIN_TOKEN,
  * ORIGINES_AUTORISEES (domaines du site, séparés par des virgules), PORT (fourni par Render),
@@ -22,6 +24,8 @@
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { timingSafeEqual } from 'node:crypto';
+
+import { creerSignatures } from './signatures.mjs';
 
 const env = (nom, obligatoire = true) => {
   const v = process.env[nom]?.trim();
@@ -67,16 +71,34 @@ function compterTelechargement(source, version) {
   );
 }
 
-/** Vérifie la session Supabase envoyée par la page d'administration ; renvoie l'e-mail ou null. */
-async function adminConnecte(req) {
+/** Compte Supabase de la session envoyée (en-tête Authorization), ou null. */
+async function utilisateurConnecte(req) {
   const jeton = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-  if (!jeton || !ADMIN_EMAILS.length) return null;
+  if (!jeton) return null;
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${jeton}` } });
   if (!r.ok) return null;
   const u = await r.json();
-  const email = String(u.email ?? '').toLowerCase();
+  return u.id ? u : null;
+}
+
+/** E-mail de l'administrateur connecté, ou null. */
+async function adminConnecte(req) {
+  if (!ADMIN_EMAILS.length) return null;
+  const email = String((await utilisateurConnecte(req))?.email ?? '').toLowerCase();
   return ADMIN_EMAILS.includes(email) ? email : null;
 }
+
+const signatures = creerSignatures({
+  utilisateur: utilisateurConnecte,
+  stockage: (chemin, options = {}) => {
+    if (!SERVICE) throw new Error('SUPABASE_SERVICE_ROLE_KEY manquante');
+    return fetch(`${SUPABASE_URL}/storage/v1${chemin}`, {
+      ...options,
+      signal: AbortSignal.timeout(30_000),
+      headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json', ...options.headers },
+    });
+  },
+});
 
 const echapperHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -228,7 +250,7 @@ function repondre(res, statut, donnees, entetes = {}) {
 const PUBLIC = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, HEAD, OPTIONS',
   'Access-Control-Expose-Headers': 'Content-Length, Content-Disposition, X-Onile-Version',
 };
 
@@ -381,6 +403,10 @@ const serveur = createServer(async (req, res) => {
       if (!r.ok) return repondre(res, 502, { erreur: `Supabase : ${r.status} ${await r.text()}` }, entetes);
       return repondre(res, 201, (await r.json())[0], entetes);
     }
+
+    if (req.method === 'GET' && url.pathname === '/signer') return signatures.page(res);
+    const signature = await signatures.repondre(req, url.pathname);
+    if (signature) return repondre(res, ...signature, entetes);
 
     return repondre(res, 404, { erreur: 'Introuvable' }, entetes);
   } catch (error) {

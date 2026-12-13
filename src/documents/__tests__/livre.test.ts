@@ -15,6 +15,8 @@ test('colonnes et dates au format Excel', () => {
 });
 
 test('livre de tenue : chambres, paiements et totaux cohérents, en PDF et en Excel', async () => {
+  // Les données de démonstration sont datées par rapport à aujourd'hui : on fige la date.
+  jest.useFakeTimers({ now: new Date('2026-10-28T12:00:00'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'queueMicrotask'] });
   const db = await createMigratedDatabase();
   await chargerDonneesDemo(db);
   const jour = '2026-10-28';

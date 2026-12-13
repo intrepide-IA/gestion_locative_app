@@ -1,5 +1,5 @@
 import { createMigratedDatabase } from '../../db/__tests__/nodeDatabase';
-import { definirPhotoPiece, enregistrerClauses, getBail, signerBail, villeDeAdresse } from '../bauxRepository';
+import { definirPhotoPiece, enregistrerClauses, getBail, retirerSignature, signerBail, villeDeAdresse } from '../bauxRepository';
 import { creerLogement } from '../logementRepository';
 import { entrerLocataire } from '../locataireRepository';
 import { definirSignature, enregistrerProprietaire, getProprietaire } from '../proprietaireRepository';
@@ -39,6 +39,15 @@ test('signé quand les deux parties ont signé ; modifier les clauses efface les
   await signerBail(db, contratId, 'bailleur', SIGNATURE, '2026-10-15');
   expect(await getBail(db, contratId)).toMatchObject({ enregistre: true, preavis_mois: 2, signe_le: '2026-10-15' });
   await definirPhotoPiece(db, contratId, 'data:image/jpeg;base64,AAAA');
+
+  // Rouvrir puis enregistrer le formulaire sans rien changer (ou avec des champs vides) garde les signatures.
+  await enregistrerClauses(db, contratId, { ...clauses, preavis_mois: 2, autres: '  ' });
+  expect(await getBail(db, contratId)).toMatchObject({ signature_bailleur: SIGNATURE, signature_locataire: SIGNATURE, signe_le: '2026-10-15' });
+
+  await retirerSignature(db, contratId, 'locataire');
+  expect(await getBail(db, contratId)).toMatchObject({ signature_bailleur: SIGNATURE, signature_locataire: null, signe_le: null });
+  await signerBail(db, contratId, 'locataire', SIGNATURE, '2026-10-16');
+  expect((await getBail(db, contratId)).signe_le).toBe('2026-10-16');
 
   await enregistrerClauses(db, contratId, { ...clauses, preavis_mois: 3 });
   expect(await getBail(db, contratId)).toMatchObject({ signature_locataire: null, signe_le: null, photo_piece: 'data:image/jpeg;base64,AAAA' });

@@ -81,6 +81,13 @@ export async function compteConnecte(): Promise<string | null> {
   return data.session?.user.email ?? null;
 }
 
+/** Jeton de la session, pour l'API Onílé (elle le fait vérifier par Supabase) ; null si déconnecté. */
+export async function jetonSession(): Promise<string | null> {
+  if (!synchronisationConfiguree()) return null;
+  const { data } = await supabase().auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 function exigerEmail(email: string): string {
   const erreur = erreurEmail(email);
   if (erreur) throw new ErreurMetier(erreur);

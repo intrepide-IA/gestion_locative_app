@@ -25,7 +25,7 @@ import {
 import { choisirFichierTexte } from './fichiers';
 import { annulerRappelsDeLaMaison, synchroniserNotifications } from './notifications';
 
-const aesExpo: Aes = {
+export const aesExpo: Aes = {
   async chiffrer(cle, clair) {
     const key = await Crypto.AESEncryptionKey.import(cle);
     const scelle = await Crypto.aesEncryptAsync(clair, key);
