@@ -1,93 +1,9 @@
-<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#F4F6F5">
-<title>Signer le contrat | Onílé</title>
-<style>
-  :root { --primary: #0F6B4F; --ink: #14201B; --muted: #55625C; --line: #D5DCD8; --fond: #F4F6F5; --danger: #B3261E; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
-  body { margin: 0; background: var(--fond); color: var(--ink); font: 100%/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-  .barre { position: sticky; top: 0; z-index: 2; background: rgba(244, 246, 245, .78); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
-  .barre div { max-width: 680px; margin: 0 auto; padding: 14px 20px; font-weight: 700; letter-spacing: -.01em; color: var(--primary); }
-  main { max-width: 680px; margin: 0 auto; padding: 12px 20px calc(48px + env(safe-area-inset-bottom)); }
-  h1 { font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.08; letter-spacing: -.025em; margin: 20px 0 10px; }
-  h2 { font-size: 1.3rem; line-height: 1.2; letter-spacing: -.015em; margin: 40px 0 6px; }
-  p { margin: 0 0 14px; }
-  .discret { color: var(--muted); font-size: .94rem; }
-  .feuille { background: #fff; border-radius: 18px; overflow: hidden; }
-  iframe { display: block; width: 100%; height: 60vh; border: 0; }
-  .repliee { max-height: 58vh; position: relative; }
-  .repliee::after { content: ''; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(rgba(255, 255, 255, 0), #fff); pointer-events: none; }
-  button, .choisir { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 12px 20px; border: 0; border-radius: 14px; font: 600 1.06rem/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; cursor: pointer; touch-action: manipulation; transition: transform .1s ease-out, opacity .15s; }
-  button:active, .choisir:active { transform: scale(.97); }
-  .principal { background: var(--primary); color: #fff; }
-  .secondaire, .choisir { background: #E3EBE7; color: var(--primary); }
-  button[disabled] { opacity: .45; cursor: default; transform: none; }
-  .lien { width: auto; min-height: 44px; padding: 8px 12px; background: none; color: var(--primary); font-size: 1rem; }
-  :focus-visible, input:focus-visible + .choisir { outline: 3px solid #F5B301; outline-offset: 2px; }
-  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  #apercu { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 14px; background: #fff; margin-bottom: 10px; }
-  #cadre { display: block; width: 100%; aspect-ratio: 2 / 1; background: #fff; border-radius: 18px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
-  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-  .accord { display: flex; gap: 12px; align-items: flex-start; margin: 26px 0 18px; padding: 6px 0; cursor: pointer; }
-  .accord input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--primary); }
-  .erreur { color: var(--danger); font-weight: 500; margin: 14px 0 0; }
-  #message { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } button:active, .choisir:active { transform: none; opacity: .75; } }
-  @media (prefers-reduced-transparency: reduce) { .barre { background: var(--fond); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-  @media (prefers-contrast: more) { .feuille, #cadre { border: 1px solid var(--ink); } .discret { color: var(--ink); } }
-</style>
-</head>
-<body>
-<header class="barre"><div>Onílé</div></header>
-<main>
-  <section id="message" role="status">
-    <h1 id="m-titre">Ouverture du contrat</h1>
-    <p id="m-texte" class="discret">Cela peut prendre une minute avec une connexion lente.</p>
-    <button id="m-bouton" class="secondaire" type="button" hidden>Réessayer</button>
-    <noscript><p>Cette page a besoin de JavaScript pour ouvrir le contrat.</p></noscript>
-  </section>
-
-  <form id="contenu" hidden novalidate>
-    <h1 id="titre" tabindex="-1">Votre contrat de location</h1>
-    <p id="resume" class="discret"></p>
-
-    <h2>1. Lisez le contrat</h2>
-    <p class="discret" id="annexe"></p>
-    <div class="feuille repliee" id="feuille"><iframe id="document" title="Contrat de location" sandbox="allow-same-origin"></iframe></div>
-    <button class="lien" id="deplier" type="button">Afficher tout le contrat</button>
-
-    <h2>2. Photo de votre pièce d’identité</h2>
-    <p class="discret">Carte d’identité ou passeport, bien à plat et lisible. Seul votre propriétaire pourra la voir.</p>
-    <img id="apercu" alt="Votre pièce d’identité" hidden>
-    <input type="file" id="piece" accept="image/*">
-    <label class="choisir" for="piece" id="choisir">Prendre ou choisir une photo</label>
-    <p class="erreur" id="e-piece" role="alert" hidden></p>
-
-    <h2>3. Signez</h2>
-    <p class="discret">Avec le doigt, dans le cadre blanc.</p>
-    <svg id="cadre" viewBox="0 0 360 180" role="img" aria-label="Zone de signature">
-      <line x1="24" y1="140" x2="336" y2="140" stroke="#D5DCD8"/>
-      <g id="traits" fill="none" stroke="#1E2A5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></g>
-    </svg>
-    <div class="ligne"><span class="discret" id="nom"></span><button class="lien" id="effacer" type="button" hidden>Effacer</button></div>
-
-    <label class="accord"><input type="checkbox" id="accord"><span id="t-accord"></span></label>
-    <button class="principal" id="envoyer" type="submit">Signer et envoyer</button>
-    <p class="erreur" id="e-envoi" role="alert" hidden></p>
-  </form>
-</main>
-<script nonce="__NONCE__">
+/* Page de signature du locataire. La clé est dans la partie « # » du lien : ni le site ni l'API ne la reçoivent. */
 'use strict';
 (async () => {
   const $ = (id) => document.getElementById(id);
   const [id, cleTexte] = location.hash.slice(1).split('.');
-  const route = '/api/signatures/' + id;
+  const route = 'https://onile-api.onrender.com/api/signatures/' + id;
 
   function afficherMessage(titre, texte, reessayer) {
     $('contenu').hidden = true;
@@ -217,7 +133,9 @@
   };
   svg.onpointermove = (e) => {
     if (courant?.id !== e.pointerId) return;
-    for (const m of e.getCoalescedEvents?.() ?? [e]) courant.points.push(point(m));
+    // Certains navigateurs renvoient une liste vide.
+    const fins = e.getCoalescedEvents?.() ?? [];
+    for (const m of fins.length ? fins : [e]) courant.points.push(point(m));
     dessiner();
   };
   svg.onpointerup = svg.onpointercancel = (e) => {
@@ -265,6 +183,3 @@
     }
   };
 })();
-</script>
-</body>
-</html>

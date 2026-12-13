@@ -1,10 +1,11 @@
 import { createMigratedDatabase } from '../../db/__tests__/nodeDatabase';
 import { lireReponseSignature } from '../../domain/signature';
 import { definirPhotoPiece, enregistrerClauses, getBail, retirerSignature, signerBail } from '../../repositories/bauxRepository';
+import { enregistrerEtatDesLieux, getEtatDesLieux, signerEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { creerLogement } from '../../repositories/logementRepository';
 import { entrerLocataire } from '../../repositories/locataireRepository';
 import { enregistrerProprietaire } from '../../repositories/proprietaireRepository';
-import { appliquerReponse, ecrireLien, lireLiens, preparerEnvoi, type LienSignature } from '../signatureDistance';
+import { appliquerReponse, ecrireLien, effacerSignatureLocataire, lireLiens, preparerEnvoi, type LienSignature } from '../signatureDistance';
 
 const JOUR = '2026-10-16';
 const PIECE = 'data:image/jpeg;base64,AAAA';
@@ -46,6 +47,23 @@ test('contrat modifié après l’envoi : la signature n’est pas apposée sur 
   await enregistrerClauses(db, contratId, { ...(await getBail(db, contratId)), preavis_mois: 6 });
   expect(await appliquerReponse(db, contratId, lien, lireReponseSignature(brut()), JOUR)).toBe(false);
   expect(await getBail(db, contratId)).toMatchObject({ signature_locataire: null, photo_piece: PIECE });
+});
+
+test('signature d’essai effacée : le nouveau lien repart sans signature ni photo, celle du bailleur reste', async () => {
+  const { db, contratId } = await bailEnvoye();
+  const mienne = 'data:image/svg+xml;base64,PHN2Zy8+';
+  await enregistrerEtatDesLieux(db, contratId, 'entree', { date_etat: JOUR, elements: [{ element: 'Porte', etat: 'bon' }], observations: null });
+  await signerBail(db, contratId, 'bailleur', mienne, JOUR);
+  await signerEtatDesLieux(db, contratId, 'entree', 'bailleur', mienne, JOUR);
+  const { empreinte } = await preparerEnvoi(db, contratId);
+  const essai = lireReponseSignature(brut());
+  await appliquerReponse(db, contratId, { id: 'a', cle: 'b', expire_le: JOUR, empreinte, etatDesLieux: true }, essai, JOUR);
+  expect((await preparerEnvoi(db, contratId)).document.html).toContain(essai.signature);
+
+  await effacerSignatureLocataire(db, contratId);
+  expect(await getBail(db, contratId)).toMatchObject({ signature_locataire: null, photo_piece: null, signe_le: null, signature_bailleur: mienne });
+  expect(await getEtatDesLieux(db, contratId, 'entree', JOUR)).toMatchObject({ signature_locataire: null, signe_le: null, signature_bailleur: mienne });
+  expect((await preparerEnvoi(db, contratId)).document.html).not.toContain(essai.signature);
 });
 
 test('la pièce déjà au dossier n’est pas envoyée ni remplacée', async () => {

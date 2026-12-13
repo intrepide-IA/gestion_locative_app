@@ -8,12 +8,14 @@ import { depuisBase64, depuisUtf8, versBase64 } from '../domain/chiffrementSauve
 import { ErreurMetier } from '../domain/erreurs';
 import { aujourdhui } from '../domain/format';
 import { lireReponseSignature, type ReponseSignature } from '../domain/signature';
-import { appliquerReponse, ecrireLien, lireLiens, preparerEnvoi, type LienSignature } from '../documents/signatureDistance';
+import { appliquerReponse, ecrireLien, effacerSignatureLocataire, lireLiens, preparerEnvoi, type LienSignature } from '../documents/signatureDistance';
 import { getBail } from '../repositories/bauxRepository';
 import { aesExpo } from './sauvegarde';
 import { jetonSession } from './synchronisation';
 
 const URL_API = (process.env.EXPO_PUBLIC_API_URL || 'https://onile-api.onrender.com').replace(/\/$/, '');
+/** Page du site où le locataire lit et signe (landing/signer.html). */
+const URL_PAGE = 'https://onileapp.vercel.app/signer';
 /** Le serveur gratuit s'endort : sa première réponse peut prendre près d'une minute. */
 const DELAI_MS = 75_000;
 
@@ -22,7 +24,7 @@ type Enveloppe = { iv: string; donnees: string };
 const enHexa = (o: Uint8Array) => Array.from(o, (n) => n.toString(16).padStart(2, '0')).join('');
 const depuisHexa = (t: string) => Uint8Array.from(t.match(/../g) ?? [], (h) => parseInt(h, 16));
 
-export const adresseLien = (lien: LienSignature) => `${URL_API}/signer#${lien.id}.${lien.cle}`;
+export const adresseLien = (lien: LienSignature) => `${URL_PAGE}#${lien.id}.${lien.cle}`;
 
 async function appeler(methode: string, chemin: string, jeton: string, corps?: unknown): Promise<{ statut: number; donnees: Record<string, unknown> }> {
   const controleur = new AbortController();
@@ -71,6 +73,12 @@ export async function annulerLien(contratId: number, lien: LienSignature): Promi
   await ecrireLien(await getDatabase(), contratId, null);
 }
 
+/** Annule le lien en cours, puis efface du téléphone la signature et la pièce du locataire. */
+export async function recommencerSignature(contratId: number, lien: LienSignature | null): Promise<void> {
+  if (lien) await annulerLien(contratId, lien);
+  await effacerSignatureLocataire(await getDatabase(), contratId);
+}
+
 let enCours: Promise<number> | null = null;
 
 /**
@@ -94,6 +102,8 @@ async function recevoir(): Promise<number> {
   let traites = 0;
   for (const { contratId, lien } of liens) {
     const { statut, donnees } = await appeler('GET', `/${lien.id}/reponse`, jeton);
+    // Lien annulé ou remplacé pendant l'attente du serveur : sa réponse ne compte plus.
+    if ((await lireLiens(db)).find((l) => l.contratId === contratId)?.lien.id !== lien.id) continue;
     if (statut === 404) {
       // Lien trop ancien (effacé par le serveur) ou créé avec un autre compte.
       await ecrireLien(db, contratId, null);

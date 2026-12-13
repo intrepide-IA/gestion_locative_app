@@ -5,8 +5,8 @@
 import type { SqlDatabase } from '../db/types';
 import { aujourdhui } from '../domain/format';
 import type { ReponseSignature } from '../domain/signature';
-import { definirPhotoPiece, getBail, signerBail } from '../repositories/bauxRepository';
-import { signerEtatDesLieux } from '../repositories/etatDesLieuxRepository';
+import { definirPhotoPiece, getBail, retirerSignature, signerBail } from '../repositories/bauxRepository';
+import { retirerSignatureEtatDesLieux, signerEtatDesLieux } from '../repositories/etatDesLieuxRepository';
 import { donneesContrat, htmlContrat, valeursContrat } from './contrat';
 import { donneesEtatDesLieux, sectionEtatDesLieux } from './etatDesLieux';
 
@@ -70,4 +70,13 @@ export async function appliquerReponse(db: SqlDatabase, contratId: number, lien:
     if (entree && !entree.signature_locataire) await signerEtatDesLieux(db, contratId, 'entree', 'locataire', r.signature, jour);
   }
   return true;
+}
+
+/** Repart de zéro pour le locataire : sa signature (contrat et état des lieux d'entrée) et la photo de sa pièce. */
+export async function effacerSignatureLocataire(db: SqlDatabase, contratId: number): Promise<void> {
+  await db.transaction(async (tx) => {
+    await retirerSignature(tx, contratId, 'locataire');
+    await retirerSignatureEtatDesLieux(tx, contratId, 'entree', 'locataire');
+    if ((await getBail(tx, contratId)).enregistre) await definirPhotoPiece(tx, contratId, null);
+  });
 }

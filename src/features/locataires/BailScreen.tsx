@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Image, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, CheckCircle2, ClipboardCheck, Download, FileSignature, ImageIcon, PenLine, Share2 } from 'lucide-react-native';
+import { Camera, CheckCircle2, ClipboardCheck, Download, FileSignature, ImageIcon, Link2, PenLine, Share2, Trash2 } from 'lucide-react-native';
 
 import { Feuille } from '../../components/ui/Feuille';
 import { confirmer, informer } from '../../components/ui/confirmer';
@@ -23,7 +23,7 @@ import { definirPhotoPiece, enregistrerClauses, retirerSignature, signerBail, ty
 import { getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { definirSignature } from '../../repositories/proprietaireRepository';
 import { importerImage, partagerImage } from '../../services/images';
-import { creerLien, recevoirSignatures } from '../../services/signatureDistance';
+import { creerLien, recevoirSignatures, recommencerSignature } from '../../services/signatureDistance';
 import { colors } from '../../theme/colors';
 import { SignatureDistance } from './SignatureDistance';
 
@@ -133,6 +133,35 @@ export function BailScreen({
   const supprimerSignature = (qui: Signataire) =>
     void action(`supprimer-${qui}`, async () => retirerSignature(await getDatabase(), contratId, qui), 'Suppression impossible');
 
+  const supprimerPhoto = async () => {
+    if (await confirmer('Supprimer cette photo ?', 'La pièce d’identité ne sera plus jointe au contrat.', 'Supprimer', true))
+      await action('supprimer-photo', async () => definirPhotoPiece(await getDatabase(), contratId, null), 'Suppression impossible');
+  };
+
+  const envoyerNouveauLien = async () => {
+    await assurerClauses();
+    await creerLien(contratId);
+  };
+
+  const recommencer = async () => {
+    const accord = await confirmer(
+      'Refaire signer à distance ?',
+      `La signature de ${d?.locataire.nom} (contrat et état des lieux d’entrée) et la photo de sa pièce seront effacées, l’ancien lien aussi. Un nouveau lien sera prêt à envoyer.`,
+      'Effacer et créer le lien',
+      true
+    );
+    if (!accord) return;
+    await action(
+      'recommencer',
+      async () => {
+        await recommencerSignature(contratId, donnees?.lien ?? null);
+        rafraichir();
+        await envoyerNouveauLien();
+      },
+      'Nouveau lien impossible'
+    );
+  };
+
   if (erreur) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -152,6 +181,8 @@ export function BailScreen({
 
   const b = d.bail;
   const signe = Boolean(b.signe_le);
+  // Le lien fait signer le contrat et l'état des lieux ensemble : dès que l'un est signé, il faut repartir de zéro.
+  const aRefaire = Boolean(b.signature_locataire || (donnees?.signatureEtat && !donnees.lien));
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -202,6 +233,13 @@ export function BailScreen({
                   partagerImage(b.photo_piece!, `Piece-identite-${d.locataire.nom}`).catch((error: unknown) => informer('Partage impossible', erreurTexte(error)))
                 }
               />
+              <Bouton
+                titre="Supprimer la photo"
+                variante="discret"
+                icone={<Trash2 size={18} color={colors.danger} />}
+                onPress={() => void supprimerPhoto()}
+                chargement={enCours === 'supprimer-photo'}
+              />
             </>
           ) : (
             <Text className="text-muted text-sm">Photographiez la carte d’identité (ou le passeport) : elle est jointe au contrat en annexe.</Text>
@@ -245,22 +283,38 @@ export function BailScreen({
                     chargement={enCours === 'signer-locataire'}
                   />
                 ) : null}
-                <SignatureDistance
-                  contratId={contratId}
-                  lien={donnees?.lien ?? null}
-                  expire={donnees?.lienExpire ?? false}
-                  locataire={d.locataire}
-                  logement={d.logement}
-                  proprietaire={d.bailleur.nom}
-                  onCreer={async () => {
-                    await assurerClauses();
-                    await creerLien(contratId);
-                  }}
-                  onChange={rafraichir}
-                />
+                {aRefaire ? null : (
+                  <SignatureDistance
+                    contratId={contratId}
+                    lien={donnees?.lien ?? null}
+                    expire={donnees?.lienExpire ?? false}
+                    photoPresente={b.photo_piece !== null}
+                    locataire={d.locataire}
+                    logement={d.logement}
+                    proprietaire={d.bailleur.nom}
+                    onCreer={envoyerNouveauLien}
+                    onChange={rafraichir}
+                  />
+                )}
               </>
             }
           />
+          {aRefaire ? (
+            <View className="mb-3 gap-2">
+              <Bouton
+                titre="Refaire signer par lien"
+                variante="secondaire"
+                icone={<Link2 size={18} color={colors.primary} />}
+                onPress={() => void recommencer()}
+                chargement={enCours === 'recommencer'}
+              />
+              <Text className="text-xs text-muted">
+                {enCours === 'recommencer'
+                  ? 'Préparation du lien. Cela peut prendre une minute.'
+                  : 'Efface la signature et la photo du locataire, puis prépare un nouveau lien. Votre signature reste.'}
+              </Text>
+            </View>
+          ) : null}
           <BlocSignature
             titre="Le bailleur"
             nom={d.bailleur.nom}

@@ -18,7 +18,7 @@ Compte environ 20 minutes. Fais les étapes dans l'ordre : chacune donne une val
   Ni Supabase ni toi ne pouvez lire ces données. Chaque utilisateur ne voit que les siennes (règles RLS).
 - Sur un nouveau téléphone : se connecter au même compte → **Récupérer** → mot de passe de chiffrement.
 - Les 20 dernières synchronisations de chaque compte sont gardées.
-- **Signature à distance** : page `/signer` de l'API (Render), contrat et réponse chiffrés dans le bucket privé
+- **Signature à distance** : page `/signer` du site (Vercel), qui appelle l'API (Render) ; contrat et réponse chiffrés dans le bucket privé
   Supabase `signatures` (créé tout seul au premier lien). La clé est dans la partie `#` du lien, jamais envoyée au serveur.
 - La vue `synchronisations_par_utilisateur` (Supabase → Table editor) te montre qui synchronise et quand,
   sans le contenu.

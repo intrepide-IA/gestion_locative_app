@@ -11,7 +11,7 @@
  *   GET  /api/newsletter/desinscription → désinscription en un clic (?jeton=…)
  *   GET  /api/admin/stats | /abonnes | /envois, POST /api/admin/newsletter
  *        → espace d'administration (session Supabase d'un e-mail listé dans ADMIN_EMAILS)
- *   GET  /signer                        → page où le locataire lit et signe son contrat (lien envoyé par le propriétaire)
+ *   GET  /signer                        → redirige les anciens liens vers la page de signature du site (landing/signer.html)
  *        /api/signatures[/<id>[/reponse]] → contrats à signer à distance, chiffrés de bout en bout (signatures.mjs)
  *
  * Variables d'environnement : SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ADMIN_TOKEN,
@@ -404,7 +404,10 @@ const serveur = createServer(async (req, res) => {
       return repondre(res, 201, (await r.json())[0], entetes);
     }
 
-    if (req.method === 'GET' && url.pathname === '/signer') return signatures.page(res);
+    if (req.method === 'GET' && url.pathname === '/signer') {
+      // Anciens liens : le navigateur garde la partie « # » pendant la redirection.
+      return res.writeHead(302, { Location: 'https://onileapp.vercel.app/signer', 'Cache-Control': 'no-store' }).end();
+    }
     const signature = await signatures.repondre(req, url.pathname);
     if (signature) return repondre(res, ...signature, entetes);
 

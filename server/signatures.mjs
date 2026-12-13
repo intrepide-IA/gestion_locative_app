@@ -10,7 +10,6 @@
  *   reponses/<id>.json  { reponse, signe_le }   (écrite une seule fois)
  */
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 const JOUR = 86_400_000;
 export const VALIDITE_JOURS = 7;
@@ -20,8 +19,6 @@ const DOCUMENT_MAX = 1_500_000;
 const REPONSE_MAX = 3_000_000;
 const BUCKET = 'signatures';
 const ID = /^[0-9a-f]{32}$/;
-
-const PAGE = readFileSync(new URL('./signer.html', import.meta.url), 'utf8');
 
 class ErreurHttp extends Error {
   constructor(statut, message) {
@@ -192,20 +189,6 @@ export function creerSignatures({ stockage, utilisateur }) {
         if (e instanceof ErreurHttp) return [e.statut, { erreur: e.message }];
         throw e;
       }
-    },
-    page(res) {
-      const nonce = randomBytes(16).toString('base64');
-      res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-        // Le contrat s'affiche dans une iframe sans script qui hérite de cette politique : ses styles sont « inline ».
-        'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
-        'Referrer-Policy': 'no-referrer',
-        'X-Content-Type-Options': 'nosniff',
-        'X-Robots-Tag': 'noindex, nofollow',
-        'Strict-Transport-Security': 'max-age=31536000',
-      });
-      res.end(PAGE.replaceAll('__NONCE__', nonce));
     },
   };
 }

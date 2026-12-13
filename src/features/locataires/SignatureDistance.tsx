@@ -20,6 +20,7 @@ export function SignatureDistance({
   contratId,
   lien,
   expire,
+  photoPresente,
   locataire,
   logement,
   proprietaire,
@@ -29,6 +30,7 @@ export function SignatureDistance({
   contratId: number;
   lien: LienSignature | null;
   expire: boolean;
+  photoPresente: boolean;
   locataire: { nom: string; telephone: string | null };
   logement: string;
   proprietaire: string;
@@ -64,6 +66,9 @@ export function SignatureDistance({
             ? 'Préparation du lien. Cela peut prendre une minute.'
             : 'Vous envoyez un lien. Le locataire lit le contrat, photographie sa pièce d’identité et signe sur son téléphone.'}
         </Text>
+        {photoPresente ? (
+          <Text className="text-xs text-muted">La photo déjà enregistrée à l’étape 2 sera gardée. Supprimez-la pour recevoir celle du locataire.</Text>
+        ) : null}
       </>
     );
   }
