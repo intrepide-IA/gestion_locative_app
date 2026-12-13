@@ -48,7 +48,7 @@ function BoutonRond({ children, libelle, onPress, pastille }: { children: ReactN
       accessibilityRole="button"
       accessibilityLabel={libelle}
       hitSlop={4}
-      className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center ml-2 active:bg-background"
+      className="w-10 h-10 rounded-full bg-white items-center justify-center ml-2 active:bg-background"
     >
       {children}
       {pastille ? (

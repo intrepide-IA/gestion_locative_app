@@ -255,7 +255,7 @@ function Contenu({
 
       {achats.length ? (
         <>
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Ventes</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Ventes</Text>
           {achats.map((a) => (
             <Carte key={a.id}>
               <View className="flex-row justify-between">
@@ -316,7 +316,7 @@ function Contenu({
 
       {releves.length ? (
         <Carte>
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Relevés</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Relevés</Text>
           {releves.map((r) => (
             <View key={r.id}>
               <LigneInfo

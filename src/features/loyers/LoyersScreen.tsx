@@ -128,7 +128,7 @@ export function LoyersScreen() {
         titre="Loyers"
         droite={
           <Cible id="loyers.mois">
-          <View className="flex-row items-center bg-white border border-border rounded-full">
+          <View className="flex-row items-center bg-white rounded-full">
             <Pressable onPress={() => decaler(-1)} accessibilityLabel="Mois précédent" className="p-2">
               <ChevronLeft size={18} color={colors.ink} />
             </Pressable>
@@ -172,7 +172,7 @@ export function LoyersScreen() {
             </View>
             {previsions.length ? (
               <View className="gap-2">
-                <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-1">Mois à venir · paiements d’avance</Text>
+                <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Mois à venir · paiements d’avance</Text>
                 {previsions.map((p) => (
                   <Carte
                     key={p.locataire_id}
@@ -336,7 +336,7 @@ function DetailEcheance({
 
       {factures.length ? (
         <Carte>
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Factures</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Factures</Text>
           {factures.map((f) => (
             <View key={f.numero} className="py-2 border-b border-border">
               <View className="flex-row items-center justify-between">
@@ -376,7 +376,7 @@ function DetailEcheance({
         }
       />
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Paiements affectés</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Paiements affectés</Text>
       {paiements.length === 0 ? <Text className="text-muted">Aucun paiement pour cette échéance.</Text> : null}
       {paiements.map((p) => (
         <Carte key={p.id}>

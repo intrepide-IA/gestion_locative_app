@@ -174,7 +174,7 @@ export function ChampIndex({
       ) : null}
 
       {lu ? (
-        <View className="mt-2 rounded-xl border border-border bg-white p-3">
+        <View className="mt-2 rounded-xl bg-white p-3">
           <Image
             source={{ uri: lu.preuve }}
             style={styles.apercu}
@@ -190,7 +190,7 @@ export function ChampIndex({
                 onPress={() => ajuster(-1)}
                 accessibilityRole="button"
                 accessibilityLabel="Retirer 1 à l’index"
-                className="w-10 h-10 rounded-lg border border-border items-center justify-center active:opacity-70"
+                className="w-10 h-10 rounded-lg bg-background items-center justify-center active:opacity-70"
               >
                 <Minus size={18} color={colors.ink} />
               </Pressable>
@@ -204,7 +204,7 @@ export function ChampIndex({
                 onPress={() => ajuster(1)}
                 accessibilityRole="button"
                 accessibilityLabel="Ajouter 1 à l’index"
-                className="w-10 h-10 rounded-lg border border-border items-center justify-center active:opacity-70"
+                className="w-10 h-10 rounded-lg bg-background items-center justify-center active:opacity-70"
               >
                 <Plus size={18} color={colors.ink} />
               </Pressable>
@@ -242,7 +242,7 @@ export function ChampIndex({
                     onPress={() => choisirAutre(a)}
                     accessibilityRole="button"
                     accessibilityLabel={`Retenir l’index ${formatIndex(a)}`}
-                    className="px-4 py-2.5 rounded-xl border border-border bg-white active:opacity-75"
+                    className="px-4 py-2.5 rounded-xl bg-white active:opacity-75"
                   >
                     <Text className="text-sm font-semibold text-ink">{formatIndex(a)}</Text>
                   </Pressable>

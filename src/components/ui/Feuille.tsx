@@ -71,14 +71,14 @@ export function Feuille({
           <Pressable className="flex-1" onPress={onFermer} accessibilityLabel="Fermer" />
           <View className="bg-background rounded-t-3xl" style={{ maxHeight: '92%', paddingBottom: clavier ? 0 : insets.bottom }}>
             <View className="flex-row items-center justify-between px-5 pt-5 pb-3">
-              <Text className="text-xl font-bold text-ink flex-1" accessibilityRole="header">
+              <Text className="text-[22px] font-bold text-ink flex-1 tracking-[-0.4px]" accessibilityRole="header">
                 {titre}
               </Text>
               <Pressable
                 onPress={onFermer}
                 accessibilityRole="button"
                 accessibilityLabel="Fermer"
-                className="w-9 h-9 rounded-full bg-white border border-border items-center justify-center"
+                className="w-9 h-9 rounded-full bg-white active:scale-95 items-center justify-center"
               >
                 <X size={18} color={colors.ink} />
               </Pressable>
@@ -95,7 +95,7 @@ export function Feuille({
             >
               <DefilementFeuille.Provider value={defiler}>{children}</DefilementFeuille.Provider>
             </ScrollView>
-            {pied ? <View className="px-5 pt-3 pb-4 border-t border-border bg-background gap-2">{pied}</View> : null}
+            {pied ? <View className="px-5 pt-3 pb-4 bg-background gap-2">{pied}</View> : null}
           </View>
         </View>
       ) : null}

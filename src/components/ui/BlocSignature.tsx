@@ -34,7 +34,7 @@ export function BlocSignature({
     <View className="border-t border-border pt-3 mt-1 mb-2 gap-2">
       <View className="flex-row items-center justify-between">
         <View>
-          <Text className="text-muted text-xs uppercase tracking-wider">{titre}</Text>
+          <Text className="text-ink font-semibold">{titre}</Text>
           <Text className="font-semibold text-ink">{nom}</Text>
         </View>
         {image ? <Badge libelle="Signé" ton="succes" /> : null}

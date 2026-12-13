@@ -302,7 +302,7 @@ function CarteLogement({
   const loyer = occupe ? (logement.loyer_contrat ?? 0) + (logement.toilettes_contrat ?? 0) : logement.loyer_indicatif + logement.toilettes;
   return (
     <Cible id={premierOccupe ? 'logements.carte' : `logements.carte.${logement.id}`}>
-    <View className="bg-white rounded-2xl border border-border overflow-hidden">
+    <View className="bg-white rounded-2xl overflow-hidden">
       <Pressable onPress={onPress} accessibilityRole="button" className="p-4 active:bg-background">
         <View className="flex-row items-center">
           <PastilleIcone ton={occupe ? 'vert' : reserve ? 'gris' : 'jaune'}>
@@ -434,7 +434,7 @@ function Occupant({
       <Carte onPress={() => onFiche(locataireId)}>
         <View className="flex-row items-center">
           <View className="flex-1">
-            <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Locataire</Text>
+            <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Locataire</Text>
             <Text className="text-base font-semibold text-ink">{nom}</Text>
             {logement.locataire_telephone ? <Text className="text-muted">{logement.locataire_telephone}</Text> : null}
           </View>

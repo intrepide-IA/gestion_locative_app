@@ -130,11 +130,11 @@ function FormulaireReservation({
           loyer n’est compté d’ici là.
         </Text>
       </View>
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-1">Personne</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Personne</Text>
       <Champ libelle="Nom complet" obligatoire value={nom} onChangeText={setNom} erreur={erreurs.nom} placeholder="Ex. Koffi Mensah" />
       <Champ libelle="Téléphone (WhatsApp)" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" placeholder="01 XX XX XX XX" />
       <Champ libelle="Pièce d’identité" value={piece} onChangeText={setPiece} placeholder="N° CNI ou passeport (facultatif)" />
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-1">Versement</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Versement</Text>
       <Champ
         libelle="Montant reçu (FCFA)"
         obligatoire
@@ -173,7 +173,7 @@ export function ReservationEnCours({
     <>
       <Carte>
         <View className="flex-row items-center justify-between mb-1">
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider">Réservation</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px]">Réservation</Text>
           <Badge libelle="En attente d’entrée" ton="info" />
         </View>
         <Text className="text-base font-semibold text-ink">{r.nom_complet}</Text>

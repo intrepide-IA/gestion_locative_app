@@ -112,7 +112,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
         <Pressable
           onPress={() => setProfil(true)}
           accessibilityRole="button"
-          className="bg-white rounded-2xl border border-border p-4 flex-row items-center active:bg-background"
+          className="bg-white rounded-2xl p-4 flex-row items-center active:bg-background"
         >
           <View className="w-14 h-14 rounded-full bg-primary items-center justify-center">
             <Text className="text-white text-lg font-bold">{proprietaire ? initiales(proprietaire.nom) : '—'}</Text>
@@ -305,8 +305,8 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
 function Groupe({ titre, children }: { titre: string; children: ReactNode }) {
   return (
     <View>
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-2 px-1">{titre}</Text>
-      <View className="bg-white rounded-2xl border border-border overflow-hidden">{children}</View>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-2 px-1">{titre}</Text>
+      <View className="bg-white rounded-2xl overflow-hidden">{children}</View>
     </View>
   );
 }
@@ -460,7 +460,7 @@ function FormSignature({ actuelle, nom, onModifiee }: { actuelle: string | null;
         signature.
       </Text>
       {actuelle ? (
-        <View className="bg-white rounded-2xl border border-border p-4">
+        <View className="bg-white rounded-2xl p-4">
           <ApercuSignature image={actuelle} />
         </View>
       ) : (

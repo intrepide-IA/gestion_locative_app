@@ -163,7 +163,7 @@ export function FinancesScreen() {
         </View>
 
         <View className="flex-row items-center justify-between">
-          <View className="flex-row bg-white border border-border rounded-full p-1">
+          <View className="flex-row bg-white rounded-full p-1">
             {(['mois', 'annee'] as Vue[]).map((v) => (
               <Pressable
                 key={v}
@@ -176,7 +176,7 @@ export function FinancesScreen() {
               </Pressable>
             ))}
           </View>
-          <View className="flex-row items-center bg-white border border-border rounded-full">
+          <View className="flex-row items-center bg-white rounded-full">
             <Pressable onPress={() => decaler(-1)} accessibilityLabel="Période précédente" className="p-2">
               <ChevronLeft size={18} color={colors.ink} />
             </Pressable>
@@ -204,7 +204,7 @@ export function FinancesScreen() {
             {tendance.length ? (
               <Cible id="finances.courbe">
               <Carte>
-                <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-3">
+                <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-3">
                   {vue === 'annee' ? `Évolution ${periode.annee}` : 'Évolution sur 6 mois'}
                 </Text>
                 <Courbe
@@ -234,7 +234,7 @@ export function FinancesScreen() {
 
             {r.parCategorie.length ? (
               <Carte>
-                <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Par catégorie</Text>
+                <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Par catégorie</Text>
                 {r.parCategorie.map((c) => (
                   <LigneInfo
                     key={`${c.sens}-${c.categorie}`}
@@ -253,7 +253,7 @@ export function FinancesScreen() {
         ) : null}
 
         <View className="flex-row items-center justify-between mt-2">
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider">Opérations</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px]">Opérations</Text>
           {donnees.mouvements.length ? (
             <Pressable onPress={exporter} accessibilityRole="button" className="flex-row items-center">
               <Download size={16} color={colors.primary} />

@@ -4,31 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Nouveau mot de passe — Onílé</title>
+  <title>Nouveau mot de passe | Onílé</title>
   <meta name="theme-color" content="#0F6B4F">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root { --primary: #0F6B4F; --accent: #F5B301; --fond: #EFF2F0; --ink: #14201B; --muted: #55625C; --line: #D5DCD8; --white: #fff; --danger: #C0392B; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: var(--ink); background: var(--fond); -webkit-font-smoothing: antialiased; }
-    h1 { font-family: 'Bricolage Grotesque', 'Inter', sans-serif; letter-spacing: -0.02em; margin: 0 0 8px; font-size: 26px; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI Variable', 'Segoe UI', Roboto, sans-serif; color: var(--ink); background: var(--fond); -webkit-font-smoothing: antialiased; }
+    h1 { letter-spacing: -0.025em; margin: 0 0 8px; font-size: 26px; }
     .container { width: min(440px, 100% - 32px); margin: 0 auto; padding: 28px 0 60px; }
-    .brand { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; color: var(--primary); text-decoration: none; display: inline-block; margin-bottom: 28px; }
-    .carte { background: var(--white); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+    .brand { font-weight: 700; font-size: 20px; letter-spacing: -0.02em; color: var(--primary); text-decoration: none; display: inline-block; margin-bottom: 28px; }
+    .carte { background: var(--white); border-radius: 24px; padding: 24px; }
     p { color: var(--muted); line-height: 1.55; margin: 0 0 6px; }
     label { display: block; font-size: 14px; font-weight: 500; margin: 16px 0 6px; }
-    input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font: 15px 'Inter', sans-serif; background: var(--white); color: var(--ink); }
+    input { width: 100%; padding: 12px 14px; border: 1px solid #7F8C86; border-radius: 12px; font-family: inherit; font-size: 16px; background: var(--white); color: var(--ink); }
     input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
-    .btn { width: 100%; margin-top: 18px; padding: 13px 18px; border-radius: 12px; border: 0; font: 600 15px 'Inter', sans-serif; cursor: pointer; background: var(--primary); color: var(--white); }
+    .btn { width: 100%; margin-top: 18px; min-height: 48px; padding: 13px 18px; border-radius: 999px; border: 0; font-family: inherit; font-weight: 600; font-size: 15px; cursor: pointer; transition: transform .25s ease-out; background: var(--primary); color: var(--white); }
+    .btn:active { transform: scale(.97); transition-duration: .1s; }
+    .btn:focus-visible, a:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
     .btn[disabled] { opacity: .5; cursor: default; }
     .erreur { color: var(--danger); font-size: 14px; margin-top: 12px; min-height: 1em; }
     .ok { background: #DDF1E8; color: var(--primary); border-radius: 12px; padding: 14px 16px; font-weight: 500; line-height: 1.5; }
     .aide { font-size: 13px; margin-top: 16px; }
     a { color: var(--primary); }
     [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; opacity: .8; } }
   </style>
 </head>
 <body>

@@ -170,7 +170,7 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
                 accessibilityRole="button"
                 accessibilityHint="Appui long pour marquer comme lue ou non lue"
                 accessibilityLabel={`${lu ? '' : 'Non lue. '}${a.qui ? `${a.qui}, ` : ''}${a.titre}. ${a.description}`}
-                className={`rounded-2xl border p-4 active:opacity-80 ${lu ? 'bg-white border-border' : 'bg-primary/5 border-primary/25'}`}
+                className="rounded-2xl bg-white p-4 active:scale-[0.98] active:opacity-80"
               >
                 <View className="flex-row">
                   <View className="w-10 h-10 rounded-full items-center justify-center" style={{ backgroundColor: teinte.fond }}>

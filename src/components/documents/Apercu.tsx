@@ -132,7 +132,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                 onPress={fermer}
                 accessibilityRole="button"
                 accessibilityLabel="Fermer l’aperçu"
-                className="w-10 h-10 rounded-full bg-white border border-border items-center justify-center"
+                className="w-10 h-10 rounded-full bg-white items-center justify-center"
               >
                 <X size={20} color={colors.ink} />
               </Pressable>
@@ -163,7 +163,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                     <Cible id="apercu.message">
                     <View className="bg-white border border-border rounded-xl px-3 pt-2 pb-1">
                       <View className="flex-row items-center">
-                        <Text className="flex-1 text-xs font-bold text-muted uppercase tracking-wider">Message envoyé avec le document</Text>
+                        <Text className="flex-1 text-base font-bold text-ink tracking-[-0.2px]">Message envoyé avec le document</Text>
                         <Pressable
                           onPress={() =>
                             Clipboard.setStringAsync(message).then(

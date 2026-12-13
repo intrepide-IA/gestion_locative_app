@@ -29,6 +29,8 @@ const chrome = spawn(CHROME, [
   `--user-data-dir=${profil}`,
   '--no-first-run',
   '--disable-gpu',
+  // Cadre isolé dessiné à la bonne échelle dans les captures haute densité.
+  '--disable-features=IsolateSandboxedIframes',
   'about:blank',
 ]);
 
@@ -129,6 +131,7 @@ async function documentSeul(selecteur) {
 try {
   mkdirSync(SORTIE, { recursive: true });
   await cdp('Page.enable');
+  await cdp('Emulation.setScrollbarsHidden', { hidden: true });
   await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp('Page.navigate', { url: URL_APP });
   await pause(15000);

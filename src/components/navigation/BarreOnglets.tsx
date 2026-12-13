@@ -7,7 +7,8 @@ import { Text } from '../ui/Text';
 import { Cible } from '../visite/Visite';
 import { colors } from '../../theme/colors';
 
-const TRANSITION = LinearTransition.springify().damping(18).stiffness(180);
+/** Amortissement critique : la pastille glisse et se pose, sans rebond. */
+const TRANSITION = LinearTransition.springify().damping(34).stiffness(290);
 
 /**
  * Barre d'onglets flottante : une pilule claire, l'onglet actif en pastille verte avec son libellé,
@@ -71,8 +72,6 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: colors.white,
     borderRadius: 40,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 6,
     shadowColor: colors.ink,
     shadowOpacity: 0.08,

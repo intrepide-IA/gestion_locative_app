@@ -187,7 +187,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
 
         <Carte>
           <View className="flex-row items-center justify-between mb-1">
-            <Text className="text-xs font-bold text-muted uppercase tracking-wider">Éléments</Text>
+            <Text className="text-base font-bold text-ink tracking-[-0.2px]">Éléments</Text>
             <Pressable onPress={tousBons} accessibilityRole="button" hitSlop={8}>
               <Text className="text-primary text-sm font-medium">Le reste en « Bon »</Text>
             </Pressable>
@@ -271,7 +271,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
           <Bouton titre="Enregistrer l’état des lieux" onPress={enregistrer} chargement={enCours === 'enregistrer'} />
         ) : (
           <Carte>
-            <Text className="text-xs font-bold text-muted uppercase tracking-wider">Signatures</Text>
+            <Text className="text-base font-bold text-ink tracking-[-0.2px]">Signatures</Text>
             <BlocSignature
               titre="Le locataire"
               nom={d.locataire}

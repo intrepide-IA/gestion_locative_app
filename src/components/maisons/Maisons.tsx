@@ -145,7 +145,7 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
   return (
     <>
       <Text className="text-muted">Chaque maison a ses propres logements, locataires, loyers et finances. Touchez une maison pour l’ouvrir.</Text>
-      <View className="bg-white rounded-2xl border border-border overflow-hidden">
+      <View className="bg-white rounded-2xl overflow-hidden">
         {liste.map((m, i) => (
           <View key={m.id} className={`flex-row items-center px-4 py-3 ${i < liste.length - 1 ? 'border-b border-border' : ''}`}>
             {edition?.id === m.id ? (

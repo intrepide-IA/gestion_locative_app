@@ -211,7 +211,7 @@ function Contenu({
       </Cible>
 
       <Carte>
-        <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Situation</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Situation</Text>
         <LigneInfo
           libelle="Reste à payer"
           valeur={<Text className={`font-bold ${situation.dette > 0 ? 'text-danger' : 'text-primary'}`}>{formatFCFA(situation.dette)}</Text>}
@@ -251,7 +251,7 @@ function Contenu({
 
       {contrat ? (
         <Carte>
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Contrat en cours</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Contrat en cours</Text>
           <LigneInfo libelle="Logement" valeur={locataire.logement_reference ?? '—'} />
           <LigneInfo libelle="Depuis le" valeur={formatDate(contrat.date_debut)} />
           {contrat.date_fin ? <LigneInfo libelle="Fin prévue" valeur={formatDate(contrat.date_fin)} /> : null}
@@ -292,7 +292,7 @@ function Contenu({
 
       {historique.filter((c) => c.statut === 'termine').length ? (
         <Carte>
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Contrats terminés</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Contrats terminés</Text>
           {historique
             .filter((c) => c.statut === 'termine')
             .map((c) => (
@@ -307,7 +307,7 @@ function Contenu({
 
       {paiements.length ? (
         <Carte>
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Paiements</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Paiements</Text>
           {paiements.slice(0, 10).map((p) => (
             <LigneInfo
               key={p.id}
@@ -359,7 +359,7 @@ function Contenu({
       )}
 
       <View className="mt-2 pt-3 border-t border-border gap-2">
-        <Text className="text-xs font-bold text-muted uppercase tracking-wider">Corrections (code PIN et motif)</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px]">Corrections (code PIN et motif)</Text>
         {contrat ? (
           <Bouton titre="Corriger toutes les informations" variante="discret" icone={<ShieldAlert size={18} color={colors.primary} />} onPress={() => setVue('correction')} />
         ) : null}
@@ -492,10 +492,10 @@ function FormConditions({ contrat, charges, onEnregistre }: { contrat: Contrat; 
       </View>
       <Champ libelle="Prix du kWh (FCFA)" value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" />
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Frais en plus du loyer</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Frais en plus du loyer</Text>
       <ChargesEditeur lignes={frais} onChange={setFrais} />
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Eau</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Eau</Text>
       <Choix
         libelle=""
         options={[
@@ -658,7 +658,7 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
       />
       {montantReparations ? <Champ libelle="Réparations concernées" obligatoire value={motif} onChangeText={setMotif} placeholder="Ex. porte, robinet" /> : null}
       <Carte>
-        <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-1">Décompte de la caution</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Décompte de la caution</Text>
         <LigneInfo libelle="Cautions versées à l’entrée" valeur={formatFCFA(fonds)} />
         <LigneInfo libelle="− Loyers impayés" valeur={formatFCFA(d.retenueImpayes)} />
         <LigneInfo libelle="− Charges (électricité, eau, frais)" valeur={formatFCFA(d.retenueCharges)} />
@@ -693,7 +693,7 @@ function CarteEcheancier({ echeancier: e }: { echeancier: Echeancier }) {
   const enRetard = e.prochain?.enRetard ?? false;
   return (
     <Carte>
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mb-2">Échéancier</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-2">Échéancier</Text>
       <View className="flex-row gap-3 mb-2">
         <View className="flex-1 rounded-xl bg-primary/10 p-3">
           <Text className="text-xs text-muted">Payé jusqu’à</Text>

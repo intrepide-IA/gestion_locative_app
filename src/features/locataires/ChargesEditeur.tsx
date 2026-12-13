@@ -78,7 +78,7 @@ export function ChargesEditeur({
               onPress={() => onChange(lignes.filter((x) => x.cle !== l.cle))}
               accessibilityRole="button"
               accessibilityLabel={`Retirer le frais ${l.libelle || 'sans nom'}`}
-              className="w-[48px] h-[48px] rounded-xl border border-border items-center justify-center bg-white"
+              className="w-[48px] h-[48px] rounded-xl items-center justify-center bg-white"
             >
               <Trash2 size={18} color={colors.danger} />
             </Pressable>
@@ -123,7 +123,7 @@ export function ChargesEditeur({
           <Pressable
             onPress={() => ajouter('')}
             accessibilityRole="button"
-            className="flex-row items-center px-3 py-2 rounded-full border border-border bg-white active:opacity-80"
+            className="flex-row items-center px-3 py-2 rounded-full bg-white active:opacity-80"
           >
             <Plus size={14} color={colors.ink} />
             <Text className="text-sm text-ink font-medium ml-1">Autre frais</Text>

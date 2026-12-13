@@ -271,7 +271,7 @@ function Editeur({ initial }: { initial: string | null }) {
 
 function ChoixImport({ icone, titre, detail, onPress }: { icone: ReactNode; titre: string; detail: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" className="flex-row items-center bg-white rounded-2xl border border-border p-4 active:bg-background">
+    <Pressable onPress={onPress} accessibilityRole="button" className="flex-row items-center bg-white rounded-2xl p-4 active:bg-background">
       <View className="w-10 h-10 rounded-xl bg-primary/10 items-center justify-center mr-3">{icone}</View>
       <View className="flex-1">
         <Text className="text-base text-ink font-medium">{titre}</Text>

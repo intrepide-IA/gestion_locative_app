@@ -20,9 +20,9 @@ type VarianteBouton = 'principal' | 'secondaire' | 'action' | 'danger' | 'discre
  */
 const STYLES_BOUTON: Record<VarianteBouton, { fond: string; texte: string }> = {
   principal: { fond: 'bg-primary', texte: 'text-white' },
-  secondaire: { fond: 'bg-primary/10 border border-primary/15', texte: 'text-primary' },
+  secondaire: { fond: 'bg-primary/10', texte: 'text-primary' },
   action: { fond: 'bg-accent', texte: 'text-ink' },
-  danger: { fond: 'bg-danger/10 border border-danger/15', texte: 'text-danger' },
+  danger: { fond: 'bg-danger/10', texte: 'text-danger' },
   discret: { fond: 'bg-transparent', texte: 'text-primary' },
 };
 
@@ -51,14 +51,14 @@ export function Bouton({
       disabled={inactif}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactif, busy: chargement }}
-      className={`${s.fond} min-h-[50px] flex-row items-center justify-center rounded-xl px-5 py-3 active:opacity-75 ${inactif ? 'opacity-50' : ''} ${className}`}
+      className={`${s.fond} min-h-[50px] flex-row items-center justify-center rounded-2xl px-4 py-3 active:scale-[0.97] active:opacity-80 ${inactif ? 'opacity-50' : ''} ${className}`}
     >
       {chargement ? (
         <ActivityIndicator color={variante === 'principal' ? colors.white : colors.primary} />
       ) : (
         <>
           {icone ? <View className="mr-2">{icone}</View> : null}
-          <Text className={`${s.texte} font-semibold text-base`}>{titre}</Text>
+          <Text className={`${s.texte} font-semibold text-base text-center shrink`}>{titre}</Text>
         </>
       )}
     </Pressable>
@@ -72,7 +72,7 @@ export function BoutonFlottant({ onPress, libelle, cible }: { onPress: () => voi
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={libelle}
-      className="w-14 h-14 rounded-full bg-primary items-center justify-center shadow-lg active:opacity-80"
+      className="w-14 h-14 rounded-full bg-primary items-center justify-center shadow-lg active:scale-95 active:opacity-90"
     >
       <Plus size={28} color={colors.white} />
     </Pressable>
@@ -106,10 +106,10 @@ export function Badge({ libelle, ton }: { libelle: string; ton: TonBadge }) {
 /* ---------- Cartes ---------- */
 
 export function Carte({ children, onPress, className = '' }: { children: ReactNode; onPress?: () => void; className?: string }) {
-  const base = `bg-white rounded-2xl border border-border p-4 ${className}`;
+  const base = `bg-white rounded-2xl p-4 ${className}`;
   if (!onPress) return <View className={base}>{children}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" className={`${base} active:bg-background`}>
+    <Pressable onPress={onPress} accessibilityRole="button" className={`${base} active:scale-[0.98] active:opacity-80`}>
       {children}
     </Pressable>
   );
@@ -139,7 +139,7 @@ export function EnTete({
     <View className="px-5 pt-4 pb-3">
       <View className={`flex-row justify-between ${outils ? 'items-center' : 'items-end'}`}>
         <View className="flex-1">
-          <Text className="text-2xl font-bold text-ink" accessibilityRole="header">
+          <Text className="text-[30px] leading-9 font-bold text-ink tracking-[-0.7px]" accessibilityRole="header">
             {titre}
           </Text>
           {sousTitre ? <Text className="text-muted mt-0.5">{sousTitre}</Text> : null}
@@ -251,7 +251,7 @@ export function ChampMotDePasse({ libelle, erreur, aide, obligatoire, ...props }
 
 export function BarreRecherche({ valeur, onChange, placeholder }: { valeur: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <View className="mx-5 mb-3 flex-row items-center bg-white border border-border rounded-xl px-3">
+    <View className="mx-5 mb-3 flex-row items-center bg-white rounded-xl px-3">
       <Search size={18} color={colors.muted} />
       <TextInput
         value={valeur}
@@ -295,7 +295,7 @@ export function Filtres<T extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected: actif }}
             style={{ minHeight: 40, justifyContent: 'center' }}
-            className={`px-4 rounded-full border ${actif ? 'bg-primary border-primary' : 'bg-white border-border'}`}
+            className={`px-4 rounded-full active:scale-[0.97] ${actif ? 'bg-primary' : 'bg-white'}`}
           >
             <Text
               className={`text-sm font-medium ${actif ? 'text-white' : 'text-ink'}`}
@@ -337,10 +337,10 @@ export function Choix<T extends string | number>({
               onPress={() => onChange(o.valeur)}
               accessibilityRole="radio"
               accessibilityState={{ checked: actif }}
-              className={`px-4 py-2.5 rounded-xl border ${actif ? 'bg-primary/10 border-primary' : 'bg-white border-border'}`}
+              className={`px-4 py-2.5 rounded-xl border active:scale-[0.97] ${actif ? 'bg-primary border-primary' : 'bg-white border-border'}`}
             >
-              <Text className={`text-sm font-semibold ${actif ? 'text-primary' : 'text-ink'}`}>{o.libelle}</Text>
-              {o.detail ? <Text className="text-xs text-muted">{o.detail}</Text> : null}
+              <Text className={`text-sm font-semibold ${actif ? 'text-white' : 'text-ink'}`}>{o.libelle}</Text>
+              {o.detail ? <Text className={`text-xs ${actif ? 'text-white/90' : 'text-muted'}`}>{o.detail}</Text> : null}
             </Pressable>
           );
         })}
@@ -365,7 +365,7 @@ export function BoutonRetour({ onPress, libelle = 'Retour' }: { onPress: () => v
 export function EtatVide({ icone, titre, message, action }: { icone: ReactNode; titre: string; message: string; action?: ReactNode }) {
   return (
     <View className="items-center px-8 py-12">
-      <View className="w-16 h-16 rounded-2xl bg-primary/10 items-center justify-center mb-4">{icone}</View>
+      <View className="mb-4">{icone}</View>
       <Text className="text-lg font-semibold text-ink text-center">{titre}</Text>
       <Text className="text-muted text-center mt-1 mb-5">{message}</Text>
       {action}

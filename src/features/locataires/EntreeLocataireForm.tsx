@@ -200,12 +200,12 @@ function Champs({
 
   return (
     <>
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider">Locataire</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px]">Locataire</Text>
       <Champ libelle="Nom complet" obligatoire value={nom} onChangeText={setNom} erreur={erreurs.nom} placeholder="Ex. Awa Houngbo" />
       <Champ libelle="Téléphone (WhatsApp)" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" placeholder="01 XX XX XX XX" />
       <Champ libelle="Pièce d’identité" value={piece} onChangeText={setPiece} placeholder="N° CNI ou passeport (facultatif)" />
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Logement</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Logement</Text>
       <Choix
         libelle="Logement libre"
         options={ctx.logementsLibres.map((l) => ({ valeur: l.id, libelle: l.reference, detail: formatFCFA(l.loyer_indicatif) }))}
@@ -214,7 +214,7 @@ function Champs({
         erreur={erreurs.logement}
       />
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Contrat</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Contrat</Text>
       <ChampDate
         libelle="Date d’entrée (remise des clés)"
         valeur={dateEntree}
@@ -270,11 +270,11 @@ function Champs({
         erreur={erreurs.releve}
       />
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Frais en plus du loyer</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Frais en plus du loyer</Text>
       <ChargesEditeur lignes={frais} onChange={setFrais} />
       {erreurs.frais ? <Text className="text-danger text-xs">{erreurs.frais}</Text> : null}
 
-      <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-2">Eau</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Eau</Text>
       <Choix
         libelle=""
         options={[

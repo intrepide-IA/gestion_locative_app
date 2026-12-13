@@ -49,7 +49,7 @@ export function LivreForm() {
       </View>
 
       <Text className="text-sm font-semibold text-ink mt-1">Période</Text>
-      <View className="bg-white rounded-2xl border border-border overflow-hidden">
+      <View className="bg-white rounded-2xl overflow-hidden">
         {periodes.map((p, i) => (
           <Pressable
             key={p.libelle}

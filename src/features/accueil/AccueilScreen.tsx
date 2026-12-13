@@ -117,7 +117,7 @@ export function AccueilScreen() {
         <View className="flex-row items-center">
           <LogoSymbole taille={40} />
           <View className="flex-1 ml-3">
-            <Text className="text-xl font-bold text-ink" numberOfLines={1}>
+            <Text className="text-[22px] font-bold text-ink tracking-[-0.4px]" numberOfLines={1}>
               {salutation()}
               {s.prenom ? `, ${s.prenom}` : ''}
             </Text>
@@ -144,9 +144,9 @@ export function AccueilScreen() {
         {erreur ? <EtatErreur message={messageErreur(erreur, erreur.message)} onReessayer={rafraichir} /> : null}
 
         <Cible id="accueil.loyers">
-        <Pressable onPress={() => navigation.navigate('Invoices')} accessibilityRole="button" className="bg-primary rounded-3xl p-5 overflow-hidden">
+        <Pressable onPress={() => navigation.navigate('Invoices')} accessibilityRole="button" className="bg-primary rounded-3xl p-5 overflow-hidden active:scale-[0.98]">
           <Text className="text-white/80">Loyers de {formatMois(s.periode.mois, s.periode.annee)}</Text>
-          <Text className="text-white text-3xl font-bold mt-1">{formatFCFA(s.loyers.regle)}</Text>
+          <Text className="text-white text-[36px] leading-[42px] font-bold mt-1 tracking-[-0.4px]">{formatFCFA(s.loyers.regle)}</Text>
           <Text className="text-white/80">encaissés sur {formatFCFA(s.loyers.attendu)} attendus</Text>
           <BarreProgression part={part} />
           <View className="flex-row justify-between mt-3">
@@ -178,9 +178,9 @@ export function AccueilScreen() {
           />
         </View>
 
-        <Text className="text-xs font-bold text-muted uppercase tracking-wider mt-1">Actions rapides</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Actions rapides</Text>
         <Cible id="accueil.actions">
-        <View className="flex-row flex-wrap justify-between" style={{ rowGap: 12 }}>
+        <View className="flex-row flex-wrap bg-white rounded-2xl py-2">
           <Raccourci icone={<Wallet size={22} color={colors.primary} />} libelle="Encaisser un loyer" onPress={() => navigation.navigate('Invoices')} />
           <Raccourci icone={<Receipt size={22} color={colors.primary} />} libelle="Ajouter une dépense" onPress={() => navigation.navigate('Finances')} />
           <Raccourci icone={<Zap size={22} color={colors.primary} />} libelle="Électricité" onPress={() => navigation.navigate('Electricite')} />
@@ -191,7 +191,7 @@ export function AccueilScreen() {
         </Cible>
 
         <View className="flex-row items-center justify-between mt-1">
-          <Text className="text-xs font-bold text-muted uppercase tracking-wider">À traiter</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px]">À traiter</Text>
           {s.alertes.length ? (
             <Pressable onPress={() => navigation.navigate('Notifications')} hitSlop={8} accessibilityRole="button">
               <Text className="text-primary font-medium text-sm">Tout voir ({s.alertes.length})</Text>
@@ -204,7 +204,7 @@ export function AccueilScreen() {
             <Text className="text-muted text-sm mt-0.5">Aucun retard ni alerte pour le moment.</Text>
           </Carte>
         ) : (
-          <View className="bg-white rounded-2xl border border-border overflow-hidden">
+          <View className="bg-white rounded-2xl overflow-hidden">
             {s.alertes.slice(0, 3).map((a, i, liste) => (
               <LigneAlerte key={a.cle} alerte={a} dernier={i === liste.length - 1} onPress={() => navigation.navigate('Notifications')} />
             ))}
@@ -253,7 +253,7 @@ function BoutonRond({ children, libelle, onPress, pastille }: { children: ReactN
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={libelle}
-      className="w-11 h-11 rounded-full bg-white border border-border items-center justify-center ml-2 active:bg-background"
+      className="w-11 h-11 rounded-full bg-white items-center justify-center ml-2 active:bg-background"
     >
       {children}
       {pastille ? (
@@ -270,9 +270,9 @@ function BoutonRond({ children, libelle, onPress, pastille }: { children: ReactN
 
 function Chiffre({ icone, libelle, valeur, onPress }: { icone: ReactNode; libelle: string; valeur: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" className="flex-1 bg-white border border-border rounded-2xl p-4 active:bg-background">
+    <Pressable onPress={onPress} accessibilityRole="button" className="flex-1 bg-white rounded-2xl p-4 active:scale-[0.98] active:opacity-80">
       <View className="w-9 h-9 rounded-xl bg-primary/10 items-center justify-center">{icone}</View>
-      <Text className="text-ink font-bold text-2xl mt-3">{valeur}</Text>
+      <Text className="text-ink font-bold text-[28px] leading-8 mt-3 tracking-[-0.6px]">{valeur}</Text>
       <Text className="text-muted text-sm" numberOfLines={1}>
         {libelle}
       </Text>
@@ -312,8 +312,8 @@ function Raccourci({ icone, libelle, onPress }: { icone: ReactNode; libelle: str
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      className="bg-white border border-border rounded-2xl p-3 items-center active:bg-background"
-      style={{ width: '31.5%' }}
+      className="p-3 items-center active:scale-95 active:opacity-70"
+      style={{ width: '33.33%' }}
     >
       <View className="w-11 h-11 rounded-xl bg-primary/10 items-center justify-center">{icone}</View>
       <Text className="text-xs font-semibold text-ink mt-2 text-center" numberOfLines={2}>
