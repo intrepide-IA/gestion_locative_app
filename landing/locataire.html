@@ -11,107 +11,252 @@
 <meta name="apple-mobile-web-app-title" content="Onílé">
 <title>Mon logement | Onílé</title>
 <style>
-  :root { --primary: #0F6B4F; --ink: #14201B; --muted: #55625C; --line: #D5DCD8; --fond: #EFF2F0; --danger: #C0392B; }
+  /* Couleurs, rayons et tailles de l'application : src/theme/colors.tokens.js et src/features/accueil. */
+  @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url(/polices/inter-400.woff2) format('woff2'); }
+  @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url(/polices/inter-600.woff2) format('woff2'); }
+  @font-face { font-family: Inter; font-weight: 700; font-display: swap; src: url(/polices/inter-700.woff2) format('woff2'); }
+  :root { --primary: #0F6B4F; --accent: #F5B301; --attention: #8A5D00; --ink: #14201B; --muted: #55625C; --line: #D5DCD8; --fond: #EFF2F0; --danger: #C0392B; --vert-pale: #E7F0ED; --rouge-pale: #F9EBEA; --jaune-pale: #FDF3D9; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
-  body { margin: 0; background: var(--fond); color: var(--ink); font: 100%/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
-  .barre { position: sticky; top: 0; z-index: 2; background: rgba(239, 242, 240, .78); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
-  .barre div { max-width: 680px; margin: 0 auto; padding: 14px 20px; font-weight: 700; letter-spacing: -.01em; color: var(--primary); }
-  main { max-width: 680px; margin: 0 auto; padding: 12px 20px calc(48px + env(safe-area-inset-bottom)); }
-  h1 { font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.08; letter-spacing: -.025em; margin: 20px 0 10px; }
-  h2 { font-size: 1.3rem; line-height: 1.2; letter-spacing: -.015em; margin: 40px 0 6px; }
-  p { margin: 0 0 14px; }
-  .discret { color: var(--muted); font-size: .94rem; }
-  .feuille { background: #fff; border-radius: 24px; overflow: hidden; }
-  iframe { display: block; width: 100%; height: 60vh; border: 0; }
-  button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 12px 20px; border: 0; border-radius: 999px; font: 600 1.06rem/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; cursor: pointer; touch-action: manipulation; transition: transform .25s ease-out, opacity .15s; }
-  button:active { transform: scale(.97); transition-duration: .1s; }
-  .principal { background: var(--primary); color: #fff; }
-  .secondaire { background: #DDE8E2; color: var(--primary); }
-  button[disabled] { opacity: .45; cursor: default; transform: none; }
-  .bouton { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 999px; font-weight: 600; text-decoration: none; margin: 0 0 12px; }
-  .lien { width: auto; min-height: 44px; padding: 8px 12px; background: none; color: var(--primary); font-size: 1rem; }
-  :focus-visible { outline: 3px solid #F5B301; outline-offset: 2px; }
-  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
-  .erreur { color: var(--danger); font-weight: 500; margin: 14px 0 0; }
-  #message { min-height: 60vh; display: flex; flex-direction: column; justify-content: center; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } button:active { transform: none; opacity: .75; } }
-  @media (prefers-reduced-transparency: reduce) { .barre { background: var(--fond); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-  @media (prefers-contrast: more) { .feuille { border: 1px solid var(--ink); } .discret { color: var(--ink); } }
-  .carte { background: #fff; border-radius: 24px; padding: 20px; margin: 0 0 12px; }
-  .montant { font-size: clamp(2rem, 9vw, 2.6rem); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; margin: 4px 0 6px; font-variant-numeric: tabular-nums; }
-  .carte p:last-child { margin-bottom: 0; }
-  .retard { color: var(--danger); }
-  .avis { border-radius: 16px; background: #FCEFC7; font-weight: 600; padding: 14px 16px; margin: 0 0 10px; }
-  .avis.grave { background: #FBE4E1; }
-  ul { list-style: none; margin: 0; padding: 0 20px; }
-  li + li { border-top: 1px solid var(--line); }
-  li .rang { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 60px; padding: 10px 0; }
-  li button.rang { width: 100%; border-radius: 0; background: none; color: inherit; font-weight: 400; font-size: 1rem; text-align: left; }
-  li button.rang:active { transform: none; opacity: .6; }
-  .rang strong, .rang small { display: block; }
-  .rang strong { font-weight: 600; }
-  .rang small { color: var(--muted); font-size: .88rem; }
-  .rang > :last-child { text-align: right; flex: none; font-variant-numeric: tabular-nums; }
-  .pile > * + * { margin-top: 10px; }
-  #code { display: block; width: 100%; min-height: 56px; border: 1px solid var(--muted); border-radius: 16px; background: #fff; color: var(--ink); font: 600 1.6rem system-ui, sans-serif; letter-spacing: .4em; text-align: center; margin: 6px 0 14px; }
-  #lecture .feuille { margin: 0 0 16px; }
+  body { margin: 0; background: var(--fond); color: var(--ink); font: 16px/1.45 Inter, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 20px calc(112px + env(safe-area-inset-bottom)); }
+  h1, h2, p, ul { margin: 0; padding: 0; }
+  h1 { font-size: 22px; line-height: 1.25; letter-spacing: -.4px; }
+  h1:focus { outline: none; }
+  h2 { font-size: 16px; letter-spacing: -.2px; margin: 24px 0 12px; }
+  ul { list-style: none; }
+  button, a { font: inherit; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  button { border: 0; background: none; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button:active, a:active { opacity: .75; }
+  .icone { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .discret { color: var(--muted); font-size: 14px; }
+  .erreur { color: var(--danger); font-weight: 600; }
+
+  .bouton { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 54px; padding: 12px 20px; border-radius: 16px; font-weight: 600; background: var(--primary); color: #fff; }
+  .bouton.clair { background: #fff; color: var(--primary); }
+  .lien { display: block; min-height: 44px; margin: 4px auto 0; padding: 0 16px; font-weight: 600; color: var(--primary); }
+  .rond { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+
+  /* Ouverture et verrou */
+  .seul { min-height: 70vh; min-height: 70dvh; display: flex; flex-direction: column; justify-content: center; gap: 16px; text-align: center; }
+  .seul > img { width: 72px; height: 72px; margin: 0 auto; }
+  #v-code { display: grid; gap: 12px; }
+  #code { width: 100%; height: 68px; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); font: 700 32px Inter, system-ui; letter-spacing: 16px; text-align: center; text-indent: 16px; }
+
+  /* En-tête */
+  .tete { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .tete img { width: 40px; height: 40px; flex: none; }
+  .tete div { flex: 1; min-width: 0; }
+  .tete h1 { overflow-wrap: anywhere; }
+  .tete p { display: flex; align-items: center; gap: 6px; }
+  .tete p .icone { width: 14px; height: 14px; }
+
+  /* Loyer */
+  .loyer { padding: 20px; border-radius: 24px; background: var(--primary); color: #fff; }
+  .loyer.retard { background: var(--danger); }
+  .loyer .haut { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .loyer .haut .icone { width: 26px; height: 26px; }
+  .loyer .montant { margin: 8px 0 2px; font-size: 36px; line-height: 1.2; font-weight: 700; letter-spacing: -1px; }
+  .loyer .montant small { font-size: 18px; letter-spacing: 0; }
+  .jauge { height: 10px; margin-top: 16px; border-radius: 5px; background: rgb(255 255 255 / .22); overflow: hidden; }
+  .jauge i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transform-origin: left; animation: remplir .9s ease-out; }
+  @keyframes remplir { from { transform: scaleX(0); } }
+  .loyer .suite { margin-top: 8px; font-size: 14px; }
+  .loyer .bande { margin-top: 16px; padding: 12px; border-radius: 12px; background: rgb(255 255 255 / .12); font-size: 14px; }
+
+  /* Alertes */
+  .avis { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: var(--jaune-pale); color: var(--attention); font-weight: 600; text-align: left; }
+  .avis.grave { background: var(--rouge-pale); color: var(--danger); }
+  .avis span { flex: 1; }
+  #signer { margin-bottom: 12px; background: var(--accent); color: var(--ink); }
+
+  /* Gros boutons imagés */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .actions > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 124px; padding: 16px 8px; border-radius: 16px; background: #fff; font-weight: 600; text-align: center; }
+  .actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .pastille { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--vert-pale); color: var(--primary); }
+  .pastille .icone { width: 28px; height: 28px; }
+
+  /* Listes */
+  .carte { border-radius: 16px; background: #fff; overflow: hidden; }
+  .carte li + li { border-top: 1px solid var(--line); }
+  .rang { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 12px 16px; text-align: left; }
+  button.rang { outline-offset: -3px; }
+  .rang > .signe { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--fond); color: var(--muted); }
+  .rang > .texte { flex: 1; min-width: 0; }
+  .rang > .texte > *, .rang > .droite > * { display: block; }
+  .rang strong { font-weight: 600; overflow-wrap: anywhere; }
+  .rang small { font-size: 13px; color: var(--muted); }
+  .rang > .droite { flex: none; text-align: right; }
+  .rang > .icone { width: 16px; height: 16px; color: var(--muted); }
+  .bon > .signe { background: var(--vert-pale); color: var(--primary); }
+  .bon > .droite small { color: var(--primary); font-weight: 600; }
+  .partiel > .signe { background: var(--jaune-pale); color: var(--attention); }
+  .partiel > .droite small { color: var(--attention); font-weight: 600; }
+  .mauvais > .signe { background: var(--rouge-pale); color: var(--danger); }
+  .mauvais > .droite small { color: var(--danger); font-weight: 600; }
+  .vide { padding: 32px 20px; text-align: center; color: var(--muted); }
+  .vide .icone { display: block; width: 36px; height: 36px; margin: 0 auto 12px; }
+
+  .filtres { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  .filtres button { min-height: 44px; padding: 0 16px; border-radius: 22px; background: #fff; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .filtres [aria-pressed=true] { background: var(--primary); color: #fff; }
+
+  /* Compteurs */
+  .compteur { margin-top: 16px; padding: 20px; border-radius: 16px; background: #fff; }
+  .compteur .haut { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+  .compteur .montant { margin-top: 16px; font-size: 32px; line-height: 1.2; font-weight: 700; letter-spacing: -.8px; }
+  .compteur .jauge { background: var(--fond); height: 16px; border-radius: 8px; margin: 12px 0; }
+  .compteur .jauge i { background: var(--primary); border-radius: 8px; }
+  .compteur.partiel .jauge i { background: var(--accent); }
+  .compteur.mauvais .jauge i { background: var(--danger); }
+  .compteur.partiel .pastille { background: var(--jaune-pale); color: var(--attention); }
+  .compteur.mauvais .pastille { background: var(--rouge-pale); color: var(--danger); }
+  .compteur.mauvais .montant { color: var(--danger); }
+
+  /* Onglets, comme la barre de l'application */
+  #onglets { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; width: calc(100% - 32px); max-width: 420px; padding: 6px; border-radius: 40px; background: #fff; box-shadow: 0 4px 12px rgb(20 32 27 / .12); }
+  #onglets button { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 0 48px; height: 46px; border-radius: 23px; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  #onglets span { display: none; }
+  #onglets [aria-current] { flex-grow: 2; padding: 0 14px; background: var(--primary); color: #fff; }
+  #onglets [aria-current] span { display: inline; }
+  @media (max-width: 379px) {
+    #onglets button { font-size: 12.5px; gap: 6px; }
+    #onglets .icone { width: 20px; height: 20px; }
+    .loyer .montant { font-size: 31px; }
+  }
+
+  /* Lecture d'un document */
+  #lecture .tete { margin-bottom: 16px; }
+  #lecture .tete h1 { flex: 1; font-size: 18px; }
+  iframe { display: block; width: 100%; min-height: 60vh; border: 0; background: #fff; }
+  #imprimer { margin-top: 16px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
 <body>
-<header class="barre"><div>Onílé</div></header>
+<!-- Icônes lucide, comme dans l'application. Police : Inter, licence SIL OFL 1.1. -->
+<svg hidden aria-hidden="true">
+  <symbol id="i-maison" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-recu" viewBox="0 0 24 24"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-courant" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/></symbol>
+  <symbol id="i-papier" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-appeler" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
+  <symbol id="i-reglages" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-suite" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-paye" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+  <symbol id="i-alerte" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol>
+  <symbol id="i-calendrier" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-telephone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-facture" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-eau" viewBox="0 0 24 24"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></symbol>
+  <symbol id="i-signer" viewBox="0 0 24 24"><path d="M13 21h8"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+  <symbol id="i-retour" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-imprimer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+</svg>
 <main>
-  <section id="message" role="status">
+  <section id="message" class="seul" role="status">
+    <img src="/favicon.svg" alt="Onílé">
     <h1 id="m-titre">Ouverture de votre espace</h1>
     <p id="m-texte" class="discret">Cela peut prendre une minute avec une connexion lente.</p>
-    <button id="m-bouton" class="secondaire" type="button" hidden>Réessayer</button>
+    <button id="m-bouton" class="bouton" type="button" hidden>Réessayer</button>
     <noscript><p>Cette page a besoin de JavaScript pour s’ouvrir.</p></noscript>
   </section>
 
-  <form id="verrou" class="pile" hidden novalidate>
+  <form id="verrou" class="seul" hidden novalidate>
+    <img src="/favicon.svg" alt="Onílé">
     <h1 id="v-titre" tabindex="-1"></h1>
     <div id="v-code">
       <label for="code" class="discret">4 chiffres au choix, même 0000</label>
       <input id="code" type="password" inputmode="numeric" autocomplete="off" maxlength="4">
-      <button class="principal" type="submit">Valider</button>
+      <button class="bouton" type="submit">Valider</button>
     </div>
-    <button id="v-telephone" class="principal" type="button">Déverrouiller avec mon téléphone</button>
+    <button id="v-telephone" class="bouton" type="button">Déverrouiller avec mon téléphone</button>
     <p id="v-erreur" class="erreur" role="alert" hidden></p>
     <button id="v-annuler" class="lien" type="button">Annuler</button>
     <p id="v-oubli" class="discret">Code oublié ? Demandez un nouveau lien à votre propriétaire.</p>
   </form>
 
   <div id="contenu" hidden>
-    <h1 id="titre" tabindex="-1"></h1>
-    <p id="sous-titre" class="discret"></p>
-    <div id="avis"></div>
-    <section class="carte" id="loyer"></section>
-    <a id="signer" class="principal bouton" hidden>Lire et signer mon contrat</a>
-    <div id="compteurs"></div>
-    <h2>Échéances</h2>
-    <div class="feuille"><ul id="echeances"></ul></div>
-    <button id="plus-echeances" class="lien" type="button" hidden>Voir toutes les échéances</button>
-    <h2>Documents</h2>
-    <div class="feuille" id="b-documents"><ul id="documents"></ul></div>
-    <p id="sans-document" class="discret">Vos reçus et vos factures apparaîtront ici.</p>
-    <button id="plus-documents" class="lien" type="button" hidden>Voir tous les documents</button>
-    <h2>Mon téléphone</h2>
-    <div class="pile">
-      <p id="installer-ios" class="discret" hidden>Pour garder cette page sous la main : touchez Partager, puis « Sur l’écran d’accueil ».</p>
-      <button id="installer" class="secondaire" type="button" hidden>Ajouter à l’écran d’accueil</button>
-      <button id="mettre-code" class="secondaire" type="button">Protéger par un code</button>
-      <button id="mettre-telephone" class="secondaire" type="button" hidden>Utiliser le verrouillage du téléphone</button>
+    <section id="p-accueil">
+      <header class="tete">
+        <img src="/favicon.svg" alt="">
+        <div>
+          <h1 id="titre" tabindex="-1"></h1>
+          <p class="discret"><svg class="icone" aria-hidden="true"><use href="#i-maison"/></svg><span id="sous-titre"></span></p>
+        </div>
+        <button id="reglages" class="rond" type="button" aria-label="Réglages"><svg class="icone" aria-hidden="true"><use href="#i-reglages"/></svg></button>
+      </header>
+      <a id="signer" class="bouton" hidden><svg class="icone" aria-hidden="true"><use href="#i-signer"/></svg>Lire et signer mon contrat</a>
+      <div id="loyer"></div>
+      <div id="avis"></div>
+      <div id="actions" class="actions"></div>
+      <div id="recents">
+        <h2>Derniers reçus et factures</h2>
+        <ul id="derniers" class="carte"></ul>
+      </div>
+      <p id="installer-ios" class="discret" style="margin-top:20px" hidden>Pour garder cette page sous la main : touchez Partager, puis « Sur l’écran d’accueil ».</p>
+      <button id="installer" class="bouton clair" style="margin-top:20px" type="button" hidden><svg class="icone" aria-hidden="true"><use href="#i-telephone"/></svg>Ajouter à mon écran d’accueil</button>
+      <p id="maj" class="discret" style="margin-top:20px"></p>
+    </section>
+
+    <section id="p-paiements" hidden>
+      <h1 tabindex="-1">Mes loyers</h1>
+      <div id="b-a-payer">
+        <h2>À payer</h2>
+        <ul id="a-payer" class="carte"></ul>
+        <button id="plus-a-payer" class="lien" type="button" hidden>Voir la suite</button>
+      </div>
+      <div id="b-payes">
+        <h2>Déjà payé</h2>
+        <ul id="payes" class="carte"></ul>
+        <button id="plus-payes" class="lien" type="button" hidden>Voir la suite</button>
+      </div>
+    </section>
+
+    <section id="p-documents" hidden>
+      <h1 tabindex="-1">Mes papiers</h1>
+      <div id="filtres" class="filtres" role="group" aria-label="Choisir les papiers à voir"></div>
+      <ul id="documents" class="carte"></ul>
+      <button id="plus-documents" class="lien" type="button" hidden>Voir la suite</button>
+      <div id="sans-document" class="carte vide" style="margin-top:16px" hidden><svg class="icone" aria-hidden="true"><use href="#i-papier"/></svg>Vos reçus et vos factures apparaîtront ici.</div>
+    </section>
+
+    <section id="p-compteurs" hidden>
+      <h1 id="t-compteurs" tabindex="-1"></h1>
+      <div id="compteurs"></div>
+    </section>
+
+    <section id="p-reglages" hidden>
+      <h1 tabindex="-1">Mon téléphone</h1>
+      <p class="discret" style="margin:4px 0 16px">Vous pouvez protéger votre espace. Ce n’est pas obligatoire.</p>
+      <div class="carte">
+        <ul>
+          <li><button id="mettre-code" class="rang" type="button"><span class="signe"><svg class="icone" aria-hidden="true"><use href="#i-code"/></svg></span><strong>Protéger par un code</strong></button></li>
+          <li id="l-telephone" hidden><button id="mettre-telephone" class="rang" type="button"><span class="signe"><svg class="icone" aria-hidden="true"><use href="#i-telephone"/></svg></span><strong>Utiliser le verrouillage du téléphone</strong></button></li>
+        </ul>
+      </div>
       <button id="enlever-verrou" class="lien" type="button" hidden>Retirer la protection</button>
       <p id="r-erreur" class="erreur" role="alert" hidden></p>
-    </div>
-    <p id="maj" class="discret"></p>
+    </section>
+
+    <nav id="onglets" aria-label="Rubriques">
+      <button type="button" data-page="accueil" aria-label="Accueil"><svg class="icone" aria-hidden="true"><use href="#i-maison"/></svg><span>Accueil</span></button>
+      <button type="button" data-page="paiements" aria-label="Loyers"><svg class="icone" aria-hidden="true"><use href="#i-calendrier"/></svg><span>Loyers</span></button>
+      <button type="button" data-page="documents" aria-label="Papiers"><svg class="icone" aria-hidden="true"><use href="#i-recu"/></svg><span>Papiers</span></button>
+      <button type="button" data-page="compteurs" id="o-compteurs"></button>
+    </nav>
   </div>
 
   <section id="lecture" hidden>
-    <button id="fermer" class="lien" type="button">Retour</button>
-    <div class="feuille"><iframe id="document" title="Document" sandbox="allow-same-origin allow-modals"></iframe></div>
-    <button id="imprimer" class="secondaire" type="button">Enregistrer ou imprimer</button>
+    <header class="tete">
+      <button id="fermer" class="rond" type="button" aria-label="Retour"><svg class="icone" aria-hidden="true"><use href="#i-retour"/></svg></button>
+      <h1 id="d-titre"></h1>
+    </header>
+    <div class="carte"><iframe id="document" title="Document" sandbox="allow-same-origin allow-modals"></iframe></div>
+    <button id="imprimer" class="bouton" type="button"><svg class="icone" aria-hidden="true"><use href="#i-imprimer"/></svg>Enregistrer ou imprimer</button>
   </section>
 </main>
 <script src="/locataire.js"></script>

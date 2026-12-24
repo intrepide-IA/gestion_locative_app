@@ -137,110 +137,206 @@
 
   /* ---------- Affichage ---------- */
 
-  const el = (balise, texte, classe) => {
+  const el = (balise, classe, ...enfants) => {
     const e = document.createElement(balise);
-    if (texte) e.textContent = texte;
     if (classe) e.className = classe;
+    e.append(...enfants.filter((x) => x !== '' && x !== null));
     return e;
   };
-  const francs = (n) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+  const SVG = 'http://www.w3.org/2000/svg';
+  const icone = (nom) => {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('class', 'icone');
+    s.setAttribute('aria-hidden', 'true');
+    s.append(document.createElementNS(SVG, 'use'));
+    s.firstChild.setAttribute('href', `#i-${nom}`);
+    return s;
+  };
+  const nombre = (n) => Math.round(n).toLocaleString('fr-FR');
+  const francs = (n) => `${nombre(n)} FCFA`;
   const jourLocal = (iso) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
   const date = (iso) => jourLocal(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const dateCourte = (iso) => jourLocal(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   const mois = (e) => new Date(e.annee, e.mois - 1, 15).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   const majuscule = (t) => t[0].toUpperCase() + t.slice(1);
   /** Nombre de jours d'ici à cette date (négatif : passée). */
   const dans = (iso) => Math.round((jourLocal(iso.slice(0, 10)) - new Date().setHours(12, 0, 0, 0)) / 86400000);
   const delai = (n) => (n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`);
 
-  function rang(balise, titre, detail, droite, sousDroite, classe) {
-    const r = el(balise, '', 'rang');
-    const gauche = el('span');
-    gauche.append(el('strong', titre), el('small', detail));
-    const d = el('span');
-    if (droite) d.append(el('strong', droite, classe));
-    if (sousDroite) d.append(el('small', sousDroite, classe));
-    r.append(gauche, d);
-    return r;
+  /* Onglets */
+  const PAGES = ['accueil', 'paiements', 'documents', 'compteurs', 'reglages'];
+  function ouvrirPage(page) {
+    for (const p of PAGES) $(`p-${p}`).hidden = p !== page;
+    for (const b of $('onglets').children) {
+      if (b.dataset.page === page) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    }
+    scrollTo(0, 0);
+    $(`p-${page}`).querySelector('h1').focus({ preventScroll: true });
   }
-  function liste(zone, bouton, lignes, visibles) {
+  for (const b of $('onglets').children) b.onclick = () => ouvrirPage(b.dataset.page);
+  $('reglages').onclick = () => ouvrirPage('reglages');
+
+  /** `etat` : bon, partiel, mauvais ou vide. Il donne la couleur ; l'icône et le mot disent la même chose. */
+  function rang(balise, signe, etat, titre, detail, droite, sousDroite) {
+    return el(balise, `rang ${etat}`,
+      el('span', 'signe', icone(signe)),
+      el('span', 'texte', el('strong', '', titre), detail ? el('small', '', detail) : ''),
+      droite ? el('span', 'droite', el('strong', '', droite), sousDroite ? el('small', '', sousDroite) : '') : '');
+  }
+  function liste(zone, lignes, visibles) {
+    const bouton = $(`plus-${zone}`);
     const remplir = (tout) => {
-      $(zone).replaceChildren(...(tout ? lignes : lignes.slice(0, visibles)).map((r) => {
-        const li = el('li');
-        li.append(r);
-        return li;
-      }));
-      $(bouton).hidden = tout || lignes.length <= visibles;
+      $(zone).replaceChildren(...(tout ? lignes : lignes.slice(0, visibles)).map((r) => el('li', '', r)));
+      if (bouton) bouton.hidden = tout || lignes.length <= visibles;
     };
-    $(bouton).onclick = () => remplir(true);
+    if (bouton) bouton.onclick = () => remplir(true);
     remplir(false);
   }
+  const jauge = (part) => {
+    const i = el('i');
+    i.style.width = `${Math.max(0, Math.min(1, part)) * 100}%`;
+    return el('div', 'jauge', i);
+  };
+
+  function carteLoyer(x, dues) {
+    const retards = dues.filter((e) => dans(e.date) < 0);
+    const suivante = dues.find((e) => dans(e.date) >= 0);
+    const carte = (classe, signe, titre, montant, ...suite) =>
+      el('section', `loyer ${classe}`, el('p', 'haut', icone(signe), titre), el('p', 'montant', ...montant), ...suite);
+    const somme = (n) => [`${nombre(n)} `, el('small', '', 'FCFA')];
+    const avance = x.avance > 0 ? el('p', 'bande', `Payé d’avance : ${francs(x.avance)}`) : '';
+
+    if (retards.length) {
+      const reste = retards.reduce((t, e) => t + e.montant - e.regle, 0);
+      const regle = retards.reduce((t, e) => t + e.regle, 0);
+      return carte('retard', 'alerte', 'Loyer en retard', somme(reste),
+        el('p', '', `À payer depuis le ${date(retards[0].date)}`),
+        regle ? jauge(regle / (regle + reste)) : '',
+        regle ? el('p', 'suite', `Déjà payé : ${francs(regle)}`) : '',
+        suivante ? el('p', 'bande', `Ensuite : ${francs(suivante.montant - suivante.regle)} le ${date(suivante.date)}`) : '', avance);
+    }
+    if (!suivante) return carte('', 'paye', 'Loyer', [x.echeances.length ? 'Tout est payé' : 'Aucun loyer enregistré'], avance);
+    // Loin de l'échéance, le locataire doit d'abord voir qu'il est à jour.
+    return carte('', dans(suivante.date) > 7 ? 'paye' : 'calendrier', dans(suivante.date) > 7 ? 'Vous êtes à jour' : 'Loyer à payer', somme(suivante.montant - suivante.regle),
+      el('p', '', `${dans(suivante.date) > 7 ? 'Prochain loyer' : 'À payer'} ${delai(dans(suivante.date))}, le ${date(suivante.date)}`),
+      suivante.regle ? jauge(suivante.regle / suivante.montant) : '',
+      suivante.regle ? el('p', 'suite', `Déjà payé : ${francs(suivante.regle)}`) : '', avance);
+  }
+
+  const signeCompteur = (c) => (/eau/i.test(c.nom) ? 'eau' : 'courant');
+  function carteCompteur(c) {
+    const n = c.epuisement ? dans(c.epuisement) : null;
+    const etat = n === null ? '' : n < 0 ? 'mauvais' : n <= 13 ? 'partiel' : 'bon';
+    return el('section', `compteur ${etat}`,
+      el('p', 'haut', el('span', 'pastille', icone(signeCompteur(c))), c.nom),
+      el('p', 'montant', n === null ? `${c.stock.toLocaleString('fr-FR')} ${c.unite}` : n < 0 ? 'Crédit terminé ?' : n === 0 ? 'Dernier jour' : `${n} jour${n > 1 ? 's' : ''}`),
+      // Jauge pleine : un mois de crédit ou plus.
+      n === null ? '' : jauge(n < 0 ? 0.03 : Math.max(0.03, n / 30)),
+      el('p', '', n === null ? 'Crédit restant' : n < 0 ? 'Vérifiez votre compteur.' : `Crédit restant estimé, jusqu’au ${date(c.epuisement)}`),
+      el('p', 'discret', `${n === null ? '' : `${c.stock.toLocaleString('fr-FR')} ${c.unite} au dernier calcul. `}Coupure à l’index ${c.coupure.toLocaleString('fr-FR')}.${c.releveLe ? ` Relevé du ${date(c.releveLe)}.` : ''}`));
+  }
+
+  const SORTES = { recu: ['Reçus', 'recu', 'bon'], facture: ['Factures', 'facture', ''], compteur: ['Compteurs', 'courant', 'partiel'], contrat: ['Contrat', 'papier', ''] };
+  let filtre = '';
 
   function afficher({ espace: x, publie_le }) {
-    $('titre').textContent = x.logement || 'Votre logement';
-    $('sous-titre').textContent = `${x.nom}, locataire${x.bailleur.nom ? ` de ${x.bailleur.nom}` : ''}`;
+    $('titre').textContent = `${new Date().getHours() >= 18 ? 'Bonsoir' : 'Bonjour'}, ${x.nom}`;
+    $('sous-titre').textContent = x.logement || 'Votre logement';
 
     const dues = x.echeances.filter((e) => e.regle < e.montant);
-    const retards = dues.filter((e) => dans(e.date) < 0);
-    const retard = retards.reduce((t, e) => t + e.montant - e.regle, 0);
-    const suivante = dues.find((e) => dans(e.date) >= 0);
-
-    const avis = [];
-    if (suivante && dans(suivante.date) <= 7) avis.push([`Loyer de ${mois(suivante)} à payer ${delai(dans(suivante.date))} : ${francs(suivante.montant - suivante.regle)}.`]);
-    for (const c of x.compteurs) {
-      if (!c.epuisement) continue;
-      const n = dans(c.epuisement);
-      if (n < 0) avis.push([`${c.nom} : votre crédit est sans doute terminé. Vérifiez votre compteur.`, true]);
-      else if (n <= 13) avis.push([`${c.nom} : votre crédit peut se terminer ${delai(n)}. Vérifiez votre compteur.`]);
-    }
-    $('avis').replaceChildren(...avis.map(([texte, grave]) => el('p', texte, grave ? 'avis grave' : 'avis')));
-
-    const loyer = $('loyer');
-    if (retard) loyer.replaceChildren(el('p', 'Loyer en retard', 'discret'), el('p', francs(retard), 'montant retard'), el('p', `Depuis le ${date(retards[0].date)}`));
-    else if (suivante) loyer.replaceChildren(el('p', 'Prochain loyer', 'discret'), el('p', francs(suivante.montant - suivante.regle), 'montant'), el('p', `À payer le ${date(suivante.date)}`));
-    else loyer.replaceChildren(el('p', 'Loyer', 'discret'), el('p', 'Tout est réglé', 'montant'));
-    if (retard && suivante) loyer.append(el('p', `Ensuite : ${francs(suivante.montant - suivante.regle)} le ${date(suivante.date)}`));
-    if (x.avance > 0) loyer.append(el('p', `Payé d’avance : ${francs(x.avance)}`, 'discret'));
-    const numero = (x.bailleur.telephone ?? '').replace(/[^\d+]/g, '');
-    if (numero) {
-      const a = el('a', `Appeler ${x.bailleur.nom || 'le propriétaire'}`);
-      a.href = `tel:${numero}`;
-      a.className = 'secondaire bouton';
-      a.style.margin = '16px 0 0';
-      loyer.append(a);
-    }
-
+    $('loyer').replaceChildren(carteLoyer(x, dues));
     $('signer').hidden = !x.signer;
     if (x.signer) $('signer').href = '/signer#' + x.signer.split('#')[1];
 
-    $('compteurs').replaceChildren(...x.compteurs.map((c) => {
-      const carte = el('section', '', 'carte');
-      carte.append(el('p', `Crédit : ${c.nom.toLowerCase()}`, 'discret'), el('p', `${c.stock.toLocaleString('fr-FR')} ${c.unite}`, 'montant'), el('p', `Coupure à l’index ${c.coupure.toLocaleString('fr-FR')}`));
-      if (c.epuisement && dans(c.epuisement) >= 0) carte.append(el('p', `Fin estimée le ${date(c.epuisement)}`));
-      if (c.releveLe) carte.append(el('p', `Calculé sur le relevé du ${date(c.releveLe)}`, 'discret'));
-      return carte;
+    $('avis').replaceChildren(...x.compteurs.filter((c) => c.epuisement && dans(c.epuisement) <= 13).map((c) => {
+      const n = dans(c.epuisement);
+      const b = el('button', n < 0 ? 'avis grave' : 'avis', icone(signeCompteur(c)),
+        el('span', '', n < 0 ? `${c.nom} : votre crédit est sans doute terminé. Vérifiez votre compteur.` : `${c.nom} : votre crédit peut se terminer ${delai(n)}.`), icone('suite'));
+      b.type = 'button';
+      b.onclick = () => ouvrirPage('compteurs');
+      return b;
     }));
 
-    // Les échéances à payer d'abord, puis l'historique du plus récent au plus ancien.
-    const payees = x.echeances.filter((e) => e.regle >= e.montant).reverse();
-    liste('echeances', 'plus-echeances', [...dues, ...payees].map((e) => {
-      const n = dans(e.date);
-      const solde = e.regle >= e.montant;
-      const etat = solde ? 'Payé' : n < 0 ? 'En retard' : e.regle > 0 ? 'Payé en partie' : 'À venir';
-      return rang('div', majuscule(mois(e)), `Échéance du ${date(e.date)}`, francs(solde ? e.montant : e.montant - e.regle), etat, !solde && n < 0 ? 'retard' : '');
-    }), 4);
+    /* Gros boutons */
+    const action = (balise, signe, texte, faire) => {
+      const a = el(balise, '', el('span', 'pastille', icone(signe)), texte);
+      if (balise === 'button') a.type = 'button';
+      a.onclick = faire;
+      return a;
+    };
+    const papiers = (sorte) => () => {
+      filtre = sorte;
+      remplirDocuments();
+      ouvrirPage('documents');
+    };
+    const actions = [];
+    const numero = (x.bailleur.telephone ?? '').replace(/[^\d+]/g, '');
+    if (numero) {
+      const a = action('a', 'appeler', 'Appeler le propriétaire', null);
+      a.href = `tel:${numero}`;
+      actions.push(a);
+    }
+    const contrat = x.documents.find((d) => d.type === 'contrat');
+    if (contrat) actions.push(action('button', 'papier', 'Mon contrat', () => ouvrirDocument(contrat, x.images)));
+    if (x.documents.some((d) => d.type === 'recu')) actions.push(action('button', 'recu', 'Mes reçus', papiers('recu')));
+    if (x.documents.some((d) => d.type === 'facture')) actions.push(action('button', 'facture', 'Mes factures', papiers('facture')));
+    $('actions').replaceChildren(...actions);
 
+    /* Loyers : ce qui reste à payer, du plus ancien au plus lointain, puis les mois payés, du plus récent au plus ancien. */
+    const payees = x.echeances.filter((e) => e.regle >= e.montant).reverse();
+    $('b-a-payer').hidden = !dues.length;
+    $('b-payes').hidden = !payees.length;
+    liste('a-payer', dues.map((e) => {
+      const [signe, etat, mot] = dans(e.date) < 0 ? ['alerte', 'mauvais', 'En retard'] : e.regle > 0 ? ['calendrier', 'partiel', 'Payé en partie'] : ['calendrier', '', 'À venir'];
+      return rang('div', signe, etat, majuscule(mois(e)), `Avant le ${dateCourte(e.date)}`, francs(e.montant - e.regle), mot);
+    }), 4);
+    liste('payes', payees.map((e) => rang('div', 'paye', 'bon', majuscule(mois(e)), '', francs(e.montant), 'Payé')), 6);
+
+    /* Papiers */
     const parDate = [...x.documents].sort((a, b) => (a.type === 'contrat' ? -1 : b.type === 'contrat' ? 1 : (b.date ?? '').localeCompare(a.date ?? '')));
-    $('b-documents').hidden = !parDate.length;
-    $('sans-document').hidden = parDate.length > 0;
-    liste('documents', 'plus-documents', parDate.map((d) => {
-      const r = rang('button', d.titre, d.date ? date(d.date) : '', d.montant === null ? 'Lire' : francs(d.montant));
+    const ligneDocument = (d) => {
+      const [, signe, etat] = SORTES[d.type];
+      const r = rang('button', signe, etat, d.titre, [d.montant === null ? '' : francs(d.montant), d.date ? dateCourte(d.date) : ''].filter(Boolean).join(' · '));
+      r.append(icone('suite'));
       r.type = 'button';
       r.onclick = () => ouvrirDocument(d, x.images);
       return r;
-    }), 6);
+    };
+    const sortes = Object.keys(SORTES).filter((s) => parDate.some((d) => d.type === s));
+    if (!sortes.includes(filtre)) filtre = '';
+    function remplirDocuments() {
+      $('filtres').replaceChildren(...['', ...sortes].map((s) => {
+        const b = el('button', '', s ? SORTES[s][0] : 'Tout');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(s === filtre));
+        b.onclick = () => {
+          filtre = s;
+          remplirDocuments();
+          $('filtres').querySelector('[aria-pressed=true]').focus();
+        };
+        return b;
+      }));
+      liste('documents', parDate.filter((d) => !filtre || d.type === filtre).map(ligneDocument), 8);
+    }
+    remplirDocuments();
+    $('filtres').hidden = sortes.length < 2;
+    $('documents').hidden = !parDate.length;
+    $('sans-document').hidden = parDate.length > 0;
+    const recents = parDate.filter((d) => d.type !== 'contrat');
+    $('recents').hidden = !recents.length;
+    liste('derniers', recents.map(ligneDocument), 3);
 
-    $('maj').textContent = `Informations envoyées par votre propriétaire le ${new Date(publie_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}.`;
-    $('maj').style.marginTop = '32px';
+    /* Compteurs : l'onglet n'existe que si le logement en a un. */
+    const nom = x.compteurs.length === 1 ? x.compteurs[0].nom : 'Compteurs';
+    $('o-compteurs').hidden = !x.compteurs.length;
+    if (x.compteurs.length) $('o-compteurs').replaceChildren(icone(signeCompteur(x.compteurs[0])), el('span', '', nom));
+    $('o-compteurs').setAttribute('aria-label', nom);
+    $('t-compteurs').textContent = nom;
+    $('compteurs').replaceChildren(...x.compteurs.map(carteCompteur));
+    if (!x.compteurs.length && !$('p-compteurs').hidden) ouvrirPage('accueil');
+
+    $('maj').textContent = `Informations envoyées par ${x.bailleur.nom || 'votre propriétaire'} le ${new Date(publie_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}.`;
   }
 
   /* ---------- Lecture d'un document ---------- */
@@ -260,6 +356,7 @@
   function ouvrirDocument(d, images) {
     position = scrollY;
     montrer('lecture');
+    $('d-titre').textContent = d.titre;
     cadre.srcdoc = d.html.replace(/@image:(\d+)@/g, (_, i) => images[i] ?? '');
     // Le bouton Retour du téléphone ferme le document, pas l'application.
     history.pushState({ lecture: true }, '');
@@ -278,8 +375,8 @@
   const telephonePossible = await (window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.() ?? Promise.resolve(false)).catch(() => false);
   function afficherReglages() {
     const verrou = lire('onile:verrou');
-    $('mettre-code').textContent = verrou?.code ? 'Changer mon code' : 'Protéger par un code';
-    $('mettre-telephone').hidden = !telephonePossible || Boolean(verrou?.telephone);
+    $('mettre-code').lastElementChild.textContent = verrou?.code ? 'Changer mon code' : 'Protéger par un code';
+    $('l-telephone').hidden = !telephonePossible || Boolean(verrou?.telephone);
     $('enlever-verrou').hidden = !verrou;
   }
   const poserVerrou = (verrou) => {
@@ -331,7 +428,7 @@
   }
   afficherReglages();
   montrer('contenu');
-  $('titre').focus({ preventScroll: true });
+  ouvrirPage('accueil');
 
   // Retour sur la page : dernières informations, sans déranger si le réseau manque.
   let dernier = Date.now();

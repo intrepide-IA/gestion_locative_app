@@ -30,7 +30,7 @@ const appeler = (path, method = 'GET') =>
   });
 
 test('pages sans extension, comme sur Vercel', async () => {
-  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/icone.png', '/captures/accueil.webp']) {
+  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/icone.png', '/polices/inter-400.woff2', '/captures/accueil.webp']) {
     assert.equal((await appeler(p)).statut, 200, p);
   }
   const r = await appeler('/telecharger.html?a=1');
