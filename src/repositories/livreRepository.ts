@@ -4,6 +4,7 @@
  * Sert au PDF (livre relié) et au classeur Excel.
  */
 import type { SqlDatabase } from '../db/types';
+import { libelleType, type TypeLogement } from './logementRepository';
 import { situationsDesContrats } from '../domain/rappels';
 import { listerSituationsElectricite } from './electriciteRepository';
 import { soldeTresorerie } from './financesRepository';
@@ -123,7 +124,6 @@ export interface LivreDeTenue {
 }
 
 const MODES: Record<string, string> = { especes: 'Espèces', mobile_money: 'Mobile Money', virement: 'Virement', autre: 'Autre' };
-const TYPES: Record<string, string> = { entree_couchee: 'Entrée-couchée', chambre_salon: 'Chambre-salon', autre: 'Autre' };
 
 /** Mois de la période, du premier au dernier. */
 function moisDe(debut: string, fin: string): { annee: number; mois: number }[] {
@@ -167,8 +167,8 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
     adresse: null,
   };
 
-  const logements = await db.all<{ id: number; reference: string; type: string; loyer_indicatif: number; archive: number }>(
-    `SELECT id, reference, type, loyer_indicatif + toilettes AS loyer_indicatif, archive FROM logements WHERE usage = 'location' ORDER BY reference`
+  const logements = await db.all<{ id: number; reference: string; type: TypeLogement; type_libelle: string | null; loyer_indicatif: number; archive: number }>(
+    `SELECT id, reference, type, type_libelle, loyer_indicatif + toilettes AS loyer_indicatif, archive FROM logements WHERE usage = 'location' ORDER BY reference`
   );
   const contrats = await db.all<OccupantLivre & { logement_id: number }>(
     `SELECT c.id AS contrat_id, c.logement_id, t.nom_complet AS nom, t.telephone, c.date_debut, c.date_fin, c.date_sortie,
@@ -252,7 +252,7 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
     return {
       id: l.id,
       reference: l.reference,
-      type: TYPES[l.type] ?? l.type,
+      type: libelleType(l),
       loyer_indicatif: l.loyer_indicatif,
       archive: l.archive === 1,
       occupants,

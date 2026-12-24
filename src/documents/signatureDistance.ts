@@ -22,10 +22,16 @@ export interface LienSignature {
 
 const PREFIXE = 'signature_distance:';
 
+/** Variables ajoutées en 1.0.34 : hors empreinte si le modèle ne les cite pas, sinon les liens déjà envoyés seraient périmés. */
+const VARIABLES_RECENTES = ['date_fin', 'duree_mois', 'loyer_trimestre', 'type_logement'];
+
 export async function preparerEnvoi(db: SqlDatabase, contratId: number) {
   const d = await donneesContrat(db, contratId);
   const { entree, ...edl } = await donneesEtatDesLieux(db, contratId, aujourdhui());
   const bail = { ...d.bail, photo_piece: null };
+  const valeurs = Object.entries(valeursContrat({ ...d, bail: { ...bail, signe_le: null } })).filter(
+    ([cle]) => !VARIABLES_RECENTES.includes(cle) || d.modele?.includes(cle)
+  );
   return {
     document: {
       html: htmlContrat({ ...d, bail }, entree ? sectionEtatDesLieux({ ...edl, entree, sortie: null }) : ''),
@@ -35,7 +41,7 @@ export async function preparerEnvoi(db: SqlDatabase, contratId: number) {
       etatDesLieux: Boolean(entree),
     },
     empreinte: JSON.stringify([
-      valeursContrat({ ...d, bail: { ...bail, signe_le: null } }),
+      Object.fromEntries(valeurs),
       d.modele,
       entree && [entree.date_etat, entree.elements, entree.observations],
     ]),

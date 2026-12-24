@@ -9,10 +9,40 @@ export const LIBELLES_TYPE_LOGEMENT: Record<TypeLogement, string> = {
   autre: 'Autre',
 };
 
+/** Biens proposés à la saisie. Hors des deux premiers, le type est « autre » avec son libellé. */
+export const BIENS_COURANTS = [
+  'Entrée-couchée',
+  'Chambre-salon',
+  '2 chambres salon',
+  '3 chambres salon',
+  '4 chambres salon',
+  'Studio',
+  'Appartement',
+  'Villa / Maison',
+  'Immeuble entier',
+  'Boutique',
+  'Bureau',
+  'Magasin / Entrepôt',
+  'Atelier',
+  'Garage',
+  'Parking',
+  'Terrain / Parcelle',
+  'Salle',
+] as const;
+
+export const libelleType = (l: { type: TypeLogement; type_libelle: string | null }): string => l.type_libelle ?? LIBELLES_TYPE_LOGEMENT[l.type];
+
+/** Libellé choisi ou saisi → ce qui est enregistré. */
+export function typeDepuisLibelle(libelle: string): Pick<DonneesLogement, 'type' | 'type_libelle'> {
+  const connu = (Object.keys(LIBELLES_TYPE_LOGEMENT) as TypeLogement[]).find((t) => LIBELLES_TYPE_LOGEMENT[t] === libelle);
+  return connu ? { type: connu, type_libelle: null } : { type: 'autre', type_libelle: libelle };
+}
+
 export interface Logement {
   id: number;
   reference: string;
   type: TypeLogement;
+  type_libelle: string | null;
   description: string | null;
   loyer_indicatif: number;
   toilettes: number;
@@ -37,6 +67,8 @@ export interface LogementAvecOccupant extends Logement {
 export interface DonneesLogement {
   reference: string;
   type: TypeLogement;
+  /** Libellé libre, gardé seulement avec le type « autre ». */
+  type_libelle?: string | null;
   description?: string | null;
   loyer_indicatif: number;
   toilettes: number;
@@ -55,9 +87,12 @@ function valider(donnees: DonneesLogement) {
   const reference = donnees.reference.trim();
   if (!reference) throw new ErreurMetier('La référence du logement est obligatoire.');
   if (!(donnees.type in LIBELLES_TYPE_LOGEMENT)) throw new ErreurMetier('Type de logement inconnu.');
+  const libelle = donnees.type === 'autre' ? texteOuNull(donnees.type_libelle) : null;
+  if (libelle && libelle.length > 60) throw new ErreurMetier('Type de logement trop long (60 caractères au plus).');
   return {
     reference,
     type: donnees.type,
+    type_libelle: libelle,
     description: texteOuNull(donnees.description),
     loyer_indicatif: exigerMontant(donnees.loyer_indicatif, 'Loyer'),
     toilettes: exigerMontant(donnees.toilettes, 'Toilettes'),
@@ -91,8 +126,8 @@ export async function creerLogement(
   const v = valider(donnees);
   await exigerReferenceLibre(db, v.reference);
   const { lastInsertRowId } = await db.run(
-    'INSERT INTO logements (reference, type, description, loyer_indicatif, toilettes, cree_le) VALUES (?, ?, ?, ?, ?, ?)',
-    [v.reference, v.type, v.description, v.loyer_indicatif, v.toilettes, maintenant()]
+    'INSERT INTO logements (reference, type, type_libelle, description, loyer_indicatif, toilettes, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [v.reference, v.type, v.type_libelle, v.description, v.loyer_indicatif, v.toilettes, maintenant()]
   );
   return lastInsertRowId;
 }
@@ -102,8 +137,8 @@ export async function modifierLogement(db: SqlDatabase, id: number, donnees: Don
   const v = valider(donnees);
   await exigerReferenceLibre(db, v.reference, id);
   const { changes } = await db.run(
-    'UPDATE logements SET reference = ?, type = ?, description = ?, loyer_indicatif = ?, toilettes = ? WHERE id = ?',
-    [v.reference, v.type, v.description, v.loyer_indicatif, v.toilettes, id]
+    'UPDATE logements SET reference = ?, type = ?, type_libelle = ?, description = ?, loyer_indicatif = ?, toilettes = ? WHERE id = ?',
+    [v.reference, v.type, v.type_libelle, v.description, v.loyer_indicatif, v.toilettes, id]
   );
   if (changes === 0) throw new ErreurMetier('Logement introuvable.');
 }

@@ -4,6 +4,7 @@
  */
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, texteOuNull } from '../domain/erreurs';
+import { MODELE_PAR_DEFAUT } from '../domain/modeleContrat';
 import type { TypeLogement } from './logementRepository';
 
 export interface ClausesBail {
@@ -28,6 +29,8 @@ export interface Bail extends ClausesBail {
   signature_locataire: string | null;
   photo_piece: string | null;
   signe_le: string | null;
+  /** null : modèle par défaut du propriétaire ; '' : modèle Onílé ; sinon texte propre à ce contrat. */
+  modele: string | null;
 }
 
 const PIECES: Record<TypeLogement, Pick<ClausesBail, 'chambres' | 'salon' | 'cuisine' | 'salle_de_bain'>> = {
@@ -46,14 +49,14 @@ export function villeDeAdresse(adresse: string | null): string | null {
 export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail> {
   const ligne = await db.get<Omit<Bail, 'enregistre'>>(
     `SELECT contrat_id, adresse_logement, chambres, salon, cuisine, salle_de_bain, autres, locataire_adresse, duree_annees,
-            preavis_mois, mois_impayes, fait_a, signature_bailleur, signature_locataire, photo_piece, signe_le
+            preavis_mois, mois_impayes, fait_a, signature_bailleur, signature_locataire, photo_piece, signe_le, modele
      FROM baux WHERE contrat_id = ?`,
     [contratId]
   );
   if (ligne) return { ...ligne, enregistre: true };
 
-  const contexte = await db.get<{ type: TypeLogement; adresse: string | null }>(
-    `SELECT l.type, p.adresse FROM contrats c JOIN logements l ON l.id = c.logement_id
+  const contexte = await db.get<{ type: TypeLogement; type_libelle: string | null; adresse: string | null }>(
+    `SELECT l.type, l.type_libelle, p.adresse FROM contrats c JOIN logements l ON l.id = c.logement_id
      LEFT JOIN proprietaire p ON p.id = 1 WHERE c.id = ?`,
     [contratId]
   );
@@ -62,7 +65,7 @@ export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail>
     contrat_id: contratId,
     enregistre: false,
     adresse_logement: contexte.adresse,
-    ...PIECES[contexte.type],
+    ...piecesDe(contexte.type, contexte.type_libelle),
     autres: null,
     locataire_adresse: null,
     duree_annees: 1,
@@ -73,6 +76,7 @@ export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail>
     signature_locataire: null,
     photo_piece: null,
     signe_le: null,
+    modele: null,
   };
 }
 
@@ -132,9 +136,26 @@ export async function signerBail(db: SqlDatabase, contratId: number, qui: Signat
   const colonne = qui === 'bailleur' ? 'signature_bailleur' : 'signature_locataire';
   await db.run(
     `UPDATE baux SET ${colonne} = ?,
-       signe_le = CASE WHEN COALESCE(?, signature_bailleur) IS NOT NULL AND COALESCE(?, signature_locataire) IS NOT NULL THEN ? ELSE NULL END
+       signe_le = CASE WHEN COALESCE(?, signature_bailleur) IS NOT NULL AND COALESCE(?, signature_locataire) IS NOT NULL THEN ? ELSE NULL END,
+       modele = COALESCE(modele, (SELECT valeur FROM parametres WHERE cle = 'modele_contrat'), '')
      WHERE contrat_id = ?`,
     [image, qui === 'bailleur' ? image : null, qui === 'locataire' ? image : null, jour, contratId]
+  );
+}
+
+/** Pièces déduites du type ; « 3 chambres salon » donne 3 chambres et 1 salon. */
+function piecesDe(type: TypeLogement, libelle: string | null) {
+  const n = /^(\d+) chambres? salon/i.exec(libelle ?? '')?.[1];
+  return n ? { ...PIECES.autre, chambres: Number(n), salon: 1 } : PIECES[type];
+}
+
+/** Change le modèle de ce contrat. Les signatures portaient sur l'ancien texte : elles sont effacées. */
+export async function choisirModeleBail(db: SqlDatabase, contratId: number, texte: string): Promise<void> {
+  const modele = texte === MODELE_PAR_DEFAUT ? '' : texte;
+  if (!(await getBail(db, contratId)).enregistre) throw new ErreurMetier('Enregistrez d’abord les clauses du contrat.');
+  await db.run(
+    'UPDATE baux SET modele = ?, signature_bailleur = NULL, signature_locataire = NULL, signe_le = NULL WHERE contrat_id = ? AND modele IS NOT ?',
+    [modele, contratId, modele]
   );
 }
 

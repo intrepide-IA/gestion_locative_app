@@ -143,8 +143,8 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           />
           <Ligne
             icone={<FileText size={18} color={colors.primary} />}
-            libelle="Modèle de contrat"
-            detail="Modifier / importer"
+            libelle="Modèles de contrat"
+            detail="Choisir, modifier, importer"
             onPress={() => navigation.navigate('ModeleContrat')}
           />
           <Ligne

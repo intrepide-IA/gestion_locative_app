@@ -31,7 +31,7 @@ import { messageErreur } from '../../domain/erreurs';
 import { aujourdhui, formatDate, formatFCFA, formatMois } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
 import {
-  LIBELLES_TYPE_LOGEMENT,
+  libelleType,
   listerLogements,
   retirerLogement,
   type LogementAvecOccupant,
@@ -311,7 +311,7 @@ function CarteLogement({
           <View className="flex-1 ml-3">
             <Text className="text-base font-semibold text-ink">{logement.reference}</Text>
             <Text className="text-sm text-muted" numberOfLines={1}>
-              {occupe ? logement.locataire_nom : reserve ? `Réservé par ${logement.reservation_nom}` : LIBELLES_TYPE_LOGEMENT[logement.type]}
+              {occupe ? logement.locataire_nom : reserve ? `Réservé par ${logement.reservation_nom}` : libelleType(logement)}
             </Text>
           </View>
           <View className="items-end">
@@ -370,7 +370,7 @@ function DetailLogement({
   return (
     <>
       <Carte>
-        <LigneInfo libelle="Type" valeur={LIBELLES_TYPE_LOGEMENT[logement.type]} />
+        <LigneInfo libelle="Type" valeur={libelleType(logement)} />
         <LigneInfo
           libelle="Statut"
           valeur={<Badge libelle={occupe ? 'Occupé' : reserve ? 'Réservé' : 'Libre'} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />}

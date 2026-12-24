@@ -12,14 +12,15 @@ import { PrisePhoto } from '../../components/ui/PrisePhoto';
 import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
-import { preparerContrat } from '../../documents';
+import { preparerContrat, preparerEtatDesLieux } from '../../documents';
 import { useApercu } from '../../components/documents/Apercu';
-import { donneesContrat, type DonneesContrat } from '../../documents/contrat';
+import { donneesContrat, listerModeles, type DonneesContrat } from '../../documents/contrat';
 import { lireLiens, type LienSignature } from '../../documents/signatureDistance';
 import { messageErreur } from '../../domain/erreurs';
+import { nomModele, type ModeleContrat } from '../../domain/modeleContrat';
 import { aujourdhui, formatDate, formatFCFA } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
-import { definirPhotoPiece, enregistrerClauses, retirerSignature, signerBail, type Bail, type Signataire } from '../../repositories/bauxRepository';
+import { choisirModeleBail, definirPhotoPiece, enregistrerClauses, retirerSignature, signerBail, type Bail, type Signataire } from '../../repositories/bauxRepository';
 import { getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { definirSignature } from '../../repositories/proprietaireRepository';
 import { importerImage, partagerImage } from '../../services/images';
@@ -32,6 +33,8 @@ const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Er
 interface Donnees {
   d: DonneesContrat;
   signatureEtat: string | null;
+  modeles: ModeleContrat[];
+  aEtatDesLieux: boolean;
   lien: LienSignature | null;
   lienExpire: boolean;
 }
@@ -52,9 +55,12 @@ export function BailScreen({
   const lire = useCallback(
     async (db: SqlDatabase) => {
       const lien = (await lireLiens(db)).find((l) => l.contratId === contratId)?.lien ?? null;
+      const entree = await getEtatDesLieux(db, contratId, 'entree', aujourdhui());
       return {
         d: await donneesContrat(db, contratId),
-        signatureEtat: (await getEtatDesLieux(db, contratId, 'entree', aujourdhui())).signature_locataire,
+        signatureEtat: entree.signature_locataire,
+        modeles: (await listerModeles(db)).modeles,
+        aEtatDesLieux: entree.enregistre || (await getEtatDesLieux(db, contratId, 'sortie', aujourdhui())).enregistre,
         lien,
         lienExpire: lien !== null && Date.parse(lien.expire_le) < Date.now(),
       };
@@ -63,6 +69,7 @@ export function BailScreen({
   );
   const { donnees, chargement, erreur, rafraichir } = useRessource<Donnees | null>(lire, null);
   const d = donnees?.d ?? null;
+  const modeles = donnees?.modeles ?? [];
 
   // Le locataire a peut-être signé à distance entre-temps.
   useEffect(() => {
@@ -73,6 +80,7 @@ export function BailScreen({
   }, [rafraichir]);
 
   const [clauses, setClauses] = useState(false);
+  const [choixModele, setChoixModele] = useState(false);
   const [signataire, setSignataire] = useState<Signataire | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
 
@@ -136,6 +144,26 @@ export function BailScreen({
   const supprimerPhoto = async () => {
     if (await confirmer('Supprimer cette photo ?', 'La pièce d’identité ne sera plus jointe au contrat.', 'Supprimer', true))
       await action('supprimer-photo', async () => definirPhotoPiece(await getDatabase(), contratId, null), 'Suppression impossible');
+  };
+
+  const changerModele = async (m: ModeleContrat) => {
+    if (d?.bail.signature_bailleur || d?.bail.signature_locataire) {
+      const accord = await confirmer(
+        'Changer le modèle d’un contrat signé ?',
+        'Les signatures portaient sur l’ancien texte : elles seront effacées et il faudra signer à nouveau.',
+        'Changer',
+        true
+      );
+      if (!accord) return;
+    }
+    await action(
+      `modele-${m.nom}`,
+      async () => {
+        await choisirModeleBail(await getDatabase(), contratId, m.texte);
+        setChoixModele(false);
+      },
+      'Changement impossible'
+    );
   };
 
   const envoyerNouveauLien = async () => {
@@ -208,8 +236,10 @@ export function BailScreen({
           <LigneInfo libelle="Durée · préavis" valeur={`${b.duree_annees} an(s) · ${b.preavis_mois} mois`} />
           <LigneInfo libelle="Résiliation après" valeur={`${b.mois_impayes} mois d’impayés`} />
           <LigneInfo libelle="Adresse du logement" valeur={b.adresse_logement ?? 'À compléter'} />
-          <View className="mt-3">
+          <LigneInfo libelle="Modèle de contrat" valeur={nomModele(modeles, d.modele)} />
+          <View className="mt-3 gap-3">
             <Bouton titre={b.enregistre ? 'Modifier les clauses' : 'Vérifier et enregistrer'} variante={b.enregistre ? 'secondaire' : 'principal'} onPress={() => setClauses(true)} />
+            {b.enregistre ? <Bouton titre="Changer de modèle" variante="secondaire" onPress={() => setChoixModele(true)} /> : null}
           </View>
           {b.enregistre && (b.signature_bailleur || b.signature_locataire) ? (
             <Text className="text-xs text-muted mt-2">Les signatures restent enregistrées. Seul un changement réel des clauses les efface.</Text>
@@ -348,6 +378,15 @@ export function BailScreen({
           icone={<Share2 size={18} color={signe ? colors.ink : colors.primary} />}
           onPress={() => ouvrirApercu(() => preparerContrat(contratId))}
         />
+        {donnees?.aEtatDesLieux ? (
+          <View>
+            <Text className="text-muted text-sm mb-2">L’état des lieux est joint au contrat. Pour les imprimer ou les envoyer à part :</Text>
+            <View className="flex-row gap-3">
+              <Bouton titre="Contrat seul" className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerContrat(contratId, false))} />
+              <Bouton titre="État des lieux" className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerEtatDesLieux(contratId))} />
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
 
       <PrisePhoto
@@ -356,6 +395,22 @@ export function BailScreen({
         onPhoto={(image) => void enregistrerPhoto(image)}
         consigne="Placez la carte d’identité dans le cadre, bien éclairée, puis appuyez sur le bouton."
       />
+      <Feuille ouverte={choixModele} onFermer={() => setChoixModele(false)} titre="Modèle de ce contrat">
+        <Text className="text-muted">Pour lire ou modifier un modèle : Plus, puis Modèles de contrat.</Text>
+        {modeles.map((m) => {
+          const actuel = nomModele(modeles, d.modele) === m.nom;
+          return (
+            <Bouton
+              key={m.nom}
+              titre={actuel ? `${m.nom} (actuel)` : m.nom}
+              variante="secondaire"
+              onPress={() => changerModele(m)}
+              desactive={actuel}
+              chargement={enCours === `modele-${m.nom}`}
+            />
+          );
+        })}
+      </Feuille>
       <Feuille ouverte={clauses} onFermer={() => setClauses(false)} titre="Clauses du contrat">
         <FormClauses
           contratId={contratId}

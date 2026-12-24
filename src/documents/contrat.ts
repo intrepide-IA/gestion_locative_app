@@ -9,13 +9,15 @@ import { formatDate, formatFCFA } from '../domain/format';
 import { getBail, type Bail } from '../repositories/bauxRepository';
 import { colors } from '../theme/colors';
 import { echapper, imageSignature, SYMBOLE } from './gabarits';
-import { modeleEnHtml } from '../domain/modeleContrat';
+import { MODELE_PAR_DEFAUT, MODELES_INTEGRES, modeleEnHtml, NOM_MODELE_ONILE, type ModeleContrat } from '../domain/modeleContrat';
+import { libelleType, type TypeLogement } from '../repositories/logementRepository';
 
 export interface DonneesContrat {
   bail: Bail;
   bailleur: { nom: string; adresse: string | null; telephone: string | null; signatureProfil: string | null };
   locataire: { nom: string; telephone: string | null; pieceIdentite: string | null };
   logement: string;
+  typeLogement: string | null;
   loyer: number;
   toilettes: number;
   caution: number;
@@ -53,8 +55,10 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     telephone: string | null;
     piece_identite: string | null;
     reference: string;
+    type: TypeLogement;
+    type_libelle: string | null;
   }>(
-    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, l.reference
+    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, l.reference, l.type, l.type_libelle
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id WHERE c.id = ?`,
     [contratId]
   );
@@ -62,12 +66,13 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
   const p = await db.get<{ nom: string; adresse: string | null; telephone: string | null; signature: string | null }>(
     'SELECT nom, adresse, telephone, signature FROM proprietaire WHERE id = 1'
   );
-  const modele = await lireModeleContrat(db);
+  const bail = await getBail(db, contratId);
   return {
-    bail: await getBail(db, contratId),
+    bail,
     bailleur: { nom: p?.nom ?? '', adresse: p?.adresse ?? null, telephone: p?.telephone ?? null, signatureProfil: p?.signature ?? null },
     locataire: { nom: c.nom_complet, telephone: c.telephone, pieceIdentite: c.piece_identite },
     logement: c.reference,
+    typeLogement: c.type === 'autre' && !c.type_libelle ? null : libelleType(c),
     loyer: c.loyer,
     toilettes: c.toilettes,
     caution: c.caution,
@@ -81,8 +86,14 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     jourEcheance: c.jour_echeance,
     dateDebut: c.date_debut,
     dateFin: c.date_fin,
-    modele,
+    modele: (bail.modele ?? (await lireModeleContrat(db))) || null,
   };
+}
+
+/** Veille du jour anniversaire : un an à partir du 01/01/2027 se termine le 31/12/2027. */
+function finDeBail(debut: string, annees: number): string {
+  const [a, m, j] = debut.split('-').map(Number);
+  return new Date(Date.UTC(a + annees, m - 1, j - 1)).toISOString().slice(0, 10);
 }
 
 /** Informations du contrat pour remplir un modèle personnalisé (clés de VARIABLES_MODELE). */
@@ -100,6 +111,7 @@ export function valeursContrat(d: DonneesContrat): Record<string, string | null>
     locataire_piece: d.locataire.pieceIdentite,
     logement: d.logement,
     adresse_logement: b.adresse_logement,
+    type_logement: d.typeLogement,
     chambres: nombre(b.chambres),
     salon: nombre(b.salon),
     cuisine: nombre(b.cuisine),
@@ -107,6 +119,8 @@ export function valeursContrat(d: DonneesContrat): Record<string, string | null>
     autres: b.autres,
     duree_annees: String(b.duree_annees),
     loyer: formatFCFA(d.loyer),
+    duree_mois: String(b.duree_annees * 12),
+    loyer_trimestre: formatFCFA(d.loyer * 3),
     toilettes: formatFCFA(d.toilettes),
     jour_paiement: String(d.jourEcheance),
     premier_loyer: formatDate(dateEcheance(annee, m, d.jourEcheance, d.dateDebut)),
@@ -118,6 +132,7 @@ export function valeursContrat(d: DonneesContrat): Record<string, string | null>
     frais: listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)),
     caution_frais: listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)),
     date_effet: formatDate(d.dateDebut),
+    date_fin: formatDate(d.dateFin ?? finDeBail(d.dateDebut, b.duree_annees)),
     preavis_mois: String(b.preavis_mois),
     fait_a: b.fait_a,
     date_signature: b.signe_le ? formatDate(b.signe_le) : null,
@@ -133,12 +148,73 @@ export async function lireModeleContrat(db: SqlDatabase): Promise<string | null>
 
 /** Enregistre le modèle personnalisé (null : revenir au modèle Onílé). */
 export async function enregistrerModeleContrat(db: SqlDatabase, texte: string | null): Promise<void> {
-  if (texte === null || !texte.trim()) {
+  if (texte === null || !texte.trim() || texte === MODELE_PAR_DEFAUT) {
     await db.run('DELETE FROM parametres WHERE cle = ?', [CLE_MODELE]);
     return;
   }
   if (texte.length > 60000) throw new ErreurMetier('Modèle trop long (60 000 caractères au plus).');
   await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [CLE_MODELE, texte]);
+}
+
+const CLE_MODELES = 'modeles_contrat';
+const MODELES_MAX = 20;
+
+async function lireModelesPropres(db: SqlDatabase): Promise<ModeleContrat[]> {
+  const r = await db.get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [CLE_MODELES]);
+  return r ? (JSON.parse(r.valeur) as ModeleContrat[]) : [];
+}
+
+async function ecrireModelesPropres(db: SqlDatabase, modeles: ModeleContrat[]): Promise<void> {
+  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
+    CLE_MODELES,
+    JSON.stringify(modeles.map(({ nom, texte }) => ({ nom, texte }))),
+  ]);
+}
+
+/** Modèles fournis puis ceux du propriétaire, et le nom de celui des nouveaux contrats. */
+export async function listerModeles(db: SqlDatabase): Promise<{ modeles: ModeleContrat[]; parDefaut: string }> {
+  const texte = await lireModeleContrat(db);
+  const modeles = [...MODELES_INTEGRES, ...(await lireModelesPropres(db))];
+  if (texte && !modeles.some((m) => m.texte === texte)) {
+    // Modèle unique enregistré avant qu'on puisse en avoir plusieurs.
+    let nom = 'Mon modèle';
+    for (let i = 2; modeles.some((m) => m.nom === nom); i++) nom = `Mon modèle ${i}`;
+    modeles.push({ nom, texte });
+  }
+  return { modeles, parDefaut: texte ? modeles.find((m) => m.texte === texte)!.nom : NOM_MODELE_ONILE };
+}
+
+const memeNom = (a: string, b: string) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
+
+/** Crée un modèle, ou remplace celui nommé `ancien`. Les contrats sans signature suivent le nouveau texte. */
+export async function enregistrerModele(db: SqlDatabase, nom: string, texte: string, ancien: string | null = null): Promise<string> {
+  const propre = nom.trim();
+  if (!propre) throw new ErreurMetier('Donnez un nom au modèle.');
+  if (propre.length > 60) throw new ErreurMetier('Nom trop long (60 caractères au plus).');
+  if (!texte.trim()) throw new ErreurMetier('Le modèle est vide.');
+  if (texte.length > 60000) throw new ErreurMetier('Modèle trop long (60 000 caractères au plus).');
+  const { modeles, parDefaut } = await listerModeles(db);
+  if (modeles.some((m) => m.nom !== ancien && memeNom(m.nom, propre))) throw new ErreurMetier('Un modèle porte déjà ce nom.');
+  const propres = modeles.filter((m) => !m.integre);
+  const precedent = propres.find((m) => m.nom === ancien);
+  if (ancien && !precedent) throw new ErreurMetier('Ce modèle ne peut pas être remplacé.');
+  if (!precedent && propres.length >= MODELES_MAX) throw new ErreurMetier(`${MODELES_MAX} modèles au plus.`);
+  await db.transaction(async (tx) => {
+    await ecrireModelesPropres(tx, precedent ? propres.map((m) => (m === precedent ? { nom: propre, texte } : m)) : [...propres, { nom: propre, texte }]);
+    if (!precedent) return;
+    if (parDefaut === ancien) await enregistrerModeleContrat(tx, texte);
+    await tx.run('UPDATE baux SET modele = ? WHERE modele = ? AND signature_bailleur IS NULL AND signature_locataire IS NULL', [texte, precedent.texte]);
+  });
+  return propre;
+}
+
+/** Les contrats qui utilisent déjà ce modèle gardent leur texte. */
+export async function supprimerModele(db: SqlDatabase, nom: string): Promise<void> {
+  const { modeles, parDefaut } = await listerModeles(db);
+  await db.transaction(async (tx) => {
+    await ecrireModelesPropres(tx, modeles.filter((m) => !m.integre && m.nom !== nom));
+    if (parDefaut === nom) await enregistrerModeleContrat(tx, null);
+  });
 }
 
 const vide = '<span class="vide">………………</span>';
@@ -288,7 +364,10 @@ export function htmlApercuModele(texte: string): string {
     salle_de_bain: '1',
     autres: 'Douche interne',
     duree_annees: '1',
+    type_logement: 'Boutique',
     loyer: '25 000 FCFA',
+    duree_mois: '12',
+    loyer_trimestre: '75 000 FCFA',
     toilettes: '1 000 FCFA',
     jour_paiement: '15',
     premier_loyer: '15 nov. 2026',
@@ -300,6 +379,7 @@ export function htmlApercuModele(texte: string): string {
     frais: 'poubelle 1 500 FCFA',
     caution_frais: 'poubelle 2 000 FCFA',
     date_effet: '15 oct. 2026',
+    date_fin: '14 oct. 2027',
     preavis_mois: '1',
     fait_a: 'Cotonou',
     date_signature: '15 oct. 2026',

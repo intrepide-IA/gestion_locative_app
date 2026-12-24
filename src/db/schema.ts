@@ -441,6 +441,17 @@ UPDATE categories_financieres SET code = 'reservation' WHERE nom = 'Réservation
 UPDATE categories_financieres SET code = 'remboursement_reservation' WHERE nom = 'Remboursements de réservation' AND sens = 'sortie' AND code IS NULL;
 `;
 
+export const FIGER_MODELES_SIGNES = `
+UPDATE baux SET modele = COALESCE((SELECT valeur FROM parametres WHERE cle = 'modele_contrat'), '')
+  WHERE signature_bailleur IS NOT NULL OR signature_locataire IS NOT NULL;
+`;
+
+/** Libellé libre du type de logement ; modèle propre à chaque contrat, figé pour ceux déjà signés ('' : modèle Onílé). */
+const V11 = `
+ALTER TABLE logements ADD COLUMN type_libelle TEXT;
+ALTER TABLE baux ADD COLUMN modele TEXT;
+${FIGER_MODELES_SIGNES}`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -452,6 +463,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 8, description: 'Clients électricité seule', sql: V8 },
   { version: 9, description: 'Frais en plus du loyer, eau au compteur, photo des relevés', sql: V9 },
   { version: 10, description: 'Réservation d’un logement avant l’entrée', sql: V10 },
+  { version: 11, description: 'Types de logement libres et plusieurs modèles de contrat', sql: V11 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

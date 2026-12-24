@@ -1,19 +1,19 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ChevronRight, Eye, FileText, FileUp, Images, RotateCcw, Save, ScanText } from 'lucide-react-native';
+import { Camera, ChevronRight, Check, Eye, FileText, FileUp, Images, Save, ScanText, Trash2 } from 'lucide-react-native';
 
 import { useApercu } from '../../components/documents/Apercu';
 import { confirmer, informer } from '../../components/ui/confirmer';
 import { Feuille } from '../../components/ui/Feuille';
 import { PhotosDocument } from '../../components/ui/PhotosDocument';
-import { Bouton, BoutonRetour, Carte, Chargement, EnTete } from '../../components/ui/kit';
+import { Bouton, BoutonRetour, Carte, Champ, Chargement, Choix, EnTete } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
-import { enregistrerModeleContrat, htmlApercuModele, lireModeleContrat } from '../../documents/contrat';
+import { enregistrerModele, enregistrerModeleContrat, htmlApercuModele, listerModeles, supprimerModele } from '../../documents/contrat';
 import { messageErreur } from '../../domain/erreurs';
-import { MODELE_PAR_DEFAUT, VARIABLES_MODELE, variablesInconnues } from '../../domain/modeleContrat';
+import { VARIABLES_MODELE, variablesInconnues, type ModeleContrat } from '../../domain/modeleContrat';
 import { useRessource } from '../../hooks/useRessource';
 import { choisirFichierTexte } from '../../services/fichiers';
 import { choisirPdf, choisirPhotos, lirePdf, lirePhotos, PAGES_MAX } from '../../services/lectureContrat';
@@ -22,28 +22,41 @@ import { colors } from '../../theme/colors';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
 
+type Modeles = Awaited<ReturnType<typeof listerModeles>>;
+
+/** Valeur du sélecteur pour un modèle importé, pas encore enregistré. */
+const NOUVEAU = '';
+
 /**
- * Modèle de contrat : le propriétaire garde le modèle Onílé, le modifie, ou colle / importe le sien.
+ * Modèles de contrat : ceux fournis par Onílé, et ceux que le propriétaire écrit, colle ou importe.
  * Les informations du contrat (noms, loyer, caution…) s'insèrent entre doubles accolades.
  */
 export function ModeleContratScreen({ onRetour }: { onRetour: () => void }) {
-  const lire = useCallback((db: SqlDatabase) => lireModeleContrat(db), []);
-  const { donnees, chargement } = useRessource<string | null | undefined>(lire, undefined);
+  const lire = useCallback((db: SqlDatabase) => listerModeles(db), []);
+  const { donnees } = useRessource<Modeles | null>(lire, null);
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
-      <EnTete titre="Modèle de contrat" sousTitre={donnees ? 'Votre modèle personnalisé' : 'Modèle Onílé (par défaut)'} />
-      {donnees === undefined || chargement ? <Chargement /> : <Editeur key={donnees ?? 'defaut'} initial={donnees} />}
+      <EnTete titre="Modèles de contrat" sousTitre="Choisissez, modifiez ou importez" />
+      {donnees ? <Editeur initial={donnees} /> : <Chargement />}
     </SafeAreaView>
   );
 }
 
-function Editeur({ initial }: { initial: string | null }) {
-  const [texte, setTexte] = useState(initial ?? MODELE_PAR_DEFAUT);
+const nomPropose = (m: ModeleContrat) => (m.integre ? `${m.nom}, ma version` : m.nom);
+
+function Editeur({ initial }: { initial: Modeles }) {
+  const [{ modeles, parDefaut }, setListe] = useState(initial);
+  const depart = modeles.find((m) => m.nom === parDefaut)!;
+  /** Nom du modèle ouvert ; NOUVEAU pour un import pas encore enregistré. */
+  const [choisi, setChoisi] = useState(depart.nom);
+  const [nom, setNom] = useState(nomPropose(depart));
+  const [texte, setTexte] = useState(depart.texte);
+  const courant = modeles.find((m) => m.nom === choisi);
+  const modifie = texte !== (courant?.texte ?? '');
   // Position du curseur (suivie) ; « forcee » ne sert qu'à replacer le curseur juste après une insertion.
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [forcee, setForcee] = useState<{ start: number; end: number } | undefined>(undefined);
-  const [personnalise, setPersonnalise] = useState(initial !== null);
   const [enCours, setEnCours] = useState(false);
   const [choixImport, setChoixImport] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -60,13 +73,35 @@ function Editeur({ initial }: { initial: string | null }) {
     setForcee({ start: fin, end: fin });
   };
 
+  const ouvrir = (m: ModeleContrat) => {
+    setChoisi(m.nom);
+    setNom(nomPropose(m));
+    setTexte(m.texte);
+    setReconnu(null);
+    setSelection({ start: 0, end: 0 });
+  };
+
+  const choisir = async (valeur: string) => {
+    const m = modeles.find((x) => x.nom === valeur);
+    if (!m || valeur === choisi) return;
+    if (modifie && !(await confirmer('Abandonner vos modifications ?', 'Le texte en cours n’est pas enregistré.', 'Abandonner', true))) return;
+    ouvrir(m);
+  };
+
+  /** Un import devient un nouveau modèle : il ne remplace jamais celui qui était ouvert. */
+  const ouvrirImport = (contenu: string) => {
+    setChoisi(NOUVEAU);
+    setNom('');
+    setTexte(contenu);
+  };
+
   /** Lit les photos ou le PDF, puis met le contrat reconnu dans l'éditeur (pas encore enregistré). */
   const lire = async (travail: () => Promise<ContratReconnu>) => {
     setChoixImport(false);
     setLecture('Lecture du contrat…');
     try {
       const r = await travail();
-      setTexte(r.texte);
+      ouvrirImport(r.texte);
       setReconnu(r);
     } catch (error) {
       informer('Lecture impossible', erreurTexte(error));
@@ -107,7 +142,7 @@ function Editeur({ initial }: { initial: string | null }) {
           'Choisissez un fichier texte (.txt). Depuis Word : Fichier → Enregistrer sous → Texte brut (.txt), ou copiez le texte et collez-le ici.'
         );
       }
-      setTexte(f.contenu.replace(/\r\n?/g, '\n'));
+      ouvrirImport(f.contenu.replace(/\r\n?/g, '\n'));
       setReconnu(null);
       informer('Modèle importé', `« ${f.nom} » est chargé. Ajoutez les informations à remplir avec les boutons, puis enregistrez.`);
     } catch (error) {
@@ -115,28 +150,51 @@ function Editeur({ initial }: { initial: string | null }) {
     }
   };
 
-  const enregistrer = async () => {
+  const agir = async (travail: (db: SqlDatabase) => Promise<unknown>) => {
     setEnCours(true);
     try {
-      await enregistrerModeleContrat(await getDatabase(), texte);
-      setPersonnalise(true);
-      informer('Modèle enregistré', 'Vos prochains contrats utiliseront ce modèle.');
+      const db = await getDatabase();
+      await travail(db);
+      const liste = await listerModeles(db);
+      setListe(liste);
+      return liste;
     } catch (error) {
       informer('Enregistrement impossible', erreurTexte(error));
+      return null;
     } finally {
       setEnCours(false);
     }
   };
 
-  const reinitialiser = async () => {
-    if (!(await confirmer('Revenir au modèle Onílé ?', 'Votre modèle personnalisé sera supprimé.', 'Revenir au modèle Onílé', true))) return;
-    await enregistrerModeleContrat(await getDatabase(), null);
-    setTexte(MODELE_PAR_DEFAUT);
-    setPersonnalise(false);
+  const enregistrer = async () => {
+    const ancien = courant && !courant.integre ? courant.nom : null;
+    if (!(await agir((db) => enregistrerModele(db, nom, texte, ancien)))) return;
+    setChoisi(nom.trim());
+    setNom(nom.trim());
+    setReconnu(null);
+    informer('Modèle enregistré', 'Choisissez-le dans le contrat d’un locataire, ou touchez « Utiliser par défaut ».');
+  };
+
+  const utiliserParDefaut = () => agir((db) => enregistrerModeleContrat(db, courant!.texte));
+
+  const supprimer = async () => {
+    if (!(await confirmer('Supprimer ce modèle ?', 'Les contrats qui l’utilisent déjà gardent leur texte.', 'Supprimer', true))) return;
+    const liste = await agir((db) => supprimerModele(db, choisi));
+    if (liste) ouvrir(liste.modeles.find((m) => m.nom === liste.parDefaut)!);
   };
 
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <Choix
+        libelle="Modèle"
+        options={[
+          ...modeles.map((m) => ({ valeur: m.nom, libelle: m.nom, detail: m.nom === parDefaut ? 'Par défaut' : undefined })),
+          ...(choisi === NOUVEAU ? [{ valeur: NOUVEAU, libelle: 'Nouveau modèle' }] : []),
+        ]}
+        valeur={choisi}
+        onChange={choisir}
+      />
+
       <Carte>
         <Text className="text-ink font-semibold">Comment ça marche</Text>
         <Text className="text-muted text-sm mt-1">
@@ -233,15 +291,19 @@ function Editeur({ initial }: { initial: string | null }) {
         </View>
       ) : null}
 
-      <Bouton titre="Enregistrer ce modèle" icone={<Save size={18} color={colors.white} />} onPress={enregistrer} chargement={enCours} />
-      {personnalise ? (
-        <Bouton titre="Revenir au modèle Onílé" variante="discret" icone={<RotateCcw size={18} color={colors.primary} />} onPress={reinitialiser} />
+      <Champ libelle="Nom du modèle" obligatoire value={nom} onChangeText={setNom} maxLength={60} placeholder="Ex. Bail boutique" />
+      <Bouton titre={courant?.integre ? 'Enregistrer ma version' : 'Enregistrer ce modèle'} icone={<Save size={18} color={colors.white} />} onPress={enregistrer} chargement={enCours} />
+      {courant && !modifie && choisi !== parDefaut ? (
+        <Bouton titre="Utiliser par défaut" variante="secondaire" icone={<Check size={18} color={colors.primary} />} onPress={utiliserParDefaut} desactive={enCours} />
+      ) : null}
+      {courant && !courant.integre ? (
+        <Bouton titre="Supprimer ce modèle" variante="discret" icone={<Trash2 size={18} color={colors.primary} />} onPress={supprimer} desactive={enCours} />
       ) : null}
 
       <Feuille ouverte={choixImport} onFermer={() => setChoixImport(false)} titre="Importer mon contrat">
         <Text className="text-muted">
-          Onílé lit votre contrat et le transforme en modèle numérique : titres, articles, paragraphes. Le texte actuel de l’éditeur est
-          remplacé (rien n’est enregistré avant que vous touchiez « Enregistrer »).
+          Onílé lit votre contrat et le transforme en modèle numérique : titres, articles, paragraphes. C’est un
+          nouveau modèle : les autres ne changent pas. Rien n’est enregistré avant que vous touchiez « Enregistrer ».
         </Text>
         <ChoixImport
           icone={<Camera size={20} color={colors.primary} />}

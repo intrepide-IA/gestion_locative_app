@@ -7,7 +7,7 @@
  */
 import { PARAMETRES_NON_COPIES } from '../db/maisons';
 import type { SqlDatabase, SqlValue } from '../db/types';
-import { SCHEMA_VERSION } from '../db/schema';
+import { FIGER_MODELES_SIGNES, SCHEMA_VERSION } from '../db/schema';
 import { ErreurMetier } from '../domain/erreurs';
 
 export const FORMAT_SAUVEGARDE = 'onile-sauvegarde';
@@ -142,6 +142,8 @@ export async function restaurerSauvegarde(db: SqlDatabase, brut: unknown): Promi
         );
       }
     }
+    // Avant la v11, un contrat signé ne gardait pas son modèle : on le fige comme le fait la migration.
+    if (sauvegarde.schema < 11) await tx.run(FIGER_MODELES_SIGNES);
     const incoherences = await tx.all('PRAGMA foreign_key_check');
     if (incoherences.length) throw new ErreurMetier('Sauvegarde incohérente (références manquantes) : restauration annulée.');
   });

@@ -19,7 +19,7 @@ import {
 import { donneesContrat, htmlContrat } from './contrat';
 import { donneesEtatDesLieux, htmlEtatDesLieux, sectionEtatDesLieux } from './etatDesLieux';
 import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuReservation } from './gabarits';
-import { applicationsWhatsApp, envoyerPdfWhatsApp, ouvrirDiscussionWhatsApp, partagerFichierBinaire, partagerPdf } from './partage';
+import { applicationsWhatsApp, envoyerPdfWhatsApp, ouvrirDiscussionWhatsApp, partagerFichierBinaire, imprimerHtml, partagerPdf } from './partage';
 import { htmlLivre, xlsxLivre } from './livre';
 import { donneesLivre, type PeriodeLivre } from '../repositories/livreRepository';
 
@@ -143,12 +143,12 @@ export async function preparerAvisElectricite(contratId: number, dateLimite: str
   };
 }
 
-/** Contrat de bail, avec la fiche d'état des lieux en annexe si elle existe : un seul PDF à partager. */
-export async function preparerContrat(contratId: number): Promise<DocumentPdf> {
+/** Contrat de bail, avec la fiche d'état des lieux en annexe si elle existe, ou seul. */
+export async function preparerContrat(contratId: number, avecEtatDesLieux = true): Promise<DocumentPdf> {
   const db = await getDatabase();
   const d = await donneesContrat(db, contratId);
   const edl = await donneesEtatDesLieux(db, contratId, aujourdhui());
-  const annexe = edl.entree || edl.sortie ? sectionEtatDesLieux(edl) : '';
+  const annexe = avecEtatDesLieux && (edl.entree || edl.sortie) ? sectionEtatDesLieux(edl) : '';
   return {
     html: htmlContrat(d, annexe),
     nomFichier: `Contrat-bail-${d.locataire.nom}`,
@@ -181,6 +181,10 @@ export async function preparerEtatDesLieux(contratId: number): Promise<DocumentP
       }),
     },
   };
+}
+
+export function imprimerDocument(doc: DocumentPdf): Promise<void> {
+  return imprimerHtml(doc.html);
 }
 
 export function partagerDocument(doc: DocumentPdf): Promise<void> {

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ActivityIndicator, Modal, Pressable, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Copy, MessageCircle, Share2, X } from 'lucide-react-native';
+import { Copy, MessageCircle, Printer, Share2, X } from 'lucide-react-native';
 
 import { informer } from '../ui/confirmer';
 import { Bouton } from '../ui/kit';
@@ -12,6 +12,7 @@ import {
   envoyerDocumentWhatsApp,
   numeroWhatsAppDocument,
   ouvrirDiscussionDocument,
+  imprimerDocument,
   partagerDocument,
   type DocumentPdf,
 } from '../../documents';
@@ -40,6 +41,7 @@ const Contexte = createContext<Ouvrir | null>(null);
 export function FournisseurApercu({ children }: { children: ReactNode }) {
   const [etat, setEtat] = useState<{ doc: DocumentPdf | null; action?: ActionApercu } | null>(null);
   const [partage, setPartage] = useState(false);
+  const [impression, setImpression] = useState(false);
   const [envoiWhatsApp, setEnvoiWhatsApp] = useState(false);
   // Message qui accompagne le document : prérédigé, modifiable avant l'envoi.
   const [message, setMessage] = useState('');
@@ -88,6 +90,18 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
     }
   };
 
+  const imprimer = async () => {
+    if (!etat?.doc) return;
+    setImpression(true);
+    try {
+      await imprimerDocument(etat.doc);
+    } catch (error) {
+      informer('Impression impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+    } finally {
+      setImpression(false);
+    }
+  };
+
   const whatsapp = etat?.doc?.whatsapp;
   useVisiteSi('apercu', VISITES.apercu, !!etat?.doc);
   const numero = etat?.doc ? numeroWhatsAppDocument(etat.doc) : null;
@@ -99,7 +113,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
       await Clipboard.setStringAsync(message).catch(() => undefined);
       const resultat = await envoyerDocumentWhatsApp(etat.doc, message, appli);
       if (resultat === 'texte') {
-        informer('Message préparé', 'WhatsApp n’a pas pu recevoir le PDF directement : le message est ouvert. Joignez le PDF avec « Partager (PDF) ».');
+        informer('Message préparé', 'WhatsApp n’a pas pu recevoir le PDF directement : le message est ouvert. Joignez le PDF avec « Partager ».');
       }
     } catch (error) {
       informer('Envoi impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
@@ -238,9 +252,10 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                   </Text>
                 )
               ) : null}
-              <Cible id="apercu.partager">
+              <View className="flex-row gap-2">
+              <Cible id="apercu.partager" style={{ flex: 1 }}>
               <Bouton
-                titre="Partager (PDF)"
+                titre="Partager"
                 variante={etat?.action || numero ? 'secondaire' : 'action'}
                 icone={<Share2 size={18} color={etat?.action || numero ? colors.primary : colors.ink} />}
                 onPress={partager}
@@ -248,6 +263,16 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                 desactive={!etat?.doc}
               />
               </Cible>
+              <Bouton
+                className="flex-1"
+                titre="Imprimer"
+                variante="secondaire"
+                icone={<Printer size={18} color={colors.primary} />}
+                onPress={imprimer}
+                chargement={impression}
+                desactive={!etat?.doc}
+              />
+              </View>
             </View>
           </View>
         </Modal>

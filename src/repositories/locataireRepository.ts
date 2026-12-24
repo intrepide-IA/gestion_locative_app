@@ -66,9 +66,24 @@ export interface ChargeContrat extends ChargeSaisie {
 }
 
 /** Frais proposés à la saisie : les plus courants chez les propriétaires. */
-export const FRAIS_COURANTS = ['Poubelle', 'Eau (forfait)', 'Gardiennage', 'Entretien des parties communes', 'Internet'] as const;
+export const FRAIS_COURANTS = [
+  'Poubelle',
+  'Eau (forfait)',
+  'Électricité (forfait)',
+  'Vidange des toilettes',
+  'Gardiennage',
+  'Entretien des parties communes',
+  'Éclairage des parties communes',
+  'Internet',
+  'Parking',
+  'Ascenseur',
+  'Groupe électrogène',
+  'Jardinage',
+  'Impôts et taxes',
+  'Assurance',
+] as const;
 
-export const CHARGES_MAX = 12;
+export const CHARGES_MAX = 20;
 
 /** Fonds de garantie total d'un contrat : caution de loyer + électricité + eau + cautions des autres frais. */
 export const cautionTotale = (c: Pick<Contrat, 'caution' | 'caution_electricite' | 'caution_eau'> & { caution_charges?: number }) =>

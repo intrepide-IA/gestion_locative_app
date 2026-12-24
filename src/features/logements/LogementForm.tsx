@@ -7,17 +7,16 @@ import { getDatabase } from '../../db/client';
 import { messageErreur } from '../../domain/erreurs';
 import { lireMontant } from '../../domain/format';
 import {
+  BIENS_COURANTS,
   creerLogement,
-  LIBELLES_TYPE_LOGEMENT,
+  libelleType,
   modifierLogement,
+  typeDepuisLibelle,
   type Logement,
-  type TypeLogement,
 } from '../../repositories/logementRepository';
 
-const TYPES = (Object.keys(LIBELLES_TYPE_LOGEMENT) as TypeLogement[]).map((t) => ({
-  valeur: t,
-  libelle: LIBELLES_TYPE_LOGEMENT[t],
-}));
+const AUTRE = 'Autre';
+const TYPES = [...BIENS_COURANTS, AUTRE].map((t) => ({ valeur: t as string, libelle: t }));
 
 interface Props {
   ouverte: boolean;
@@ -37,7 +36,10 @@ export function LogementForm({ ouverte, onFermer, logement, onEnregistre }: Prop
 
 function Formulaire({ logement, onEnregistre }: { logement: Logement | null; onEnregistre: (id: number) => void }) {
   const [reference, setReference] = useState(logement?.reference ?? '');
-  const [type, setType] = useState<TypeLogement>(logement?.type ?? 'chambre_salon');
+  const libelleInitial = logement ? libelleType(logement) : 'Chambre-salon';
+  const propose = TYPES.some((t) => t.valeur === libelleInitial);
+  const [type, setType] = useState(propose ? libelleInitial : AUTRE);
+  const [precision, setPrecision] = useState(propose ? '' : libelleInitial);
   const [loyer, setLoyer] = useState(logement ? String(logement.loyer_indicatif) : '');
   const [toilettes, setToilettes] = useState(logement ? String(logement.toilettes) : '1000');
   const [description, setDescription] = useState(logement?.description ?? '');
@@ -59,7 +61,7 @@ function Formulaire({ logement, onEnregistre }: { logement: Logement | null; onE
     setErreurGenerale('');
     try {
       const db = await getDatabase();
-      const donnees = { reference, type, description, loyer_indicatif: loyerNombre!, toilettes: toilettesNombre! };
+      const donnees = { reference, ...typeDepuisLibelle((type === AUTRE && precision.trim()) || type), description, loyer_indicatif: loyerNombre!, toilettes: toilettesNombre! };
       if (logement) {
         await modifierLogement(db, logement.id, donnees);
         onEnregistre(logement.id);
@@ -83,6 +85,9 @@ function Formulaire({ logement, onEnregistre }: { logement: Logement | null; onE
         erreur={erreurs.reference}
       />
       <Choix libelle="Type" options={TYPES} valeur={type} onChange={setType} />
+      {type === AUTRE ? (
+        <Champ libelle="Précisez le type" value={precision} onChangeText={setPrecision} maxLength={60} placeholder="Ex. Kiosque, Hangar, Étage entier" />
+      ) : null}
       <Champ
         libelle="Loyer mensuel (FCFA)"
         obligatoire

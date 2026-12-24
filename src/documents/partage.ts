@@ -63,6 +63,11 @@ export async function partagerPdf(html: string, nomFichier: string, titre: strin
   await Sharing.shareAsync(destination, { mimeType: 'application/pdf', dialogTitle: titre, UTI: 'com.adobe.pdf' });
 }
 
+/** Ouvre la fenêtre d'impression d'Android : imprimante Wi-Fi, ou enregistrement en PDF. */
+export async function imprimerHtml(html: string): Promise<void> {
+  await Print.printAsync({ html, width: 595, height: 842 });
+}
+
 /** Partage un fichier binaire (classeur Excel…) via la feuille Android. */
 export async function partagerFichierBinaire(octets: Uint8Array, nomFichier: string, mimeType: string, titre: string): Promise<void> {
   const dossier = `${FileSystem.cacheDirectory}partage-${Date.now()}/`;
