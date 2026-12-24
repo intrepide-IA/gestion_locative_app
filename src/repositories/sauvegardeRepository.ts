@@ -5,6 +5,7 @@
  *   remplacement atomique dans une transaction, contrôle des clés étrangères ; en cas d'échec, rien ne change.
  * Aucun nom de table ou de colonne n'est jamais repris du fichier pour construire du SQL.
  */
+import { PARAMETRES_NON_COPIES } from '../db/maisons';
 import type { SqlDatabase, SqlValue } from '../db/types';
 import { SCHEMA_VERSION } from '../db/schema';
 import { ErreurMetier } from '../domain/erreurs';
@@ -67,6 +68,11 @@ export async function exporterSauvegarde(db: SqlDatabase, maintenant = new Date(
   const tables = {} as Record<NomTable, Ligne[]>;
   for (const t of TABLES_SAUVEGARDEES) tables[t] = await db.all<Ligne>(`SELECT * FROM ${t}`);
   return { format: FORMAT_SAUVEGARDE, version: VERSION_FORMAT, schema: SCHEMA_VERSION, exportee_le: maintenant, tables };
+}
+
+/** Contenu utile d'une sauvegarde, sans la date d'export ni les réglages propres au téléphone : identique tant que rien n'a été saisi. */
+export function donneesComparables(s: Sauvegarde): string {
+  return JSON.stringify({ ...s.tables, parametres: s.tables.parametres.filter((p) => !PARAMETRES_NON_COPIES.test(String(p.cle))) });
 }
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

@@ -14,6 +14,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { restaurer } from '../../services/sauvegarde';
 import {
   changerMotDePasse,
+  CLE_MOT_DE_PASSE,
   compteConnecte,
   confirmerInscription,
   connecter,
@@ -31,7 +32,6 @@ import {
 } from '../../services/synchronisation';
 import { colors } from '../../theme/colors';
 
-const CLE_MOT_DE_PASSE = 'onile_mdp_synchronisation';
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
 
 interface Etat {
@@ -442,6 +442,11 @@ function Compte({ etat, onModifie }: { etat: Etat; onModifie: () => void }) {
           libelle="Dernière synchronisation"
           valeur={etat.derniere ? `${formatDate(etat.derniere.slice(0, 10))} à ${etat.derniere.slice(11, 16)}` : 'Jamais'}
         />
+        <Text className="text-muted">
+          {etat.mdpMemorise
+            ? 'Envoi automatique actif : vos nouvelles saisies partent dès qu’il y a Internet, une fois par heure au plus.'
+            : 'Après cette première synchronisation, vos nouvelles saisies seront envoyées toutes seules dès qu’il y a Internet.'}
+        </Text>
         <ChampMotDePasse
           libelle="Mot de passe de chiffrement"
           value={mdp}

@@ -141,37 +141,47 @@ GoTrue (`/auth/v1`) et PostgREST (`/rest/v1`), à la même adresse que le site. 
 - Secrets : `POSTGRES_PASSWORD`, `MDP_SERVICES`, `JWT_SECRET`, dans Coolify et dans `~/.onile-donnees.env` sur le
   serveur (lecture réservée au propriétaire). Les deux mots de passe ne servent qu'au premier démarrage de la base :
   les changer dans Coolify seul couperait l'accès.
-- `INSCRIPTIONS_FERMEES=true` jusqu'à l'import des comptes de Supabase.
+- `ANON_KEY` (publique : site, application, secret GitHub `EXPO_PUBLIC_SUPABASE_ANON_KEY`) et `SERVICE_ROLE_KEY`
+  (secrète : variable `SUPABASE_SERVICE_ROLE_KEY` de l'application `onile`) sont dans le même fichier. Elles dépendent
+  de `JWT_SECRET` et expirent en 2036.
+- `INSCRIPTIONS_FERMEES=true` ferme la création de compte ; `false` l'ouvre.
+- Les contrats à signer sont dans la table `signatures`, lue seulement avec la clé `SERVICE_ROLE_KEY`.
 
-Encore sur Supabase, tant que ces étapes ne sont pas faites :
+**Compte administrateur** : les inscriptions ne vérifient pas l'adresse e-mail. Ne renseigner `ADMIN_EMAILS` dans
+l'application `onile` qu'après avoir créé soi-même le compte de cette adresse : sinon, le premier qui l'enregistre
+devient administrateur.
 
-1. importer les comptes (avec leurs mots de passe hachés) et les sauvegardes ;
-2. remplacer le stockage des contrats à signer (`/storage/v1`, bucket `signatures`) ;
-3. configurer l'envoi des codes par e-mail (SMTP) ;
-4. programmer et tester la sauvegarde de la base ;
-5. publier une version de l'application avec les nouvelles adresses, puis attendre la mise à jour des téléphones.
+**Tant que Render sert encore** (versions 1.0.31 et antérieures, liens de signature déjà envoyés), mettre
+`[skip render]` dans le message du dernier commit de chaque push : le nouveau code des signatures attend une table qui
+n'existe pas dans l'ancienne base Supabase. Les secrets GitHub `ONILE_API_URL` et `ADMIN_TOKEN` restent ceux de Render
+pour prévenir les téléphones encore en 1.0.31 ; le nouveau serveur lit la release GitHub tout seul.
+
+Les comptes et sauvegardes de Supabase ne sont pas repris (décision du 24/12/2026). Il reste à :
+
+1. configurer l'envoi des codes par e-mail (SMTP) ;
+2. programmer et tester la sauvegarde de la base ;
+3. arrêter Render, Vercel et Supabase, une fois les téléphones à jour.
 
 ## Vérifications rapides
 
 - `GET {API_URL}/api/version` → la dernière version publiée.
 - `GET {API_URL}/telecharger` → redirection vers l'APK.
 - Dans l'application : Paramètres → Synchronisation → créer un compte → Synchroniser maintenant →
-  la ligne apparaît dans Supabase (table `sauvegardes`, colonne `donnees` illisible : c'est normal).
+  la ligne apparaît dans la base (table `sauvegardes`, colonne `donnees` illisible : c'est normal).
 
 ## 6. Espace d'administration et lettre d'information
 
-Adresse : `https://<ton-site>.vercel.app/admin` (non indexée par les moteurs de recherche).
+Adresse : `https://onile.geobizbenin.com/admin` (non indexée par les moteurs de recherche).
 
-1. **Supabase → SQL Editor** : coller et exécuter `supabase/migrations/20261016000000_admin.sql`
-   (tables des téléchargements, des abonnés et des envois, fonction des statistiques).
-2. **Ton compte administrateur** : un compte Supabase avec l'e-mail `imdadadenon@gmail.com`. Crée-le depuis
-   l'application (Paramètres → Synchronisation → Créer mon compte) ou dans Supabase → Authentication → Add user.
-3. **Render → onile-api → Environment** : ajouter `ADMIN_EMAILS` = `imdadadenon@gmail.com`
+1. Les tables nécessaires sont créées par le service `schema` au déploiement de `onile-donnees`.
+2. **Ton compte administrateur** : un compte avec l'e-mail `imdadadenon@gmail.com`, créé depuis
+   l'application (Paramètres → Synchronisation → Créer mon compte).
+3. **Coolify → onile → Environment Variables**, seulement après l'étape 2 : ajouter `ADMIN_EMAILS` = `imdadadenon@gmail.com`
    (plusieurs e-mails : séparés par des virgules).
 4. **Envoi de la lettre (Brevo, gratuit jusqu'à 300 e-mails/jour)** :
    - créer un compte sur brevo.com, valider une adresse d'expéditeur (Senders) ;
    - SMTP & API → API Keys → créer une clé ;
-   - dans Render : `BREVO_API_KEY` = la clé, `EXPEDITEUR_EMAIL` = l'adresse validée, `EXPEDITEUR_NOM` = `Onílé`.
+   - dans Coolify : `BREVO_API_KEY` = la clé, `EXPEDITEUR_EMAIL` = l'adresse validée, `EXPEDITEUR_NOM` = `Onílé`.
 
 Le tableau de bord montre : téléchargements (site, lien, application), comptes créés, comptes actifs,
 synchronisations, abonnés, courbe sur 30 jours, versions téléchargées. La lettre peut d'abord être envoyée en

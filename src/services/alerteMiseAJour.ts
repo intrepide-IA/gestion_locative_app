@@ -10,6 +10,7 @@ import * as TaskManager from 'expo-task-manager';
 import { texteMiseAJour } from '../domain/version';
 import { nouvelleVersion } from './miseAJour';
 import { ecrirePreferences, lirePreferences } from './preferences';
+import { synchroniserAutomatiquement } from './synchronisation';
 
 const TACHE = 'onile-verifier-mise-a-jour';
 const CANAL = 'mises-a-jour';
@@ -45,7 +46,7 @@ export function signalerMiseAJour(): Promise<void> {
 
 // Déclarée au chargement du module (exigence de TaskManager) : importé depuis index.ts.
 TaskManager.defineTask(TACHE, async () => {
-  await signalerMiseAJour();
+  await Promise.all([signalerMiseAJour(), synchroniserAutomatiquement()]);
   return BackgroundTask.BackgroundTaskResult.Success;
 });
 

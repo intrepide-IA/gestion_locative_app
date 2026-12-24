@@ -13,10 +13,10 @@ import { getBail } from '../repositories/bauxRepository';
 import { aesExpo } from './sauvegarde';
 import { jetonSession } from './synchronisation';
 
-const URL_API = (process.env.EXPO_PUBLIC_API_URL || 'https://onile-api.onrender.com').replace(/\/$/, '');
+const URL_API = (process.env.EXPO_PUBLIC_API_URL || 'https://onile.geobizbenin.com').replace(/\/$/, '');
 /** Page du site où le locataire lit et signe (landing/signer.html). */
-const URL_PAGE = 'https://onileapp.vercel.app/signer';
-/** Le serveur gratuit s'endort : sa première réponse peut prendre près d'une minute. */
+const URL_PAGE = 'https://onile.geobizbenin.com/signer';
+/** Large : un contrat avec photos part lentement sur une connexion mobile faible. */
 const DELAI_MS = 75_000;
 
 type Enveloppe = { iv: string; donnees: string };

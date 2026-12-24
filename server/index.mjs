@@ -51,7 +51,7 @@ const ADMIN_EMAILS = env('ADMIN_EMAILS', false)
 const BREVO_API_KEY = env('BREVO_API_KEY', false);
 const EXPEDITEUR_EMAIL = env('EXPEDITEUR_EMAIL', false);
 const EXPEDITEUR_NOM = env('EXPEDITEUR_NOM', false) || 'Onílé';
-const URL_PUBLIQUE = env('URL_PUBLIQUE', false) || 'https://onile-api.onrender.com';
+const URL_PUBLIQUE = env('URL_PUBLIQUE', false) || 'https://onile.geobizbenin.com';
 
 /** Appel REST Supabase avec la clé service_role (tables d'administration). */
 async function supabase(chemin, options = {}) {
@@ -94,9 +94,9 @@ const servirSite = process.env.SITE_DIR ? await creerSite(process.env.SITE_DIR) 
 
 const signatures = creerSignatures({
   utilisateur: utilisateurConnecte,
-  stockage: (chemin, options = {}) => {
+  table: (requete, options = {}) => {
     if (!SERVICE) throw new Error('SUPABASE_SERVICE_ROLE_KEY manquante');
-    return fetch(`${SUPABASE_URL}/storage/v1${chemin}`, {
+    return fetch(`${SUPABASE_URL}/rest/v1/signatures${requete}`, {
       ...options,
       signal: AbortSignal.timeout(30_000),
       headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json', ...options.headers },
@@ -412,7 +412,7 @@ const serveur = createServer(async (req, res) => {
 
     if (req.method === 'GET' && url.pathname === '/signer') {
       // Anciens liens : le navigateur garde la partie « # » pendant la redirection.
-      return res.writeHead(302, { Location: 'https://onileapp.vercel.app/signer', 'Cache-Control': 'no-store' }).end();
+      return res.writeHead(302, { Location: 'https://onile.geobizbenin.com/signer', 'Cache-Control': 'no-store' }).end();
     }
     const signature = await signatures.repondre(req, url.pathname);
     if (signature) return repondre(res, ...signature, entetes);

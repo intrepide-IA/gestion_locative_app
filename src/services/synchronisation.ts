@@ -1,12 +1,14 @@
 /**
- * Synchronisation dans le cloud (Supabase) : chaque propriétaire a un compte (e-mail + mot de passe) et
+ * Synchronisation avec le serveur Onílé (GoTrue et PostgREST, voir supabase/docker-compose.yml) : chaque propriétaire a un compte (e-mail + mot de passe) et
  * ne voit que ses sauvegardes. Les données sont chiffrées sur le téléphone avant l'envoi (même format que
- * la sauvegarde manuelle) : Supabase ne peut pas les lire. On peut les récupérer sur n'importe quel téléphone.
+ * la sauvegarde manuelle) : le serveur ne peut pas les lire. On peut les récupérer sur n'importe quel téléphone.
  *
  * Configuration (au moment du build) : EXPO_PUBLIC_SUPABASE_URL et EXPO_PUBLIC_SUPABASE_ANON_KEY.
  */
 import 'react-native-url-polyfill/auto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 import { getDatabase, maisons } from '../db/client';
@@ -15,8 +17,9 @@ import { APP_VERSION } from '../constants';
 import { codeValide, erreurEmail, erreurMotDePasse, nettoyerCode, normaliserEmail } from '../domain/compte';
 import { ErreurMetier } from '../domain/erreurs';
 import { aujourdhui } from '../domain/format';
-import { fetchDiagnostique, SERVEUR_INJOIGNABLE } from '../domain/reseau';
-import { exporterSauvegarde } from '../repositories/sauvegardeRepository';
+import { fetchDiagnostique, internetDisponible, SERVEUR_INJOIGNABLE } from '../domain/reseau';
+import { donneesComparables, exporterSauvegarde } from '../repositories/sauvegardeRepository';
+import { ecrirePreferences, lirePreferences } from './preferences';
 import { chiffrerFichier, preparerRestauration } from './sauvegarde';
 
 const URL_SUPABASE = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -175,10 +178,19 @@ export interface SauvegardeCloud {
   taille: number;
 }
 
-/** Chiffre toute la base avec le mot de passe de chiffrement, puis l'envoie dans le compte. */
-export async function synchroniserMaintenant(motDePasseChiffrement: string): Promise<void> {
+/** Mot de passe de chiffrement, gardé dans le coffre du téléphone après une première synchronisation réussie. */
+export const CLE_MOT_DE_PASSE = 'onile_mdp_synchronisation';
+
+/**
+ * Chiffre toute la base avec le mot de passe de chiffrement, puis l'envoie dans le compte.
+ * `seulementSiModifie` : n'envoie rien si les données sont celles du dernier envoi.
+ */
+export async function synchroniserMaintenant(motDePasseChiffrement: string, seulementSiModifie = false): Promise<void> {
   const db = await getDatabase();
-  const fichier = JSON.stringify(await chiffrerFichier(JSON.stringify(await exporterSauvegarde(db)), motDePasseChiffrement));
+  const sauvegarde = await exporterSauvegarde(db);
+  const empreinte = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, donneesComparables(sauvegarde));
+  if (seulementSiModifie && empreinte === (await lireParametre('derniere_empreinte'))) return;
+  const fichier = JSON.stringify(await chiffrerFichier(JSON.stringify(sauvegarde), motDePasseChiffrement));
   verifier(
     await supabase()
       .from('sauvegardes')
@@ -192,6 +204,65 @@ export async function synchroniserMaintenant(motDePasseChiffrement: string): Pro
     'derniere_sauvegarde',
     aujourdhui(),
   ]);
+  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
+    'derniere_empreinte',
+    empreinte,
+  ]);
+}
+
+// shortcut: un envoi automatique par heure au plus (le serveur garde 20 sauvegardes, photos comprises) ; à réduire avec des envois partiels.
+const INTERVALLE_ENVOI = 60 * 60_000;
+const DELAI_APRES_ECHEC = 10 * 60_000;
+
+let envoiEnCours: Promise<void> | null = null;
+let prochainEssai = 0;
+/** Maison et compteur d'écritures SQLite au dernier contrôle : évite de relire toute la base quand rien n'a bougé. */
+let dernierControle = '';
+
+/**
+ * Envoi automatique au retour d'Internet. Sans compte, sans première synchronisation manuelle (mot de passe
+ * de chiffrement inconnu) ou sans nouvelle donnée, ne fait rien. N'échoue jamais : nouvel essai plus tard.
+ */
+export function synchroniserAutomatiquement(): Promise<void> {
+  envoiEnCours ??= (async () => {
+    try {
+      if (!synchronisationConfiguree() || Date.now() < prochainEssai) return;
+      const derniere = Date.parse((await lireParametre('derniere_synchronisation')) ?? '');
+      if (Math.abs(Date.now() - derniere) < INTERVALLE_ENVOI) return;
+      const etat = async () => {
+        const r = await (await getDatabase()).get<{ n: number }>('SELECT total_changes() AS n');
+        return `${(await maisons.active()).id}:${r?.n}`;
+      };
+      if ((await etat()) === dernierControle) return;
+      const motDePasse = await SecureStore.getItemAsync(CLE_MOT_DE_PASSE);
+      if (!motDePasse || !(await internetDisponible(fetch)) || !(await compteConnecte())) return;
+      prochainEssai = Date.now() + DELAI_APRES_ECHEC;
+      const avant = await etat();
+      await synchroniserMaintenant(motDePasse, true);
+      prochainEssai = 0;
+      dernierControle = avant;
+    } catch {
+      // Serveur ou réseau indisponible : les données restent sur le téléphone, la date du dernier envoi reste visible.
+    } finally {
+      envoiEnCours = null;
+    }
+  })();
+  return envoiEnCours;
+}
+
+const CLE_INVITATION = 'compte.invitation_reportee';
+const REPORT_INVITATION = 7 * 24 * 60 * 60_000;
+
+/** Proposer un compte : seulement avec Internet, sans compte connecté, et pas dans les 7 jours suivant un « Plus tard ». */
+export async function invitationCompte(): Promise<boolean> {
+  if (!synchronisationConfiguree()) return false;
+  const reportee = Number((await lirePreferences())[CLE_INVITATION] ?? 0);
+  if (Date.now() - reportee < REPORT_INVITATION) return false;
+  return (await internetDisponible(fetch)) && !(await compteConnecte());
+}
+
+export async function reporterInvitationCompte(): Promise<void> {
+  await ecrirePreferences({ ...(await lirePreferences()), [CLE_INVITATION]: Date.now() });
 }
 
 export async function listerSauvegardesCloud(): Promise<SauvegardeCloud[]> {
@@ -212,7 +283,9 @@ export async function recupererSauvegardeCloud(id: string, motDePasseChiffrement
   return preparerRestauration(brut, motDePasseChiffrement);
 }
 
-export async function derniereSynchronisation(): Promise<string | null> {
+async function lireParametre(cle: string): Promise<string | null> {
   const db = await getDatabase();
-  return (await db.get<{ valeur: string }>("SELECT valeur FROM parametres WHERE cle = 'derniere_synchronisation'"))?.valeur ?? null;
+  return (await db.get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [cle]))?.valeur ?? null;
 }
+
+export const derniereSynchronisation = () => lireParametre('derniere_synchronisation');

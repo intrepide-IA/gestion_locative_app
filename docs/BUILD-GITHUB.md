@@ -45,15 +45,15 @@ Crée un secret pour chaque bloc de `secrets-github.txt` (nom = titre du bloc, v
 | `ANDROID_KEY_ALIAS` | alias de la clé |
 | `ANDROID_KEY_PASSWORD` | mot de passe de la clé |
 
-Ajoute aussi (facultatif, mêmes valeurs que dans Render / Supabase) :
+Ajoute aussi (facultatif, voir DEPLOIEMENT.md, partie 7) :
 
 | Nom | Rôle |
 | --- | --- |
 | `ONILE_API_URL` | `https://onile-api.onrender.com` : publication automatique sur le site |
 | `ADMIN_TOKEN` | jeton `ADMIN_TOKEN` de Render |
-| `EXPO_PUBLIC_API_URL` | `https://onile-api.onrender.com` : alerte « Nouvelle version » dans l'app |
-| `EXPO_PUBLIC_SUPABASE_URL` | URL du projet Supabase : active la synchronisation |
-| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | clé `anon public` de Supabase |
+| `EXPO_PUBLIC_API_URL` | `https://onile.geobizbenin.com` : alerte « Nouvelle version » dans l'app |
+| `EXPO_PUBLIC_SUPABASE_URL` | `https://onile.geobizbenin.com` : active la synchronisation |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | clé publique `ANON_KEY` du serveur |
 
 Puis **supprime `secrets-github.txt`** de ton PC.
 

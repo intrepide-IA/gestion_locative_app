@@ -60,7 +60,7 @@
       </div>
     </header>
 
-    <!-- Connexion : compte Supabase dont l'e-mail figure dans ADMIN_EMAILS (Render). -->
+    <!-- Connexion : compte dont l'e-mail figure dans ADMIN_EMAILS (Coolify). -->
     <section class="carte connexion" id="ecran-connexion" hidden>
       <h1 style="font-size:28px">Connexion</h1>
       <p class="vide">Réservé à l’administrateur d’Onílé.</p>
@@ -123,8 +123,8 @@
     // Sur Vercel, l'API est chez Render ; ailleurs, le site et l'API ont la même adresse.
     const API = location.hostname.endsWith('.vercel.app') ? 'https://onile-api.onrender.com' : '';
     // Clé « anon » : publique par nature (déjà intégrée à l'application). L'accès est contrôlé par l'API.
-    const supa = window.supabase.createClient('https://qkitblhirhmjoqxjexxa.supabase.co',
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFraXRibGhpcmhtam9xeGpleHhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTQ5NzIsImV4cCI6MjEwNzYzMDk3Mn0.68TBpYIDhgTRtpg9l5CbPeQlfCOo_rmkzi5nhwjZGts');
+    const supa = window.supabase.createClient('https://onile.geobizbenin.com',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6Im9uaWxlIiwiaWF0IjoxNzk4MTA4MjA0LCJleHAiOjIxMTM0NjgyMDR9.iDl858VkHlzN_shbPtKFlp-kQrt9q9sUTt6CP_KYvxM');
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });

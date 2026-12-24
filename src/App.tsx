@@ -14,6 +14,7 @@ import { FournisseurVisite } from './components/visite/Visite';
 import { useOuvertureDepuisNotification } from './components/navigation/OuvertureNotification';
 import { programmerVerificationMiseAJour, signalerMiseAJour } from './services/alerteMiseAJour';
 import { recevoirSignatures } from './services/signatureDistance';
+import { synchroniserAutomatiquement } from './services/synchronisation';
 import { StatusBar } from 'expo-status-bar';
 import { loadFonts } from './theme/fonts';
 import { installerDemo } from './dev/installerDemo';
@@ -164,6 +165,14 @@ function useAccess(ready: boolean) {
   // Contrats signés à distance : récupérés à l'ouverture et à chaque retour ; sans réseau, ce sera pour la prochaine fois.
   useEffect(() => {
     if (access === 'unlocked') recevoirSignatures().catch(() => undefined);
+  }, [access]);
+
+  // Envoi des nouvelles saisies au serveur dès qu'Internet revient, application ouverte.
+  useEffect(() => {
+    if (access !== 'unlocked') return;
+    void synchroniserAutomatiquement();
+    const minuterie = setInterval(() => void synchroniserAutomatiquement(), 60_000);
+    return () => clearInterval(minuterie);
   }, [access]);
 
   return { access, unlock: () => setAccess('unlocked'), lock: () => setAccess('locked') };

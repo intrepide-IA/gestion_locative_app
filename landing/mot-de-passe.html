@@ -75,8 +75,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>
     // Clé « anon » : publique par nature (déjà intégrée à l'application).
-    const supa = window.supabase.createClient('https://qkitblhirhmjoqxjexxa.supabase.co',
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFraXRibGhpcmhtam9xeGpleHhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTQ5NzIsImV4cCI6MjEwNzYzMDk3Mn0.68TBpYIDhgTRtpg9l5CbPeQlfCOo_rmkzi5nhwjZGts');
+    const supa = window.supabase.createClient('https://onile.geobizbenin.com',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6Im9uaWxlIiwiaWF0IjoxNzk4MTA4MjA0LCJleHAiOjIxMTM0NjgyMDR9.iDl858VkHlzN_shbPtKFlp-kQrt9q9sUTt6CP_KYvxM');
     const $ = (id) => document.getElementById(id);
     const montrer = (id) => ['chargement', 'formulaire', 'termine', 'demande'].forEach((s) => ($(s).hidden = s !== id));
 

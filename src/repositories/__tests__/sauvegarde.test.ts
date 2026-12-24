@@ -17,7 +17,7 @@ import { entrerLocataire } from '../locataireRepository';
 import { enregistrerPaiement, genererEcheances, situationLocataire } from '../loyerRepository';
 import { prochainNumero } from '../numerotation';
 import { enregistrerProprietaire } from '../proprietaireRepository';
-import { exporterSauvegarde, reinitialiserDonnees, restaurerSauvegarde, validerSauvegarde } from '../sauvegardeRepository';
+import { donneesComparables, exporterSauvegarde, reinitialiserDonnees, restaurerSauvegarde, validerSauvegarde } from '../sauvegardeRepository';
 
 const aesNode: Aes = {
   async chiffrer(cle, clair) {
@@ -62,6 +62,17 @@ test('export puis restauration sur un autre téléphone : données identiques, n
   expect(await situationLocataire(autre, locataireId)).toEqual(await situationLocataire(db, locataireId));
   // La séquence des reçus continue après REC-2026-00001 : aucun doublon possible.
   expect(await autre.transaction((tx) => prochainNumero(tx, 'REC', 2026))).toBe('REC-2026-00002');
+});
+
+test('données comparables : seule une vraie saisie déclenche un nouvel envoi', async () => {
+  const { db, locataireId } = await maisonRemplie();
+  const lire = async (jour: string) => donneesComparables(await exporterSauvegarde(db, jour));
+  const avant = await lire('2026-10-04T08:00:00Z');
+  for (const cle of ['supabase:session', 'derniere_synchronisation', 'derniere_empreinte'])
+    await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?)', [cle, 'x']);
+  expect(await lire('2026-10-05T08:00:00Z')).toBe(avant);
+  await enregistrerPaiement(db, { locataireId, montant: 1000, mode: 'especes', datePaiement: '2026-10-04' });
+  expect(await lire('2026-10-05T08:00:00Z')).not.toBe(avant);
 });
 
 test('fichier corrompu ou étranger : refusé, données existantes intactes', async () => {

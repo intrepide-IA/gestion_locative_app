@@ -6,6 +6,7 @@ import {
   AlertCircle,
   Bell,
   ChevronRight,
+  CloudUpload,
   Database,
   House,
   KeyRound,
@@ -22,7 +23,7 @@ import { VISITES } from '../../components/visite/visites';
 
 import { LogoSymbole } from '../../components/brand/Logo';
 import { BoutonMaison } from '../../components/maisons/Maisons';
-import { Carte, EtatErreur } from '../../components/ui/kit';
+import { Bouton, Carte, EtatErreur } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
 import type { SqlDatabase } from '../../db/types';
 import { messageErreur } from '../../domain/erreurs';
@@ -35,6 +36,7 @@ import { genererEcheances, syntheseDuMois, type SyntheseMois } from '../../repos
 import { getProprietaire } from '../../repositories/proprietaireRepository';
 import { lireNotificationsLues, listerAlertes, signatureAlerte } from '../../repositories/rappelsRepository';
 import { synchroniserNotifications } from '../../services/notifications';
+import { invitationCompte, reporterInvitationCompte } from '../../services/synchronisation';
 import { colors } from '../../theme/colors';
 import { EntreeLocataireForm } from '../locataires/EntreeLocataireForm';
 import { LogementForm } from '../logements/LogementForm';
@@ -92,6 +94,25 @@ type Nav = { navigate: (ecran: string, params?: object) => void };
 function salutation(): string {
   const h = new Date().getHours();
   return h < 18 ? 'Bonjour' : 'Bonsoir';
+}
+
+/** Avec Internet et sans compte : propose de mettre les données à l'abri. L'application reste utilisable sans. */
+function InvitationCompte({ onOuvrir }: { onOuvrir: () => void }) {
+  const { donnees: visible, rafraichir } = useRessource(invitationCompte, false);
+  if (!visible) return null;
+  return (
+    <Carte className="gap-3">
+      <View className="flex-row items-center gap-2">
+        <CloudUpload size={20} color={colors.primary} />
+        <Text className="text-ink font-semibold flex-1">Mettez vos données à l’abri</Text>
+      </View>
+      <Text className="text-muted">
+        Vos informations sont seulement sur ce téléphone. Avec un compte, vous les retrouvez si vous le perdez ou le changez.
+      </Text>
+      <Bouton titre="Se connecter ou créer un compte" onPress={onOuvrir} />
+      <Bouton titre="Plus tard" variante="discret" onPress={() => void reporterInvitationCompte().then(rafraichir)} />
+    </Carte>
+  );
 }
 
 export function AccueilScreen() {
@@ -177,6 +198,8 @@ export function AccueilScreen() {
             onPress={() => navigation.navigate('Tenants')}
           />
         </View>
+
+        <InvitationCompte onOuvrir={() => navigation.navigate('Synchronisation')} />
 
         <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Actions rapides</Text>
         <Cible id="accueil.actions">

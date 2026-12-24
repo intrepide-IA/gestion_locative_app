@@ -39,8 +39,7 @@ services:
       GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
       GOTRUE_PASSWORD_MIN_LENGTH: 8
       GOTRUE_MAILER_AUTOCONFIRM: 'true'
-      # Fermé jusqu'à l'import des comptes de Supabase, pour ne pas créer de doublons.
-      GOTRUE_DISABLE_SIGNUP: ${INSCRIPTIONS_FERMEES:-true}
+      GOTRUE_DISABLE_SIGNUP: ${INSCRIPTIONS_FERMEES:-false}
     mem_limit: 256m
 
   schema:
