@@ -1,0 +1,17 @@
+{
+  "name": "Onílé, mon logement",
+  "short_name": "Onílé",
+  "lang": "fr",
+  "start_url": "/locataire",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EFF2F0",
+  "theme_color": "#EFF2F0",
+  "icons": [
+    {
+      "src": "/icone.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

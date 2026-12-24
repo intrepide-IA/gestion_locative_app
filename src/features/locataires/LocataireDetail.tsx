@@ -50,6 +50,7 @@ import {
   type PaiementDetaille,
   type SituationLocataire,
 } from '../../repositories/loyerRepository';
+import { AccesLocataire } from './AccesLocataire';
 import { PaiementForm } from '../loyers/PaiementForm';
 import { ElectriciteDetail } from '../electricite/ElectriciteDetail';
 import { synchroniserNotifications } from '../../services/notifications';
@@ -181,7 +182,7 @@ function Contenu({
   const retirer = async () => {
     const ok = await confirmer(
       'Retirer ce locataire ?',
-      'Sa fiche sera archivée : ses contrats et son historique restent conservés.',
+      'Sa fiche sera archivée : ses contrats et son historique restent conservés. S’il a un accès à son espace, il sera coupé.',
       'Retirer',
       true
     );
@@ -224,6 +225,8 @@ function Contenu({
       </Cible>
 
       {echeancier.lignes.length ? <CarteEcheancier echeancier={echeancier} /> : null}
+
+      <AccesLocataire locataire={{ id: locataire.id, nom: locataire.nom_complet, telephone: locataire.telephone }} logement={locataire.logement_reference ?? 'votre logement'} actif={contrat !== null} />
 
       {contrat ? (
         <Cible id="fiche.bail">

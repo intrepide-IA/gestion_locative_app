@@ -72,5 +72,27 @@ services:
       PGRST_OPENAPI_MODE: disabled
     mem_limit: 256m
 
+  # Copie quotidienne, restaurée dans une base d'essai avant d'être gardée. Sans copie depuis 26 h : « unhealthy ».
+  sauvegarde:
+    build: .
+    restart: unless-stopped
+    entrypoint: ['sh', '/onile/sauvegarde.sh']
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - sauvegardes:/sauvegardes
+    healthcheck:
+      test: ['CMD-SHELL', 'find /sauvegardes/derniere -mmin -1560 | grep -q .']
+      interval: 60s
+      timeout: 5s
+      start_period: 120s
+    mem_limit: 256m
+
 volumes:
   donnees:
+  sauvegardes:

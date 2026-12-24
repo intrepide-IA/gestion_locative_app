@@ -26,6 +26,7 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { timingSafeEqual } from 'node:crypto';
 
+import { creerLocataires } from './locataires.mjs';
 import { creerSignatures } from './signatures.mjs';
 import { creerSite } from './site.mjs';
 
@@ -92,17 +93,18 @@ async function adminConnecte(req) {
 
 const servirSite = process.env.SITE_DIR ? await creerSite(process.env.SITE_DIR) : null;
 
-const signatures = creerSignatures({
-  utilisateur: utilisateurConnecte,
-  table: (requete, options = {}) => {
-    if (!SERVICE) throw new Error('SUPABASE_SERVICE_ROLE_KEY manquante');
-    return fetch(`${SUPABASE_URL}/rest/v1/signatures${requete}`, {
-      ...options,
-      signal: AbortSignal.timeout(30_000),
-      headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json', ...options.headers },
-    });
-  },
-});
+/** Appels PostgREST sur une table réservée à la clé de service. */
+const tableReservee = (nom) => (requete, options = {}) => {
+  if (!SERVICE) throw new Error('SUPABASE_SERVICE_ROLE_KEY manquante');
+  return fetch(`${SUPABASE_URL}/rest/v1/${nom}${requete}`, {
+    ...options,
+    signal: AbortSignal.timeout(30_000),
+    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': 'application/json', ...options.headers },
+  });
+};
+
+const signatures = creerSignatures({ utilisateur: utilisateurConnecte, table: tableReservee('signatures') });
+const locataires = creerLocataires({ utilisateur: utilisateurConnecte, table: tableReservee('acces_locataires') });
 
 const echapperHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -414,7 +416,7 @@ const serveur = createServer(async (req, res) => {
       // Anciens liens : le navigateur garde la partie « # » pendant la redirection.
       return res.writeHead(302, { Location: 'https://onile.geobizbenin.com/signer', 'Cache-Control': 'no-store' }).end();
     }
-    const signature = await signatures.repondre(req, url.pathname);
+    const signature = (await signatures.repondre(req, url.pathname)) ?? (await locataires.repondre(req, url.pathname));
     if (signature) return repondre(res, ...signature, entetes);
 
     return repondre(res, 404, { erreur: 'Introuvable' }, entetes);

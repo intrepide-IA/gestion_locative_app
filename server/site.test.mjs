@@ -30,7 +30,7 @@ const appeler = (path, method = 'GET') =>
   });
 
 test('pages sans extension, comme sur Vercel', async () => {
-  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/captures/accueil.webp']) {
+  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/icone.png', '/captures/accueil.webp']) {
     assert.equal((await appeler(p)).statut, 200, p);
   }
   const r = await appeler('/telecharger.html?a=1');
@@ -39,11 +39,13 @@ test('pages sans extension, comme sur Vercel', async () => {
   assert.equal((await appeler('//exemple.com/a.html')).entetes.location?.startsWith('//') ?? false, false);
 });
 
-test('la page de signature parle à sa propre adresse', async () => {
-  const { entetes } = await appeler('/signer');
-  assert.match(entetes['content-security-policy'], /connect-src 'self'/);
-  assert.equal(entetes['referrer-policy'], 'no-referrer');
-  assert.equal(entetes['cache-control'], 'no-store');
+test('les pages du locataire parlent à leur propre adresse', async () => {
+  for (const page of ['/signer', '/locataire']) {
+    const { entetes } = await appeler(page);
+    assert.match(entetes['content-security-policy'], /connect-src 'self'/);
+    assert.equal(entetes['referrer-policy'], 'no-referrer');
+    assert.equal(entetes['cache-control'], 'no-store');
+  }
 });
 
 test('rien hors du site public', async () => {

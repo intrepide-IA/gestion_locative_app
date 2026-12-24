@@ -196,6 +196,19 @@ export function messageLienSignature(d: { nom: string; logement: string; lien: s
   );
 }
 
+export function messageEspaceLocataire(d: { nom: string; logement: string; lien: string; expire: string; proprietaire: string }): string {
+  return message(
+    [
+      bonjour(d.nom),
+      `Voici votre espace pour ${d.logement}. Vous y verrez vos échéances, vos reçus et vos factures, à jour à tout moment :`,
+      d.lien,
+      `Il n’y a rien à installer. Le lien est personnel : ouvrez-le avant le ${formatDate(d.expire)}, et ne le transférez à personne.`,
+      'Bonne journée !',
+    ],
+    d.proprietaire
+  );
+}
+
 export function messageContrat(d: { nom: string; logement: string; signe: boolean; proprietaire: string }): string {
   return message(
     d.signe

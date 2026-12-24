@@ -27,7 +27,7 @@ const CLE_LISTE = 'onile.maisons.v1';
 const CLE_ACTIVE = 'onile.maison-active.v1';
 
 /** Paramètres copiés d'une maison à l'autre à la création (réglages du propriétaire, pas les données). */
-export const PARAMETRES_NON_COPIES = /^(supabase:|derniere_|signature_distance:)/;
+export const PARAMETRES_NON_COPIES = /^(supabase:|derniere_|signature_distance:|acces_locataire:)/;
 
 export function creerGestionMaisons(p: PlateformeMaisons) {
   const ouvertes = new Map<string, Promise<SqlDatabase>>();

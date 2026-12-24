@@ -13,6 +13,7 @@ import { FournisseurMaisons } from './components/maisons/Maisons';
 import { FournisseurVisite } from './components/visite/Visite';
 import { useOuvertureDepuisNotification } from './components/navigation/OuvertureNotification';
 import { programmerVerificationMiseAJour, signalerMiseAJour } from './services/alerteMiseAJour';
+import { publierEspaces } from './services/espaceLocataire';
 import { recevoirSignatures } from './services/signatureDistance';
 import { synchroniserAutomatiquement } from './services/synchronisation';
 import { StatusBar } from 'expo-status-bar';
@@ -170,8 +171,12 @@ function useAccess(ready: boolean) {
   // Envoi des nouvelles saisies au serveur dès qu'Internet revient, application ouverte.
   useEffect(() => {
     if (access !== 'unlocked') return;
-    void synchroniserAutomatiquement();
-    const minuterie = setInterval(() => void synchroniserAutomatiquement(), 60_000);
+    const envoyer = () => {
+      void synchroniserAutomatiquement();
+      void publierEspaces();
+    };
+    envoyer();
+    const minuterie = setInterval(envoyer, 60_000);
     return () => clearInterval(minuterie);
   }, [access]);
 

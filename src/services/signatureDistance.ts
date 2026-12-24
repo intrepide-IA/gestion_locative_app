@@ -21,16 +21,17 @@ const DELAI_MS = 75_000;
 
 type Enveloppe = { iv: string; donnees: string };
 
-const enHexa = (o: Uint8Array) => Array.from(o, (n) => n.toString(16).padStart(2, '0')).join('');
-const depuisHexa = (t: string) => Uint8Array.from(t.match(/../g) ?? [], (h) => parseInt(h, 16));
+export const enHexa = (o: Uint8Array) => Array.from(o, (n) => n.toString(16).padStart(2, '0')).join('');
+export const depuisHexa = (t: string) => Uint8Array.from(t.match(/../g) ?? [], (h) => parseInt(h, 16));
 
 export const adresseLien = (lien: LienSignature) => `${URL_PAGE}#${lien.id}.${lien.cle}`;
 
-async function appeler(methode: string, chemin: string, jeton: string, corps?: unknown): Promise<{ statut: number; donnees: Record<string, unknown> }> {
+/** Appel à l’API Onílé ; `chemin` part de /api. */
+export async function appeler(methode: string, chemin: string, jeton: string, corps?: unknown): Promise<{ statut: number; donnees: Record<string, unknown> }> {
   const controleur = new AbortController();
   const minuterie = setTimeout(() => controleur.abort(), DELAI_MS);
   try {
-    const r = await fetch(`${URL_API}/api/signatures${chemin}`, {
+    const r = await fetch(`${URL_API}/api${chemin}`, {
       method: methode,
       headers: { Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' },
       body: corps === undefined ? undefined : JSON.stringify(corps),
@@ -44,9 +45,9 @@ async function appeler(methode: string, chemin: string, jeton: string, corps?: u
   }
 }
 
-async function exigerJeton(): Promise<string> {
+export async function exigerJeton(raison = 'La signature du locataire vous reviendra par ce compte.'): Promise<string> {
   const jeton = await jetonSession();
-  if (!jeton) throw new ErreurMetier('Connectez-vous d’abord à votre compte : Paramètres, puis Synchronisation. La signature du locataire vous reviendra par ce compte.');
+  if (!jeton) throw new ErreurMetier(`Connectez-vous d’abord à votre compte : Paramètres, puis Synchronisation. ${raison}`);
   return jeton;
 }
 
@@ -56,7 +57,7 @@ export async function creerLien(contratId: number): Promise<void> {
   const { document, empreinte } = await preparerEnvoi(db, contratId);
   const cle = aesExpo.aleatoire(32);
   const scelle = await aesExpo.chiffrer(cle, new TextEncoder().encode(JSON.stringify(document)));
-  const { statut, donnees } = await appeler('POST', '', jeton, { document: { iv: versBase64(scelle.iv), donnees: versBase64(scelle.donnees) } });
+  const { statut, donnees } = await appeler('POST', '/signatures', jeton, { document: { iv: versBase64(scelle.iv), donnees: versBase64(scelle.donnees) } });
   if (statut !== 201) throw new ErreurMetier(typeof donnees.erreur === 'string' ? donnees.erreur : 'Le lien n’a pas pu être créé. Réessayez dans un instant.');
   await ecrireLien(db, contratId, {
     id: String(donnees.id),
@@ -68,7 +69,7 @@ export async function creerLien(contratId: number): Promise<void> {
 }
 
 export async function annulerLien(contratId: number, lien: LienSignature): Promise<void> {
-  const { statut } = await appeler('DELETE', `/${lien.id}`, await exigerJeton());
+  const { statut } = await appeler('DELETE', `/signatures/${lien.id}`, await exigerJeton());
   if (statut !== 200 && statut !== 404) throw new ErreurMetier('Le lien n’a pas pu être annulé. Réessayez dans un instant.');
   await ecrireLien(await getDatabase(), contratId, null);
 }
@@ -101,7 +102,7 @@ async function recevoir(): Promise<number> {
   const jeton = await exigerJeton();
   let traites = 0;
   for (const { contratId, lien } of liens) {
-    const { statut, donnees } = await appeler('GET', `/${lien.id}/reponse`, jeton);
+    const { statut, donnees } = await appeler('GET', `/signatures/${lien.id}/reponse`, jeton);
     // Lien annulé ou remplacé pendant l'attente du serveur : sa réponse ne compte plus.
     if ((await lireLiens(db)).find((l) => l.contratId === contratId)?.lien.id !== lien.id) continue;
     if (statut === 404) {
@@ -136,7 +137,7 @@ async function recevoir(): Promise<number> {
     // D'abord enregistré sur le téléphone, ensuite seulement effacé du serveur.
     await ecrireLien(db, contratId, null);
     traites++;
-    await appeler('DELETE', `/${lien.id}`, jeton).catch(() => undefined);
+    await appeler('DELETE', `/signatures/${lien.id}`, jeton).catch(() => undefined);
   }
   return traites;
 }

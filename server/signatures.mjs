@@ -18,7 +18,7 @@ const CONSERVATION_JOURS = 30;
 const DOCUMENT_MAX = 1_500_000;
 const REPONSE_MAX = 3_000_000;
 
-class ErreurHttp extends Error {
+export class ErreurHttp extends Error {
   constructor(statut, message) {
     super(message);
     this.statut = statut;
@@ -26,7 +26,7 @@ class ErreurHttp extends Error {
 }
 
 /** Texte chiffré attendu : { iv, donnees } en base64, rien d'autre. */
-function enveloppe(v) {
+export function enveloppe(v) {
   const base64 = (t) => typeof t === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(t);
   if (!v || !base64(v.iv) || v.iv.length > 32 || !base64(v.donnees)) throw new ErreurHttp(400, 'Contenu invalide.');
   return { iv: v.iv, donnees: v.donnees };
@@ -34,7 +34,7 @@ function enveloppe(v) {
 
 // shortcut: compteurs en mémoire, remis à zéro au redémarrage et propres à une instance ; à déplacer en base si l'API tourne sur plusieurs instances.
 const compteurs = new Map();
-function limiter(cle, maximum, fenetreMs) {
+export function limiter(cle, maximum, fenetreMs) {
   const t = Date.now();
   if (compteurs.size > 10_000) for (const [k, c] of compteurs) if (c.fin < t) compteurs.delete(k);
   const c = compteurs.get(cle);
@@ -42,9 +42,9 @@ function limiter(cle, maximum, fenetreMs) {
   else if (++c.n > maximum) throw new ErreurHttp(429, 'Trop de demandes : patientez quelques minutes.');
 }
 
-const adresseIp = (req) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim();
+export const adresseIp = (req) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0].trim();
 
-async function lireJson(req, limite) {
+export async function lireJson(req, limite) {
   const morceaux = [];
   let taille = 0;
   for await (const m of req) {
