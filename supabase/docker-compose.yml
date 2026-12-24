@@ -1,0 +1,77 @@
+# Comptes et sauvegardes d'Onílé sur le serveur Contabo (Coolify), à la place de Supabase.
+# Mêmes briques et mêmes adresses (/auth/v1, /rest/v1) : l'application garde le client supabase-js.
+# Seuls auth et rest sont publiés, par le proxy ; la base n'a aucun port ouvert.
+services:
+  db:
+    build: .
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MDP_SERVICES: ${MDP_SERVICES:?}
+    volumes:
+      - donnees:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+
+  auth:
+    image: supabase/gotrue:v2.200.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${URL_PUBLIQUE:?}/auth/v1
+      GOTRUE_SITE_URL: ${URL_PUBLIQUE:?}/mot-de-passe
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${MDP_SERVICES:?}@db:5432/postgres
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_RATE_LIMIT_HEADER: X-Forwarded-For
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+      GOTRUE_MAILER_AUTOCONFIRM: 'true'
+      # Fermé jusqu'à l'import des comptes de Supabase, pour ne pas créer de doublons.
+      GOTRUE_DISABLE_SIGNUP: ${INSCRIPTIONS_FERMEES:-true}
+    mem_limit: 256m
+
+  schema:
+    build: .
+    restart: 'no'
+    exclude_from_hc: true
+    entrypoint: ['sh', '/onile/schema.sh']
+    depends_on:
+      db:
+        condition: service_healthy
+      auth:
+        condition: service_started
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+
+  rest:
+    image: postgrest/postgrest:v14.18
+    restart: unless-stopped
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${MDP_SERVICES:?}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: 5000
+      PGRST_JWT_SECRET: ${JWT_SECRET:?}
+      PGRST_OPENAPI_MODE: disabled
+    mem_limit: 256m
+
+volumes:
+  donnees:
