@@ -18,6 +18,7 @@
  * ORIGINES_AUTORISEES (domaines du site, séparés par des virgules), PORT (fourni par Render),
  * ADMIN_EMAILS (e-mails autorisés dans l'espace d'administration, séparés par des virgules),
  * BREVO_API_KEY, EXPEDITEUR_EMAIL, EXPEDITEUR_NOM (envoi de la lettre d'information via Brevo).
+ * SITE_DIR (facultatif) : dossier du site à servir à la même adresse que l'API (site.mjs, hébergement Contabo).
  * La synchronisation des données ne passe pas par cette API : l'application parle directement à
  * Supabase, chaque utilisateur limité à ses propres sauvegardes (RLS).
  */
@@ -26,6 +27,7 @@ import { Readable } from 'node:stream';
 import { timingSafeEqual } from 'node:crypto';
 
 import { creerSignatures } from './signatures.mjs';
+import { creerSite } from './site.mjs';
 
 const env = (nom, obligatoire = true) => {
   const v = process.env[nom]?.trim();
@@ -87,6 +89,8 @@ async function adminConnecte(req) {
   const email = String((await utilisateurConnecte(req))?.email ?? '').toLowerCase();
   return ADMIN_EMAILS.includes(email) ? email : null;
 }
+
+const servirSite = process.env.SITE_DIR ? await creerSite(process.env.SITE_DIR) : null;
 
 const signatures = creerSignatures({
   utilisateur: utilisateurConnecte,
@@ -270,6 +274,8 @@ const serveur = createServer(async (req, res) => {
       res.writeHead(204, entetes);
       return res.end();
     }
+    if (servirSite && (await servirSite(req, res, url))) return;
+
     if (req.method === 'GET' && url.pathname === '/api/sante') return repondre(res, 200, { ok: true }, entetes);
 
     if (req.method === 'GET' && url.pathname === '/api/version') {

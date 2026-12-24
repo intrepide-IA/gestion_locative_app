@@ -120,7 +120,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>
-    const API = 'https://onile-api.onrender.com';
+    // Sur Vercel, l'API est chez Render ; ailleurs, le site et l'API ont la même adresse.
+    const API = location.hostname.endsWith('.vercel.app') ? 'https://onile-api.onrender.com' : '';
     // Clé « anon » : publique par nature (déjà intégrée à l'application). L'accès est contrôlé par l'API.
     const supa = window.supabase.createClient('https://qkitblhirhmjoqxjexxa.supabase.co',
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFraXRibGhpcmhtam9xeGpleHhhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwNTQ5NzIsImV4cCI6MjEwNzYzMDk3Mn0.68TBpYIDhgTRtpg9l5CbPeQlfCOo_rmkzi5nhwjZGts');

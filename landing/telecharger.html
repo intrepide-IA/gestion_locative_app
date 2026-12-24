@@ -129,7 +129,8 @@
   <script>
     // Le fichier est servi par le site lui-même (/api/apk), par morceaux : on ne quitte jamais la page,
     // la progression est réelle et un morceau coupé est simplement redemandé.
-    const API = 'https://onile-api.onrender.com';
+    // Sur Vercel, l'API est chez Render ; ailleurs, le site et l'API ont la même adresse.
+    const API = location.hostname.endsWith('.vercel.app') ? 'https://onile-api.onrender.com' : '';
     const RELEASES = 'https://api.github.com/repos/intrepide-IA/gestion_locative_app/releases/latest';
     const MORCEAU = 4 * 1024 * 1024;
     const $ = (id) => document.getElementById(id);

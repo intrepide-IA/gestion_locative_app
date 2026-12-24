@@ -121,6 +121,17 @@ ancienne voient « Nouvelle version disponible » dans Paramètres.
 Avant chaque nouveau build, augmenter `version` et `versionCode` dans `app.json`, `version` dans
 `package.json`, et `APP_VERSION` / `APP_VERSION_CODE` dans `src/constants/index.ts`.
 
+## 7. Serveur Contabo (Coolify)
+
+Le site et l'API tournent dans un seul conteneur (`Dockerfile`), projet Coolify `onile`, séparé de GeoBiz :
+`https://onile.geobizbenin.com`. Supabase reste la base et les comptes.
+
+- `SITE_DIR` active le site dans l'API (`server/site.mjs`). Les en-têtes sont lus dans `landing/vercel.json`.
+- Variables : celles de Render, plus `URL_PUBLIQUE=https://onile.geobizbenin.com`.
+- Le dépôt est lu en accès public : après un push, lancer **Deploy** dans Coolify.
+- Render et Vercel restent actifs tant que des versions installées et des liens de signature les utilisent.
+- Test : `node --test server/site.test.mjs`.
+
 ## Vérifications rapides
 
 - `GET {API_URL}/api/version` → la dernière version publiée.

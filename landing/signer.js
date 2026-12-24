@@ -3,7 +3,8 @@
 (async () => {
   const $ = (id) => document.getElementById(id);
   const [id, cleTexte] = location.hash.slice(1).split('.');
-  const route = 'https://onile-api.onrender.com/api/signatures/' + id;
+  // Sur Vercel, l'API est chez Render ; ailleurs, le site et l'API ont la même adresse.
+  const route = (location.hostname.endsWith('.vercel.app') ? 'https://onile-api.onrender.com' : '') + '/api/signatures/' + id;
 
   function afficherMessage(titre, texte, reessayer) {
     $('contenu').hidden = true;
