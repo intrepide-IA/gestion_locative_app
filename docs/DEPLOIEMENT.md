@@ -124,13 +124,32 @@ Avant chaque nouveau build, augmenter `version` et `versionCode` dans `app.json`
 ## 7. Serveur Contabo (Coolify)
 
 Le site et l'API tournent dans un seul conteneur (`Dockerfile`), projet Coolify `onile`, séparé de GeoBiz :
-`https://onile.geobizbenin.com`. Supabase reste la base et les comptes.
+`https://onile.geobizbenin.com`. Objectif : quitter Render, Vercel et Supabase.
 
 - `SITE_DIR` active le site dans l'API (`server/site.mjs`). Les en-têtes sont lus dans `landing/vercel.json`.
 - Variables : celles de Render, plus `URL_PUBLIQUE=https://onile.geobizbenin.com`.
 - Le dépôt est lu en accès public : après un push, lancer **Deploy** dans Coolify.
 - Render et Vercel restent actifs tant que des versions installées et des liens de signature les utilisent.
 - Test : `node --test server/site.test.mjs`.
+
+### Comptes et sauvegardes (`onile-donnees`)
+
+Deuxième application Coolify du projet `onile`, décrite par `supabase/docker-compose.yml` : PostgreSQL 17,
+GoTrue (`/auth/v1`) et PostgREST (`/rest/v1`), à la même adresse que le site. La base n'a aucun port public.
+
+- Le service `schema` rejoue `supabase/migrations/` à chaque déploiement : une migration doit rester rejouable.
+- Secrets : `POSTGRES_PASSWORD`, `MDP_SERVICES`, `JWT_SECRET`, dans Coolify et dans `~/.onile-donnees.env` sur le
+  serveur (lecture réservée au propriétaire). Les deux mots de passe ne servent qu'au premier démarrage de la base :
+  les changer dans Coolify seul couperait l'accès.
+- `INSCRIPTIONS_FERMEES=true` jusqu'à l'import des comptes de Supabase.
+
+Encore sur Supabase, tant que ces étapes ne sont pas faites :
+
+1. importer les comptes (avec leurs mots de passe hachés) et les sauvegardes ;
+2. remplacer le stockage des contrats à signer (`/storage/v1`, bucket `signatures`) ;
+3. configurer l'envoi des codes par e-mail (SMTP) ;
+4. programmer et tester la sauvegarde de la base ;
+5. publier une version de l'application avec les nouvelles adresses, puis attendre la mise à jour des téléphones.
 
 ## Vérifications rapides
 
