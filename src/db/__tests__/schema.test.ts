@@ -56,6 +56,20 @@ describe('migrations', () => {
     expect(tableB).toBeNull();
   });
 
+  test('copie de sécurité : une fois, avant toute modification, seulement pour une base déjà utilisée', async () => {
+    const db = createNodeDatabase();
+    const migrations: Migration[] = [1, 2, 3].map((version) => ({ version, description: '', sql: `CREATE TABLE t${version} (x INTEGER);` }));
+    const copies: [number, number][] = [];
+    const avant = async (version: number) => {
+      copies.push([version, await getSchemaVersion(db)]);
+    };
+    await migrate(db, migrations.slice(0, 1), avant);
+    expect(copies).toEqual([]);
+    await migrate(db, migrations, avant);
+    await migrate(db, migrations, avant);
+    expect(copies).toEqual([[1, 1]]);
+  });
+
   test('refuse une base plus récente que l’application', async () => {
     const db = createNodeDatabase();
     await db.exec('PRAGMA user_version = 99');

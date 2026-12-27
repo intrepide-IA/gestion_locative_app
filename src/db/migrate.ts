@@ -9,13 +9,19 @@ export async function getSchemaVersion(db: SqlDatabase): Promise<number> {
 /**
  * Applique les migrations manquantes, chacune dans sa propre transaction :
  * un échec annule la migration en cours et laisse la base à la version précédente.
+ * `avant` : appelé une fois, seulement si une base déjà utilisée va être modifiée (copie de sécurité).
  */
-export async function migrate(db: SqlDatabase, migrations: readonly Migration[] = MIGRATIONS): Promise<number> {
+export async function migrate(
+  db: SqlDatabase,
+  migrations: readonly Migration[] = MIGRATIONS,
+  avant?: (version: number) => Promise<void>
+): Promise<number> {
   let version = await getSchemaVersion(db);
   const latest = migrations.length ? migrations[migrations.length - 1].version : 0;
   if (version > latest) {
     throw new Error(`Base en version ${version}, plus récente que l'application (${latest}).`);
   }
+  if (avant && version > 0 && version < latest) await avant(version);
   for (const migration of migrations) {
     if (migration.version <= version) continue;
     if (migration.version !== version + 1) {

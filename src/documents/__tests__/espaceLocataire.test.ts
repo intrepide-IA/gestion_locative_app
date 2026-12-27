@@ -1,7 +1,7 @@
 import { createMigratedDatabase } from '../../db/__tests__/nodeDatabase';
 import { enregistrerClauses, getBail, signerBail } from '../../repositories/bauxRepository';
 import { acheterElectricite } from '../../repositories/electriciteRepository';
-import { entrerLocataire, terminerContrat, retirerLocataire } from '../../repositories/locataireRepository';
+import { emettreRecuEntree, entrerLocataire, terminerContrat, retirerLocataire } from '../../repositories/locataireRepository';
 import { creerLogement } from '../../repositories/logementRepository';
 import { enregistrerPaiement, genererEcheances } from '../../repositories/loyerRepository';
 import { definirSignature, enregistrerProprietaire } from '../../repositories/proprietaireRepository';
@@ -44,6 +44,21 @@ test('le locataire voit ses reçus, et jamais un autre locataire', async () => {
   // Une seule copie de la signature du bailleur, partagée par tous les documents.
   expect(c.images).toEqual([SIGNATURE]);
   expect(c.documents.every((d) => !d.html.includes('data:image'))).toBe(true);
+});
+
+test('reçu d’entrée : visible une fois émis, pour le bon locataire, sans compter l’avance deux fois', async () => {
+  const { db, awa, koffi } = await deuxLocataires();
+  const payer = () => enregistrerPaiement(db, { locataireId: awa.locataireId, datePaiement: JOUR, montant: 25000, mode: 'especes' });
+  const avance = await payer();
+  await db.run('UPDATE paiements SET entree_contrat_id = ? WHERE id = ?', [awa.contratId, avance.paiementId]);
+  await payer();
+  const recus = async (id: number) => (await contenuLocataire(db, id, JOUR, adresse))!.documents.filter((d) => d.type === 'recu');
+  expect((await recus(awa.locataireId)).map((d) => d.montant)).toEqual([25000, 25000]);
+  const numero = await emettreRecuEntree(db, awa.contratId);
+  const [entree, ...autres] = await recus(awa.locataireId);
+  expect(entree).toMatchObject({ titre: `Reçu d’entrée ${numero}`, montant: 100000 });
+  expect(autres.map((d) => d.montant)).toEqual([25000]);
+  expect(await recus(koffi.locataireId)).toEqual([]);
 });
 
 test('contrat : invisible avant signature, signature seulement si le bailleur l’a ouverte, puis lecture seule', async () => {

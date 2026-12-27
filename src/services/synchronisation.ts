@@ -222,13 +222,14 @@ let dernierControle = '';
 /**
  * Envoi automatique au retour d'Internet. Sans compte, sans première synchronisation manuelle (mot de passe
  * de chiffrement inconnu) ou sans nouvelle donnée, ne fait rien. N'échoue jamais : nouvel essai plus tard.
+ * `sansAttendre` : avant une mise à jour, envoie tout de suite, sans l'intervalle d'une heure.
  */
-export function synchroniserAutomatiquement(): Promise<void> {
+export function synchroniserAutomatiquement(sansAttendre = false): Promise<void> {
   envoiEnCours ??= (async () => {
     try {
-      if (!synchronisationConfiguree() || Date.now() < prochainEssai) return;
+      if (!synchronisationConfiguree() || (!sansAttendre && Date.now() < prochainEssai)) return;
       const derniere = Date.parse((await lireParametre('derniere_synchronisation')) ?? '');
-      if (Math.abs(Date.now() - derniere) < INTERVALLE_ENVOI) return;
+      if (!sansAttendre && Math.abs(Date.now() - derniere) < INTERVALLE_ENVOI) return;
       const etat = async () => {
         const r = await (await getDatabase()).get<{ n: number }>('SELECT total_changes() AS n');
         return `${(await maisons.active()).id}:${r?.n}`;

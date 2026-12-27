@@ -11,8 +11,8 @@ import { achatsDuContrat, situationElectricite } from '../repositories/electrici
 import { contratsDuLocataire, getLocataire } from '../repositories/locataireRepository';
 import { echeancesDuLocataire, echeancierDuLocataire, paiementsDuLocataire, situationLocataire } from '../repositories/loyerRepository';
 import { getProprietaire } from '../repositories/proprietaireRepository';
-import { donneesFacture, donneesFactureElectricite, donneesRecu } from './donnees';
-import { htmlFacture, htmlFactureElectricite, htmlRecu } from './gabarits';
+import { donneesFacture, donneesFactureElectricite, donneesRecu, donneesRecuEntree } from './donnees';
+import { htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuEntree, totalEntree } from './gabarits';
 import { lireLiens, preparerEnvoi, type LienSignature } from './signatureDistance';
 
 export interface AccesLocataire {
@@ -89,8 +89,19 @@ export async function contenuLocataire(
   const documents: DocumentPublie[] = [];
   const compteurs: ContenuLocataire['compteurs'] = [];
   let signer: string | null = null;
+  let recusRemplaces: string[] = [];
 
   if (contrat) {
+    // Numéroté quand le propriétaire l'ouvre : une caution inscrite au contrat ne prouve pas, seule, qu'elle a été versée.
+    const { recu_entree } = (await db.get<{ recu_entree: string | null }>('SELECT recu_entree FROM contrats WHERE id = ?', [contrat.id]))!;
+    if (recu_entree) {
+      const entree = await donneesRecuEntree(db, contrat.id, maison);
+      const montant = totalEntree(entree);
+      if (montant > 0) {
+        documents.push({ type: 'recu', titre: `Reçu d’entrée ${recu_entree}`, date: entree.date, montant, html: htmlRecuEntree(entree) });
+        recusRemplaces = entree.recusRemplaces;
+      }
+    }
     const bail = await getBail(db, contrat.id);
     // Un contrat non signé reste chez le propriétaire : le locataire ne le lit que par la signature ouverte pour lui.
     if (bail.signature_locataire) {
@@ -111,7 +122,7 @@ export async function contenuLocataire(
       }
     }
   }
-  for (const p of paiements.filter((x) => x.recu_numero && !x.annule_le).slice(0, DOCUMENTS_MAX)) {
+  for (const p of paiements.filter((x) => x.recu_numero && !x.annule_le && !recusRemplaces.includes(x.recu_numero)).slice(0, DOCUMENTS_MAX)) {
     documents.push({ type: 'recu', titre: `Reçu ${p.recu_numero}`, date: p.date_paiement, montant: p.montant, html: htmlRecu(await donneesRecu(db, p.id, maison)) });
   }
   for (const e of echeances.filter((x) => x.facture_numero).slice(0, DOCUMENTS_MAX)) {

@@ -9,6 +9,7 @@ import * as IntentLauncher from 'expo-intent-launcher';
 
 import { APP_VERSION, APP_VERSION_CODE } from '../constants';
 import { versionPlusRecente } from '../domain/version';
+import { synchroniserAutomatiquement } from './synchronisation';
 
 const URL_API = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');
 const RELEASES = 'https://api.github.com/repos/intrepide-IA/gestion_locative_app/releases/latest';
@@ -62,8 +63,12 @@ async function derniereReleaseGitHub(): Promise<VersionPubliee | null> {
   }
 }
 
-/** Télécharge l'APK (progression de 0 à 1) puis ouvre l'installateur d'Android. */
+/** Au-delà, l'installation s'ouvre sans attendre la fin de l'envoi : les données restent de toute façon sur le téléphone. */
+const ATTENTE_ENVOI = 30_000;
+
+/** Télécharge l'APK (progression de 0 à 1), envoie les dernières données au compte s'il y en a un, puis ouvre l'installateur d'Android. */
 export async function telechargerEtInstaller(v: VersionPubliee, onProgression: (part: number) => void): Promise<void> {
+  const envoi = synchroniserAutomatiquement(true);
   const fichier = `${FileSystem.cacheDirectory}onile-${v.version}.apk`;
   await FileSystem.deleteAsync(fichier, { idempotent: true });
   const tache = FileSystem.createDownloadResumable(v.url_apk, fichier, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
@@ -78,6 +83,7 @@ export async function telechargerEtInstaller(v: VersionPubliee, onProgression: (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ version: v.version }),
   }).catch(() => undefined);
+  await Promise.race([envoi, new Promise((fini) => setTimeout(fini, ATTENTE_ENVOI))]);
   const contenu = await FileSystem.getContentUriAsync(resultat.uri);
   // FLAG_GRANT_READ_URI_PERMISSION (1) : l'installateur peut lire le fichier de l'application.
   await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {

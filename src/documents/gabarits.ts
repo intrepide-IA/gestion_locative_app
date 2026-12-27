@@ -75,12 +75,12 @@ function page(
   .muted { color: ${colors.muted}; }
   .doc { text-align: right; }
   .doc h1 { margin: 0; font-size: 22px; color: ${colors.primary}; letter-spacing: 1px; }
-  .blocs { display: flex; gap: 16px; margin: 22px 0 0; }
+  .blocs { display: flex; flex-wrap: wrap; gap: 16px; margin: 22px 0 0; }
   .blocs.details { margin: 12px 0 22px; }
   .bloc .ligne { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
   .bloc .ligne span:first-child { color: ${colors.muted}; }
   .bloc .nom { font-size: 15px; font-weight: 700; display: block; margin-bottom: 4px; }
-  .bloc { flex: 1; background: ${colors.background}; border-radius: 10px; padding: 12px 14px; }
+  .bloc { flex: 1 1 200px; min-width: 0; background: ${colors.background}; border-radius: 10px; padding: 12px 14px; }
   .bloc h2 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: ${colors.muted}; letter-spacing: .5px; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
   th { text-align: left; background: ${colors.primary}; color: #fff; padding: 9px 10px; font-size: 12px; }

@@ -64,6 +64,28 @@ async function encryptPlaintextDatabaseOnce(key: string): Promise<void> {
   }
 }
 
+const fichierCopie = (fichier: string) => `avant-maj-${fichier}`;
+const supprimerCopie = (fichier: string) => SQLite.deleteDatabaseAsync(fichierCopie(fichier)).catch(() => undefined); // Absente : rien à faire.
+
+/**
+ * Copie chiffrée (même clé) de la base telle qu'elle était avant la mise à jour ; seule la dernière est gardée.
+ * N'empêche jamais d'ouvrir l'application : sans copie (mémoire pleine), la migration reste annulée en cas d'échec.
+ * shortcut: pas d'écran pour la restaurer, à ajouter dans une version corrective si une migration abîmait des données.
+ */
+async function copierAvantMigration(native: SQLite.SQLiteDatabase, fichier: string, key: string, version: number): Promise<void> {
+  await supprimerCopie(fichier);
+  try {
+    await native.execAsync(`ATTACH DATABASE '${databasePath(fichierCopie(fichier))}' AS copie KEY "x'${key}'";`);
+    try {
+      await native.execAsync(`SELECT sqlcipher_export('copie'); PRAGMA copie.user_version = ${Number(version)};`);
+    } finally {
+      await native.execAsync('DETACH DATABASE copie;');
+    }
+  } catch {
+    await supprimerCopie(fichier); // Copie incomplète : inutile et trompeuse.
+  }
+}
+
 const natives = new Map<string, SQLite.SQLiteDatabase>();
 
 /**
@@ -84,7 +106,7 @@ async function ouvrirBase(fichier: string): Promise<SqlDatabase> {
   natives.set(fichier, native);
 
   const db = fromExpoDatabase(native);
-  await migrate(db);
+  await migrate(db, undefined, (version) => copierAvantMigration(native, fichier, key, version));
   return db;
 }
 
@@ -96,7 +118,10 @@ export const maisons = creerGestionMaisons({
     await natives.get(fichier)?.closeAsync();
     natives.delete(fichier);
   },
-  supprimerFichier: (fichier) => SQLite.deleteDatabaseAsync(fichier),
+  supprimerFichier: async (fichier) => {
+    await SQLite.deleteDatabaseAsync(fichier);
+    await supprimerCopie(fichier);
+  },
   lire: (cle) => SecureStore.getItemAsync(cle),
   ecrire: (cle, valeur) => SecureStore.setItemAsync(cle, valeur),
 });
