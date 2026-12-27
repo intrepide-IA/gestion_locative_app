@@ -35,7 +35,7 @@ export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { re
         options={[
           { valeur: 'onile', libelle: 'Onílé', detail: 'Page complète, avec tableau' },
           { valeur: 'quittance', libelle: 'Quittance', detail: 'Une bande, comme en agence' },
-          { valeur: 'carnet', libelle: 'Carnet à souche', detail: 'Souche à gauche, reçu à droite' },
+          { valeur: 'carnet', libelle: 'Carnet à souche', detail: 'Le locataire reçoit le reçu ; votre souche s’imprime à côté' },
         ]}
       />
       <Bouton titre="Voir un exemple" variante="secondaire" onPress={() => ouvrir(() => preparerExemple('loyer', recu, electricite))} />

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { ChampDate } from '../../components/ui/ChampDate';
-import { Bouton, Champ } from '../../components/ui/kit';
+import { Bouton, Champ, ChampMotDePasse } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
 import { messageErreur } from '../../domain/erreurs';
@@ -24,12 +24,11 @@ function Confirmation({ motif, setMotif, pin, setPin }: { motif: string; setMoti
   return (
     <View className="gap-3 bg-accent/10 rounded-2xl p-4">
       <Champ libelle="Motif" obligatoire value={motif} onChangeText={setMotif} placeholder="Ex. erreur de saisie à l’entrée" multiline />
-      <Champ
+      <ChampMotDePasse
         libelle="Votre code PIN"
         obligatoire
         value={pin}
         onChangeText={(v) => setPin(v.replace(/\D/g, ''))}
-        secureTextEntry
         keyboardType="number-pad"
         maxLength={6}
       />

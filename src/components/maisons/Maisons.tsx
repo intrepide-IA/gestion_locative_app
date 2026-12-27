@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Check, ChevronDown, Home, Pencil, Plus, Trash2 } from 'lucide-react-native';
 
 import { confirmer, informer } from '../ui/confirmer';
 import { Feuille } from '../ui/Feuille';
-import { Bouton, Champ } from '../ui/kit';
+import { Bouton, Champ, ChampMotDePasse } from '../ui/kit';
 import { Text } from '../ui/Text';
 import { maisons as gestion } from '../../db/client';
+import { definirAdresseMaison, getProprietaire } from '../../repositories/proprietaireRepository';
 import type { Maison } from '../../db/maisons';
 import { pinService } from '../../security/native';
 import { synchroniserNotifications } from '../../services/notifications';
@@ -91,7 +92,7 @@ export function BoutonMaison() {
 export function ListeMaisons({ onChange }: { onChange: () => void }) {
   const { liste, active, changer, recharger } = useMaisons();
   const [nouvelle, setNouvelle] = useState('');
-  const [edition, setEdition] = useState<{ id: string; nom: string } | null>(null);
+  const [edition, setEdition] = useState<{ id: string; nom: string; adresse: string } | null>(null);
   const [enCours, setEnCours] = useState(false);
 
   const action = async (f: () => Promise<void>, titreErreur: string) => {
@@ -111,6 +112,12 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
       await changer(m.id);
       onChange();
     }, 'Changement impossible');
+
+  const modifier = (m: Maison) =>
+    action(async () => {
+      const profil = await getProprietaire(await gestion.basePour(m));
+      setEdition({ id: m.id, nom: m.nom, adresse: profil?.adresse_maison ?? '' });
+    }, 'Ouverture impossible');
 
   const ajouter = () =>
     action(async () => {
@@ -150,23 +157,27 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
           <View key={m.id} className={`flex-row items-center px-4 py-3 ${i < liste.length - 1 ? 'border-b border-border' : ''}`}>
             {edition?.id === m.id ? (
               <>
-                <TextInput
-                  value={edition.nom}
-                  onChangeText={(nom) => setEdition({ id: m.id, nom })}
-                  autoFocus
-                  className="flex-1 bg-background rounded-xl px-3 py-2 text-ink"
-                  style={{ fontFamily: 'Inter' }}
-                />
+                <View className="flex-1 gap-3">
+                  <Champ libelle="Nom de la maison" value={edition.nom} onChangeText={(nom) => setEdition({ ...edition, nom })} autoFocus />
+                  <Champ
+                    libelle="Où se trouve la maison ?"
+                    placeholder="Quartier, rue, ville"
+                    aide="Imprimé sur les reçus, après « Maison sise à »."
+                    value={edition.adresse}
+                    onChangeText={(adresse) => setEdition({ ...edition, adresse })}
+                  />
+                </View>
                 <Pressable
                   onPress={() =>
                     action(async () => {
                       await gestion.renommer(m.id, edition.nom);
+                      await definirAdresseMaison(await gestion.basePour(m), edition.adresse);
                       setEdition(null);
                       await recharger();
-                    }, 'Renommage impossible')
+                    }, 'Enregistrement impossible')
                   }
                   accessibilityRole="button"
-                  accessibilityLabel="Enregistrer le nom"
+                  accessibilityLabel="Enregistrer la maison"
                   className="ml-2 w-10 h-10 rounded-full bg-primary items-center justify-center"
                 >
                   <Check size={18} color={colors.white} />
@@ -183,7 +194,7 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
                   </View>
                   <Text className={`text-base ${m.id === active?.id ? 'font-semibold text-ink' : 'text-ink'}`}>{m.nom}</Text>
                 </Pressable>
-                <Pressable onPress={() => setEdition({ id: m.id, nom: m.nom })} accessibilityRole="button" accessibilityLabel={`Renommer ${m.nom}`} className="p-2">
+                <Pressable onPress={() => modifier(m)} accessibilityRole="button" accessibilityLabel={`Modifier ${m.nom}`} className="p-2">
                   <Pencil size={16} color={colors.muted} />
                 </Pressable>
                 {liste.length > 1 && m.id !== active?.id ? (
@@ -226,7 +237,7 @@ function SaisiePin({ onValider }: { onValider: (pin: string) => void }) {
   return (
     <>
       <Text className="text-muted">Confirmez la suppression avec votre code PIN.</Text>
-      <Champ libelle="Code PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} secureTextEntry keyboardType="number-pad" maxLength={6} />
+      <ChampMotDePasse libelle="Code PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} />
       <Bouton titre="Supprimer la maison" variante="danger" onPress={() => onValider(pin)} desactive={pin.length < 4} />
     </>
   );

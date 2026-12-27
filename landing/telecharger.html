@@ -50,6 +50,13 @@
     .qr.visible { display: block; }
     .qr img, .qr canvas { margin: 10px auto 0; }
     .alerte { background: var(--accent-soft); border-radius: 16px; padding: 14px 16px; font-size: 14px; margin-top: 18px; }
+    .versions { margin-top: 28px; border-top: 1px solid var(--mint); padding-top: 14px; }
+    .versions summary { cursor: pointer; font-weight: 600; min-height: 44px; display: list-item; line-height: 44px; }
+    .versions summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+    .versions ul { list-style: none; margin: 14px 0 0; padding: 0; }
+    .versions li { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--mint); padding: 6px 0; }
+    .versions li span { color: var(--muted); font-size: 14px; display: block; }
+    .versions li a { flex: none; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; color: var(--primary); }
     footer { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 16px; }
     footer a { margin: 0 8px; white-space: nowrap; }
     @media (max-width: 760px) { .grille { grid-template-columns: 1fr; } .carte { border-radius: 24px; } }
@@ -78,7 +85,7 @@
           <li>Version <b id="version">…</b></li>
           <li>Taille <b id="taille">…</b></li>
           <li>Publiée le <b id="date">…</b></li>
-          <li>Android <b>8 ou plus</b></li>
+          <li>Android <b>7 ou plus</b></li>
         </ul>
         <p class="notes" id="notes" hidden></p>
 
@@ -98,6 +105,18 @@
         </div>
 
         <div class="etat" id="etat" role="status"></div>
+
+        <details class="versions" id="versions" hidden>
+          <summary>Autres versions</summary>
+          <div class="alerte">
+            Prenez la dernière version si elle fonctionne sur votre téléphone. Android refuse d’installer une ancienne version
+            par-dessus une plus récente : il faut d’abord désinstaller Onílé, ce qui <b>efface les données du téléphone</b>.
+            Faites une sauvegarde avant. Une ancienne version peut ne pas savoir relire une sauvegarde plus récente.
+          </div>
+          <ul id="anciennes"></ul>
+        </details>
+
+        <p><a href="/nouveautes">Voir les nouveautés et corrections</a></p>
 
         <div class="qr" id="qr">
           <p style="margin:0;color:var(--muted)">Sur ordinateur ? Scannez ce code avec votre téléphone Android pour télécharger l’application directement dessus.</p>
@@ -307,6 +326,29 @@
     $('bouton').addEventListener('click', telecharger);
     $('annuler').addEventListener('click', () => controleur?.abort());
     charger();
+
+    // Les 10 dernières versions (la première est déjà sur le bouton principal).
+    fetch('/api/apk?liste=1')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(({ versions }) => {
+        for (const v of versions.slice(1)) {
+          const li = document.createElement('li');
+          const texte = document.createElement('div');
+          const detail = document.createElement('span');
+          const ancienServeur = v.version.localeCompare('1.0.32', 'en', { numeric: true }) < 0;
+          detail.textContent = `${dateFr(v.publiee_le)} · ${mo(v.taille)} Mo${ancienServeur ? ' · sans synchronisation avec le serveur actuel' : ''}`;
+          texte.append(`Version ${v.version}`, detail);
+          const a = document.createElement('a');
+          a.href = `/api/apk?version=${encodeURIComponent(v.version)}`;
+          a.download = v.nom;
+          a.textContent = 'Télécharger';
+          a.setAttribute('aria-label', `Télécharger la version ${v.version}`);
+          li.append(texte, a);
+          $('anciennes').append(li);
+        }
+        $('versions').hidden = versions.length < 2;
+      })
+      .catch(() => undefined);
   </script>
 </body>
 </html>

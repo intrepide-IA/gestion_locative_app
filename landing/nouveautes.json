@@ -1,0 +1,37 @@
+[
+  {
+    "version": "1.1.2",
+    "date": "2026-12-27",
+    "nouveautes": [
+      { "titre": "Quittance et carnet redessinés", "texte": "Les deux modèles de reçu de loyer sont plus nets et plus lisibles. Choisissez le vôtre dans Paramètres, Modèles de reçu.", "ecran": "Parametres" },
+      { "titre": "Adresse de la maison sur les reçus", "texte": "Dans Paramètres, Mes maisons, touchez le crayon et écrivez où se trouve la maison. Cette adresse remplace le nom de la maison sur les reçus.", "ecran": "Parametres" },
+      { "titre": "Un cachet pour tout le monde", "texte": "Dans Paramètres, Cachet : importez le vôtre, ou utilisez le cachet Onílé à votre nom.", "ecran": "Parametres" },
+      { "titre": "Les nouveautés expliquées", "texte": "Après chaque mise à jour, cette page montre ce qui a changé, et la visite guidée vous y conduit." },
+      { "titre": "Anciennes versions à télécharger", "texte": "La page de téléchargement du site garde les 10 dernières versions de l’application." }
+    ],
+    "corrections": [
+      "Carnet à souche : le locataire reçoit seulement sa partie. La souche du bailleur apparaît à l’impression.",
+      "Reçu d’électricité : les kWh déjà utilisés avant l’achat sont écrits en rouge.",
+      "Mots de passe : un œil permet de les afficher ou de les masquer."
+    ]
+  },
+  {
+    "version": "1.1.1",
+    "date": "2026-12-27",
+    "nouveautes": [
+      { "titre": "Reçu d’entrée chez le locataire", "texte": "Le locataire retrouve son reçu d’entrée dans son espace en ligne." }
+    ],
+    "corrections": ["Avant une mise à jour, vos données sont copiées sur le téléphone et envoyées à votre compte si vous en avez un."]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-12-27",
+    "nouveautes": [
+      { "titre": "Compte propriétaire ou agence", "texte": "Dans Paramètres, touchez votre profil. L’agence peut ajouter son RCCM et son IFU.", "ecran": "Parametres" },
+      { "titre": "Logo ou photo", "texte": "Ajoutez votre logo ou votre photo : il apparaît sur vos reçus.", "ecran": "Parametres" },
+      { "titre": "Rapport du mois", "texte": "Dans Loyers, touchez « Rapport du mois » : ce qui était attendu, payé, et ce qui reste.", "ecran": "Invoices" },
+      { "titre": "Reçu d’électricité simple", "texte": "Les kWh achetés et l’index de coupure en grand. Le reçu s’envoie aussi en image.", "ecran": "Electricite" }
+    ],
+    "corrections": ["Les reçus de loyer citent les mois payés et la somme en lettres."]
+  }
+]

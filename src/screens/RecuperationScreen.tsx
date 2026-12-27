@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckCircle2, Download, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react-native';
 
-import { Bouton, BoutonRetour, Carte, Champ, EnTete } from '../components/ui/kit';
+import { Bouton, BoutonRetour, Carte, ChampMotDePasse, EnTete } from '../components/ui/kit';
 import { Text } from '../components/ui/Text';
 import { LONGUEUR_MIN_MOT_DE_PASSE } from '../domain/chiffrementSauvegarde';
 import { messageErreur } from '../domain/erreurs';
@@ -145,19 +145,17 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
             <Text className="text-muted">
               {PIN_MIN_LENGTH} à {PIN_MAX_LENGTH} chiffres, sans suite évidente (1234, 0000…).
             </Text>
-            <Champ
+            <ChampMotDePasse
               libelle="Nouveau code"
               value={code}
               onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
-              secureTextEntry
               keyboardType="number-pad"
               maxLength={PIN_MAX_LENGTH}
             />
-            <Champ
+            <ChampMotDePasse
               libelle="Confirmer le code"
               value={codeConfirme}
               onChangeText={(v) => setCodeConfirme(v.replace(/\D/g, ''))}
-              secureTextEntry
               keyboardType="number-pad"
               maxLength={PIN_MAX_LENGTH}
             />
@@ -174,8 +172,8 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
               <Text className="text-lg font-semibold text-ink">Mot de passe de la sauvegarde</Text>
             </View>
             <Text className="text-muted">Il vous sera demandé pour restaurer vos données. Notez-le bien : sans lui, la sauvegarde ne peut pas être ouverte.</Text>
-            <Champ libelle="Mot de passe" value={mdp} onChangeText={setMdp} secureTextEntry autoCapitalize="none" />
-            <Champ libelle="Confirmer le mot de passe" value={confirmation} onChangeText={setConfirmation} secureTextEntry autoCapitalize="none" />
+            <ChampMotDePasse libelle="Mot de passe" value={mdp} onChangeText={setMdp} autoCapitalize="none" />
+            <ChampMotDePasse libelle="Confirmer le mot de passe" value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
             {progression ? <Text className="text-primary font-medium">{progression}</Text> : null}
             {erreur ? <Text className="text-danger">{erreur}</Text> : null}
             <Bouton titre="Extraire mes données" onPress={extraire} chargement={enCours} />

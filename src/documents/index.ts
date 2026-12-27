@@ -22,6 +22,7 @@ import { donneesContrat, htmlContrat } from './contrat';
 import { donneesEtatDesLieux, htmlEtatDesLieux, sectionEtatDesLieux } from './etatDesLieux';
 import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuEntree, htmlRecuReservation, totalEntree } from './gabarits';
 import { applicationsWhatsApp, envoyerPdfWhatsApp, ouvrirDiscussionWhatsApp, partagerFichierBinaire, imprimerHtml, partagerPdf } from './partage';
+import { avecSouche } from './bordereaux';
 import { htmlLivre, xlsxLivre } from './livre';
 import { htmlRapportMensuel, lignesRapport } from './rapport';
 import type { ModeleElectricite, ModeleRecu } from '../repositories/proprietaireRepository';
@@ -217,7 +218,7 @@ export async function preparerExemple(quoi: 'loyer' | 'compteur', modele_recu: M
           montantFacture: 1800,
           montantRecu: 1800,
           ecart: 0,
-          indexAchat: 225,
+          indexAchat: 229,
           indexCoupure: 234,
           annulee: false,
           filigrane: 'EXEMPLE',
@@ -277,7 +278,7 @@ export async function preparerEtatDesLieux(contratId: number): Promise<DocumentP
 }
 
 export function imprimerDocument(doc: DocumentPdf): Promise<void> {
-  return imprimerHtml(doc.html);
+  return imprimerHtml(avecSouche(doc.html));
 }
 
 export function partagerDocument(doc: DocumentPdf): Promise<void> {

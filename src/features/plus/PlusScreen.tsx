@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, BellRing, BookOpen, ChevronRight, Compass, MessageSquareHeart, FileText, History, Home, Cloud, Database, Download, Fingerprint, ImageIcon, Lock, PenLine, Receipt, Shield, Stamp, Zap } from 'lucide-react-native';
+import { Bell, BellRing, BookOpen, ChevronRight, Compass, Megaphone, MessageSquareHeart, FileText, History, Home, Cloud, Database, Download, Fingerprint, ImageIcon, Lock, PenLine, Receipt, Shield, Stamp, Zap } from 'lucide-react-native';
 import { nouvelleVersion, telechargerEtInstaller, type VersionPubliee } from '../../services/miseAJour';
 import { useNavigation } from '@react-navigation/native';
 
@@ -10,9 +10,10 @@ import { ListeMaisons, useMaisons } from '../../components/maisons/Maisons';
 import { Feuille } from '../../components/ui/Feuille';
 import { PadSignature } from '../../components/ui/PadSignature';
 import { informer } from '../../components/ui/confirmer';
-import { Bouton, BoutonRetour, Champ, Choix, EnTete } from '../../components/ui/kit';
+import { Bouton, BoutonRetour, Champ, ChampMotDePasse, Choix, EnTete } from '../../components/ui/kit';
 import { Cible, useDefilementVisite, useReinitialiserVisite, useVisite } from '../../components/visite/Visite';
 import { VISITES } from '../../components/visite/visites';
+import { ouvrirPageNouveautes } from '../nouveautes/AvecNouveautes';
 import { AvisForm } from './AvisForm';
 import { ImageProfilForm } from './ImageProfilForm';
 import { ModelesRecusForm } from './ModelesRecusForm';
@@ -134,7 +135,9 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
 
         <Cible id="parametres.maisons">
         <Groupe titre="Maisons">
+          <Cible id="parametres.adresse">
           <Ligne icone={<Home size={18} color={colors.primary} />} libelle="Mes maisons" detail={maisonActive?.nom} onPress={() => setMaisons(true)} dernier />
+          </Cible>
         </Groupe>
         </Cible>
 
@@ -152,20 +155,22 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
             detail={proprietaire?.logo_uri ? 'Enregistré' : 'À ajouter'}
             onPress={() => setImage('logo')}
           />
-          {proprietaire?.type_compte === 'agence' ? (
-            <Ligne
-              icone={<Stamp size={18} color={colors.primary} />}
-              libelle="Cachet de l’agence"
-              detail={proprietaire.cachet ? 'Enregistré' : 'À ajouter'}
-              onPress={() => setImage('cachet')}
-            />
-          ) : null}
+          <Cible id="parametres.cachet">
+          <Ligne
+            icone={<Stamp size={18} color={colors.primary} />}
+            libelle="Cachet"
+            detail={proprietaire?.cachet ? 'Enregistré' : 'À ajouter'}
+            onPress={() => setImage('cachet')}
+          />
+          </Cible>
+          <Cible id="parametres.recus">
           <Ligne
             icone={<Receipt size={18} color={colors.primary} />}
             libelle="Modèles de reçu"
             detail="Choisir"
             onPress={() => setModeles(true)}
           />
+          </Cible>
           <Ligne
             icone={<FileText size={18} color={colors.primary} />}
             libelle="Modèles de contrat"
@@ -207,6 +212,14 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
               detail="Écrivez-nous"
               onPress={() => setAvis(true)}
             />
+            <Cible id="parametres.nouveautes">
+            <Ligne
+              icone={<Megaphone size={18} color={colors.primary} />}
+              libelle="Nouveautés"
+              detail={`Version ${APP_VERSION}`}
+              onPress={() => void ouvrirPageNouveautes()}
+            />
+            </Cible>
             <Ligne
               icone={<Compass size={18} color={colors.primary} />}
               libelle="Revoir la visite guidée"
@@ -308,10 +321,11 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           }}
         />
       </Feuille>
-      <Feuille ouverte={image !== null} onFermer={() => setImage(null)} titre={image === 'cachet' ? 'Cachet de l’agence' : 'Logo ou photo'}>
+      <Feuille ouverte={image !== null} onFermer={() => setImage(null)} titre={image === 'cachet' ? 'Cachet' : 'Logo ou photo'}>
         {image ? (
           <ImageProfilForm
             laquelle={image}
+            nom={proprietaire?.nom ?? ''}
             actuelle={(image === 'logo' ? proprietaire?.logo_uri : proprietaire?.cachet) ?? null}
             onModifiee={() => {
               setImage(null);
@@ -498,13 +512,12 @@ function FormPin({ onTermine }: { onTermine: () => void }) {
       <Text className="text-muted">
         {PIN_MIN_LENGTH} à {PIN_MAX_LENGTH} chiffres, sans suite évidente (1234, 0000…).
       </Text>
-      <Champ libelle="Code actuel" value={actuel} onChangeText={(v) => setActuel(chiffres(v))} secureTextEntry keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
-      <Champ libelle="Nouveau code" value={nouveau} onChangeText={(v) => setNouveau(chiffres(v))} secureTextEntry keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
-      <Champ
+      <ChampMotDePasse libelle="Code actuel" value={actuel} onChangeText={(v) => setActuel(chiffres(v))} keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
+      <ChampMotDePasse libelle="Nouveau code" value={nouveau} onChangeText={(v) => setNouveau(chiffres(v))} keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
+      <ChampMotDePasse
         libelle="Confirmer le nouveau code"
         value={confirmation}
         onChangeText={(v) => setConfirmation(chiffres(v))}
-        secureTextEntry
         keyboardType="number-pad"
         maxLength={PIN_MAX_LENGTH}
       />

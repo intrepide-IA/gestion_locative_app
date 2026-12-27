@@ -479,6 +479,8 @@ ALTER TABLE paiements ADD COLUMN entree_contrat_id INTEGER REFERENCES contrats (
 CREATE INDEX paiements_entree ON paiements (entree_contrat_id);
 `;
 
+const V13 = 'ALTER TABLE proprietaire ADD COLUMN adresse_maison TEXT;';
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -492,6 +494,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 10, description: 'Réservation d’un logement avant l’entrée', sql: V10 },
   { version: 11, description: 'Types de logement libres et plusieurs modèles de contrat', sql: V11 },
   { version: 12, description: 'Compte agence, logo, cachet, chèque et reçu d’entrée', sql: V12 },
+  { version: 13, description: 'Endroit où se trouve la maison', sql: V13 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

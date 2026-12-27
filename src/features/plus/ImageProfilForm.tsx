@@ -6,6 +6,7 @@ import { ApercuSignature } from '../../components/ui/ApercuSignature';
 import { informer } from '../../components/ui/confirmer';
 import { Bouton } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
+import { cachetParDefaut } from '../../documents/commun';
 import { messageErreur } from '../../domain/erreurs';
 import { definirImage } from '../../repositories/proprietaireRepository';
 import { importerImage } from '../../services/images';
@@ -28,7 +29,7 @@ const TEXTES = {
 } as const;
 
 /** Logo (ou photo) et cachet, importés comme images. Le fond du cachet est retiré avant l'enregistrement. */
-export function ImageProfilForm({ laquelle, actuelle, onModifiee }: { laquelle: 'logo' | 'cachet'; actuelle: string | null; onModifiee: () => void }) {
+export function ImageProfilForm({ laquelle, actuelle, nom, onModifiee }: { laquelle: 'logo' | 'cachet'; actuelle: string | null; nom: string; onModifiee: () => void }) {
   const textes = TEXTES[laquelle];
   const [aDetourer, setADetourer] = useState<string | null>(null);
   const [nouvelle, setNouvelle] = useState<string | null>(null);
@@ -88,6 +89,9 @@ export function ImageProfilForm({ laquelle, actuelle, onModifiee }: { laquelle: 
         onPress={importer}
         chargement={!!aDetourer}
       />
+      {laquelle === 'cachet' && nom ? (
+        <Bouton titre="Utiliser le cachet Onílé à mon nom" variante="secondaire" onPress={() => setNouvelle(cachetParDefaut(nom))} />
+      ) : null}
       <Text className="text-muted text-xs">{textes.conseil}</Text>
       {actuelle && !nouvelle ? <Bouton titre={textes.retirer} variante="danger" onPress={() => enregistrer(null)} chargement={enCours} /> : null}
     </>

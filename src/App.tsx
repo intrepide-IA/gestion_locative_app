@@ -21,6 +21,7 @@ import { loadFonts } from './theme/fonts';
 import { installerDemo } from './dev/installerDemo';
 import { House, Users, Building2, Receipt, Wallet } from 'lucide-react-native';
 
+import { AvecNouveautes, noterVersion } from './features/nouveautes/AvecNouveautes';
 import { AccueilScreen } from './features/accueil/AccueilScreen';
 import { LocatairesScreen } from './features/locataires/LocatairesScreen';
 import { LogementsScreen } from './features/logements/LogementsScreen';
@@ -183,6 +184,12 @@ function useAccess(ready: boolean) {
   return { access, unlock: () => setAccess('unlocked'), lock: () => setAccess('locked') };
 }
 
+const AccueilApresNouveautes = () => (
+  <AvecNouveautes>
+    <MainTabs />
+  </AvecNouveautes>
+);
+
 export default function App() {
   const fontsLoaded = useFontsReady();
   const database = useDatabaseReady();
@@ -221,12 +228,12 @@ export default function App() {
           <StatusBar style={access === 'unlocked' ? 'dark' : 'light'} />
           <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
             {access === 'onboarding' ? (
-              <Stack.Screen name="Onboarding">{() => <OnboardingScreen onDone={unlock} />}</Stack.Screen>
+              <Stack.Screen name="Onboarding">{() => <OnboardingScreen onDone={() => void noterVersion().then(unlock)} />}</Stack.Screen>
             ) : access === 'locked' ? (
               <Stack.Screen name="Pin">{() => <PinScreen onSuccess={unlock} />}</Stack.Screen>
             ) : (
               <>
-                <Stack.Screen name="Main" component={MainTabs} />
+                <Stack.Screen name="Main" component={AccueilApresNouveautes} />
                 <Stack.Screen name="Parametres">
                   {({ navigation }) => <PlusScreen onVerrouiller={lock} onRetour={navigation.goBack} />}
                 </Stack.Screen>

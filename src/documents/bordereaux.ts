@@ -1,4 +1,4 @@
-/** Petits reçus imités du papier : quittance d'agence, carnet à souche, et reçu de compteur lisible sans savoir lire. */
+/** Petits reçus : quittance d'agence, carnet à souche, et reçu de compteur lisible sans savoir lire. */
 import { COMPTEURS } from '../domain/compteurs';
 import { formatDate, formatFCFA } from '../domain/format';
 import { montantEnLettres } from '../domain/lettres';
@@ -16,7 +16,20 @@ const STYLE_COMMUN = `
   .filigrane { position: absolute; top: 40%; left: 12%; font-size: 64px; font-weight: 800; color: rgba(192,57,43,.2); transform: rotate(-20deg); }
   .pied { text-align: center; font-size: 10px; opacity: .7; margin-top: 12px; }`;
 
-/** Ligne « libellé ……… valeur » des reçus papier. */
+/** Lignes « libellé, valeur » communes aux deux quittances. */
+const STYLE_QUITTANCE = `
+  body { padding: 24px; color: ${colors.ink}; font-size: 14px; line-height: 1.4; }
+  .rang { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; }
+  .emetteur { display: flex; align-items: center; gap: 14px; flex: 1 1 250px; min-width: 0; }
+  .nom { font-size: 19px; font-weight: 800; line-height: 1.2; }
+  .muted { color: ${colors.muted}; font-size: 12px; }
+  h1 { font-size: 19px; margin: 0; }
+  .montant { white-space: nowrap; font-weight: 800; font-size: 24px; }
+  .champ { display: flex; gap: 14px; padding: 9px 0; border-bottom: 1px solid ${colors.border}; }
+  .champ span { flex: 0 0 112px; color: ${colors.muted}; }
+  .champ b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .notes { margin: 12px 0 0; }
+  .bas { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; margin-top: 18px; }`;
 const champ = (libelle: string, valeur: string) =>
   valeur ? `<div class="champ"><span>${libelle}</span><b>${echapper(valeur)}</b></div>` : '';
 
@@ -30,80 +43,76 @@ const complements = (d: DonneesQuittance) => `
   ${d.notes ? `<p class="notes">${d.notes}</p>` : ''}
   ${d.annule ? `<p class="notes" style="color:${colors.danger}"><b>Paiement annulé le ${formatDate(d.annule.le)}</b> : ${echapper(d.annule.motif)}</p>` : ''}`;
 
-const lieu = (d: DonneesQuittance) => [d.destinataire.maison, d.destinataire.logement].filter(Boolean).join(', ');
+/** Nom de la maison et logement ; l'endroit où elle se trouve a sa propre ligne. */
+const logement = (d: Pick<DonneesQuittance, 'destinataire'>) =>
+  [d.destinataire.maison, d.destinataire.logement].filter(Boolean).join(', ');
+
+const situation = (d: DonneesQuittance) =>
+  `${champ('Maison sise à', d.emetteur.adresse_maison ?? '')}${champ('Logement', logement(d))}`;
+
+const coordonnees = (d: DonneesQuittance) =>
+  [identifiants(d.emetteur), d.emetteur.adresse, telephones(d.emetteur) && `Tél : ${telephones(d.emetteur)}`]
+    .filter(Boolean)
+    .map((l) => `<div class="muted">${echapper(l as string)}</div>`)
+    .join('');
 
 /** Quittance d'une seule bande, comme celles que les agences font imprimer. */
 export function htmlBandeQuittance(d: DonneesQuittance): string {
   const e = d.emetteur;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(d.titre)} ${echapper(d.numero)}</title><style>${STYLE_COMMUN}
-  body { padding: 28px; color: #111; font-size: 14px; }
-  .bande { position: relative; border: 1px solid #111; padding: 18px 22px; }
-  .tete { display: flex; align-items: center; gap: 14px; }
-  .tete .nom { font: 800 25px/1.15 Rockwell, 'Roboto Slab', Georgia, serif; text-transform: uppercase; }
-  .tete small { display: block; font-size: 12px; margin-top: 3px; }
-  .bpf { margin-left: auto; text-align: center; font-weight: 700; white-space: nowrap; }
-  .bpf div { margin-top: 4px; padding: 8px 12px; border: 1px solid #111; font-size: 18px; background: repeating-linear-gradient(135deg, #fff 0 5px, #ECECEC 5px 7px); }
-  .titre { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 14px 0 8px; }
-  .titre h1 { margin: 0; font-size: 18px; border: 2px solid #111; border-radius: 10px; padding: 6px 18px; }
-  .titre span { color: #B3261E; font-weight: 700; font-size: 16px; }
-  .champ { display: flex; gap: 10px; align-items: baseline; margin-top: 9px; }
-  .champ span { font-family: Georgia, serif; font-style: italic; white-space: nowrap; }
-  .champ b { flex: 1; border-bottom: 1px dotted #555; padding: 0 4px 2px; }
-  .notes { margin: 10px 0 0; line-height: 1.45; }
-  .bas { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(d.titre)} ${echapper(d.numero)}</title><style>${STYLE_COMMUN}${STYLE_QUITTANCE}
+  .bande { position: relative; overflow: hidden; border: 1px solid ${colors.border}; border-top: 6px solid ${colors.primary}; border-radius: 6px; padding: 20px 24px; }
+  .titre { background: ${colors.background}; border-radius: 6px; padding: 12px 16px; margin: 18px 0 6px; }
+  .titre h1, .titre .montant { color: ${colors.primary}; }
 </style></head><body><div class="bande">${filigrane(d.filigrane)}
-  <div class="tete">${logo(e, 64, '')}<div><div class="nom">${echapper(e.nom)}</div>
-    ${estAgence(e) ? '<small><b>AGENCE IMMOBILIÈRE</b></small>' : ''}
-    ${identifiants(e) ? `<small>${echapper(identifiants(e))}</small>` : ''}
-    <small>${echapper([telephones(e) && `Tél : ${telephones(e)}`, e.adresse].filter(Boolean).join('   '))}</small></div>
-    <div class="bpf">B.P.F<div>${formatFCFA(d.montant)}</div></div></div>
-  <div class="titre"><h1>${echapper(d.titre)}</h1><span>N° ${echapper(d.numero)}</span></div>
+  <div class="emetteur">${logo(e, 60, '')}<div><div class="nom">${echapper(e.nom)}</div>
+    ${estAgence(e) ? '<div><b>Agence immobilière</b></div>' : ''}${coordonnees(d)}</div></div>
+  <div class="rang titre"><div><h1>${echapper(d.titre)}</h1><div class="muted">N° ${echapper(d.numero)}</div></div><div class="montant">${formatFCFA(d.montant)}</div></div>
   ${champ(d.destinataire.clientElectricite ? 'Client' : 'Locataire', d.destinataire.nom)}
   ${champ('La somme de', montantEnLettres(d.montant))}
   ${champ('Pour', pour(d))}
-  ${champ('Maison sise à', lieu(d))}
+  ${situation(d)}
   ${champ('Payé par', reglement(d))}
   ${complements(d)}
   <div class="bas"><div>Pour acquit, le <b>${formatDate(d.date)}</b></div>${blocSignature(e)}</div>
 </div><div class="pied">${PIED}</div></body></html>`;
 }
 
-/** Reçu de carnet : la souche à garder à gauche, le reçu à remettre à droite. */
+const CARNET = 'class="carnet"';
+
+/** Impression : le bailleur garde la souche. Le document envoyé au locataire ne la montre jamais. */
+export const avecSouche = (html: string) => html.replace(CARNET, 'class="carnet avec-souche"');
+
+/** Reçu de carnet : seul le reçu est visible, la souche du bailleur s'ajoute à l'impression. */
 export function htmlCarnet(d: DonneesQuittance): string {
   const e = d.emetteur;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(d.titre)} ${echapper(d.numero)}</title><style>${STYLE_COMMUN}
-  body { padding: 24px; color: #1D3A7A; font-size: 13px; }
-  .carnet { position: relative; display: flex; border: 1px solid #1D3A7A; background: #F3F7FC; }
-  .souche { width: 27%; padding: 16px 14px; border-right: 2px dashed #1D3A7A; }
-  .recu { flex: 1; padding: 16px 18px; }
-  .rang { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  h1 { font-size: 17px; margin: 12px 0 4px; }
-  .no { font-weight: 700; font-size: 15px; }
-  .montant { border: 1.5px solid #1D3A7A; padding: 7px 12px; font-weight: 800; font-size: 17px; white-space: nowrap; color: #111; background: repeating-linear-gradient(135deg, #fff 0 5px, #DCE6F4 5px 7px); }
-  .champ { margin-top: 9px; }
-  .recu .champ { display: flex; gap: 8px; align-items: baseline; }
-  .champ span { white-space: nowrap; }
-  .champ b { flex: 1; display: block; color: #111; border-bottom: 1px dotted #1D3A7A; padding: 1px 3px 2px; }
-  .adresse { border: 1px solid #1D3A7A; padding: 8px 10px; max-width: 260px; line-height: 1.45; }
-  .notes { margin: 10px 0 0; line-height: 1.45; }
-  .bas { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-top: 14px; }
-</style></head><body><div class="carnet">${filigrane(d.filigrane)}
-  <div class="souche"><div class="no">N° ${echapper(d.numero)}</div>
+  const bleu = '#1D3A7A';
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(d.titre)} ${echapper(d.numero)}</title><style>${STYLE_COMMUN}${STYLE_QUITTANCE}
+  .carnet { position: relative; overflow: hidden; display: flex; border: 1px solid #C9D4E6; border-radius: 6px; }
+  .souche { display: none; width: 27%; padding: 18px 14px; border-right: 2px dashed ${bleu}; font-size: 12px; }
+  .avec-souche .souche { display: block; }
+  .souche .champ { display: block; }
+  .souche .champ b { display: block; }
+  .souche .montant { font-size: 17px; margin-top: 12px; }
+  .recu { flex: 1; min-width: 0; }
+  .tete { background: ${bleu}; color: #fff; padding: 14px 20px; }
+  .tete .muted { color: #D6E0F2; }
+  .corps { padding: 8px 20px 18px; }
+  .souche h2 { font-size: 13px; margin: 0; color: ${bleu}; }
+</style></head><body><div ${CARNET}>${filigrane(d.filigrane)}
+  <div class="souche"><h2>Souche du bailleur</h2><div class="muted">N° ${echapper(d.numero)}</div>
     ${champ('Reçu de', d.destinataire.nom)}${champ('Pour', pour(d))}${champ('Le', formatDate(d.date))}
-    <div class="montant" style="margin-top:14px;text-align:center;font-size:15px">${formatFCFA(d.montant)}</div></div>
-  <div class="recu"><div class="rang"><span class="no">N° ${echapper(d.numero)}</span><span class="rang"><b>B.P.F</b><span class="montant">${formatFCFA(d.montant)}</span></span></div>
-    <h1>${echapper(d.titre)}</h1>
+    <div class="montant">${formatFCFA(d.montant)}</div></div>
+  <div class="recu"><div class="rang tete"><div><h1>${echapper(d.titre)}</h1><div class="muted">N° ${echapper(d.numero)}</div></div><div class="montant">${formatFCFA(d.montant)}</div></div>
+    <div class="corps">
     ${champ('Reçu de', d.destinataire.nom)}
     ${champ('La somme de', montantEnLettres(d.montant))}
     ${champ('Pour', pour(d))}
-    ${champ('Logement', lieu(d))}
+    ${situation(d)}
     ${champ('Payé par', reglement(d))}
+    ${champ('Pour acquit, le', formatDate(d.date))}
     ${complements(d)}
-    <div class="champ"><span>Pour acquit, le</span><b>${formatDate(d.date)}</b></div>
-    <div class="bas"><div class="adresse">${logo(e, 36, '')}<div><b>${echapper(e.nom)}</b></div>${
-      identifiants(e) ? `<div>${echapper(identifiants(e))}</div>` : ''
-    }${e.adresse ? `<div>${echapper(e.adresse)}</div>` : ''}${telephones(e) ? `<div>Tél : ${echapper(telephones(e))}</div>` : ''}</div>${blocSignature(e)}</div>
-  </div></div><div class="pied">${PIED}</div></body></html>`;
+    <div class="bas"><div class="emetteur">${logo(e, 44, '')}<div><b>${echapper(e.nom)}</b>${coordonnees(d)}</div></div>${blocSignature(e)}</div>
+  </div></div></div><div class="pied">${PIED}</div></body></html>`;
 }
 
 const nombre = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -153,6 +162,7 @@ export function htmlRecuCompteur(d: DonneesFactureElectricite): string {
   .muted { color: ${colors.muted}; font-size: 12px; }
   h1 { font-size: 15px; margin: 0; color: ${colors.primary}; }
   .client { margin: 14px 0; font-size: 19px; font-weight: 700; }
+  .depasse { margin-top: 12px; border: 2px solid ${colors.danger}; border-radius: 10px; padding: 8px 12px; text-align: center; font-size: 17px; font-weight: 700; color: ${colors.danger}; }
   .calcul { display: flex; justify-content: center; align-items: flex-start; gap: 9px; margin: 16px 0; font-size: 22px; text-align: center; }
   .calcul small { display: block; font-size: 11px; color: ${colors.muted}; }
   .calcul i { font-style: normal; }
@@ -167,8 +177,9 @@ export function htmlRecuCompteur(d: DonneesFactureElectricite): string {
     identifiants(e) ? `<div class="muted">${echapper(identifiants(e))}</div>` : ''
   }</div></div></div>
   <div class="rang piece"><div><h1>FACTURE</h1><div class="muted">N° ${echapper(d.numero)}</div></div><b>${formatDate(d.date)}</b></div>
-  <div class="client">${echapper(d.destinataire.nom)}<div class="muted">${echapper([d.destinataire.maison, d.destinataire.logement].filter(Boolean).join(', '))}</div></div>
+  <div class="client">${echapper(d.destinataire.nom)}<div class="muted">${echapper([logement(d), e.adresse_maison].filter(Boolean).join(', '))}</div></div>
   ${chiffresCompteur(d, 54)}
+  ${avant < 0 ? `<div class="depasse">${nombre(-avant)} ${c.unite} déjà utilisés avant cet achat</div>` : ''}
   ${calcul}
   <div class="paye"><span>Payé</span><b>${formatFCFA(d.montantRecu)}</b></div>
   <table>

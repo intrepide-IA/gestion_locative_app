@@ -5,7 +5,9 @@ import { formatFCFA } from '../../domain/format';
 import { creerLogement } from '../../repositories/logementRepository';
 import { emettreRecuEntree, entrerLocataire, type VersementEntree } from '../../repositories/locataireRepository';
 import { annulerPaiement, enregistrerPaiement, genererEcheances, listerEcheancesDuMois, syntheseDuMois } from '../../repositories/loyerRepository';
-import { enregistrerProprietaire } from '../../repositories/proprietaireRepository';
+import { definirAdresseMaison, enregistrerProprietaire } from '../../repositories/proprietaireRepository';
+import { avecSouche } from '../bordereaux';
+import { cachetParDefaut } from '../commun';
 import { donneesRecu, donneesRecuEntree, emetteur } from '../donnees';
 import { htmlRecu, htmlRecuEntree, totalEntree } from '../gabarits';
 import { htmlRapportMensuel, lignesRapport } from '../rapport';
@@ -107,4 +109,21 @@ test('version 12 : une base déjà remplie garde ses paiements et accepte ensuit
   expect(apres).toEqual(expect.arrayContaining(avant.map((o) => o.name)));
   expect(await db.get('SELECT numero, paiement_id FROM recus')).toEqual({ numero: 'REC-2026-00001', paiement_id: 7 });
   expect(await db.all('PRAGMA foreign_key_check')).toEqual([]);
+});
+
+test('carnet : la souche reste au bailleur, sauf à l’impression ; l’adresse remplace le nom de la maison', async () => {
+  const { db, locataireId } = await entree();
+  await genererEcheances(db, '2027-02-01');
+  const { paiementId } = await enregistrerPaiement(db, { locataireId, montant: 25000, mode: 'especes', datePaiement: '2027-02-01' });
+  await definirAdresseMaison(db, 'Akpakpa, rue 12');
+  await db.run("UPDATE proprietaire SET modele_recu = 'carnet'");
+  const html = htmlRecu(await donneesRecu(db, paiementId));
+  expect(html).toContain('Akpakpa, rue 12');
+  expect(html).not.toContain('class="carnet avec-souche"');
+  expect(avecSouche(html)).toContain('class="carnet avec-souche"');
+});
+
+test('cachet Onílé : le nom saisi est échappé', () => {
+  const svg = atob(cachetParDefaut('Awa <script>').split(',')[1]);
+  expect(svg).toContain('AWA &lt;SCRIPT&gt;');
 });

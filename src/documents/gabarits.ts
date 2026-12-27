@@ -104,7 +104,7 @@ ${filigrane ? `<div class="filigrane">${echapper(filigrane)}</div>` : ''}
       estAgence(e) ? `${e.rccm ? ligne('RCCM', e.rccm) : ''}${e.ifu ? ligne('N° IFU', e.ifu) : ''}` : ''
     }</div>
   <div class="bloc"><h2>${t.clientElectricite ? 'Client' : 'Locataire'}</h2><span class="nom">${echapper(t.nom)}</span>
-    ${ligne('Téléphone', t.telephone)}${ligne(t.clientElectricite ? 'Compteur' : 'Logement', t.logement)}${t.maison ? ligne('Maison', t.maison) : ''}</div>
+    ${ligne('Téléphone', t.telephone)}${ligne(t.clientElectricite ? 'Compteur' : 'Logement', t.logement)}${t.maison ? ligne('Maison', t.maison) : ''}${e.adresse_maison ? ligne('Située à', e.adresse_maison) : ''}</div>
 </div>
 <div class="blocs details">${corps.split('<!--blocs-->')[0]}</div>
 ${corps.split('<!--blocs-->')[1] ?? ''}

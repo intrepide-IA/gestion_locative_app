@@ -74,6 +74,7 @@ export const VISITES = v({
   ],
   loyers: [
     { cible: 'loyers.mois', titre: 'Changer de mois', texte: 'Passez d’un mois à l’autre. Un mois à venir montre déjà les loyers payés d’avance.' },
+    { cible: 'loyers.rapport', titre: 'Rapport du mois', texte: 'Un document qui résume le mois : ce qui était attendu, ce qui est payé et ce qui reste.', nouveau: true },
     { cible: 'loyers.ligne', titre: 'Un loyer', texte: 'Touchez une ligne pour encaisser, voir la facture ou l’envoyer au locataire.' },
   ],
   finances: [
@@ -117,7 +118,11 @@ export const VISITES = v({
   parametres: [
     { cible: 'parametres.maisons', titre: 'Mes maisons', texte: 'Ajoutez ou renommez vos maisons. Chaque maison garde ses données séparées.' },
     { cible: 'parametres.documents', titre: 'Signature et contrat', texte: 'Votre signature est apposée sur les contrats, factures et reçus. Le modèle de contrat se modifie ici.' },
+    { cible: 'parametres.adresse', titre: 'Où se trouve la maison', texte: 'Touchez « Mes maisons », puis le crayon, et écrivez l’adresse. Elle apparaît sur les reçus à la place du nom de la maison.', nouveau: true },
+    { cible: 'parametres.cachet', titre: 'Votre cachet', texte: 'Importez votre cachet : Onílé retire le fond. Vous n’en avez pas ? Utilisez le cachet Onílé à votre nom.', nouveau: true },
+    { cible: 'parametres.recus', titre: 'Vos modèles de reçu', texte: 'Trois modèles pour le loyer, deux pour l’électricité. Touchez ici pour choisir le vôtre.', nouveau: true },
     { cible: 'parametres.gestion', titre: 'Sauvegarde et synchronisation', texte: 'Exportez une copie de vos données, ou synchronisez-les avec votre compte pour les retrouver sur un autre téléphone.' },
+    { cible: 'parametres.nouveautes', titre: 'Ce qui a changé', texte: 'Retrouvez ici, sur le site, les nouveautés et les corrections de chaque version.', nouveau: true },
     {
       cible: 'parametres.aide',
       titre: 'Aide et avis',

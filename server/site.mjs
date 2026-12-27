@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.woff2': 'font/woff2',
 };
@@ -65,7 +66,8 @@ export async function creerSite(dossier) {
       return false;
     }
     const type = TYPES[extname(fichier)];
-    if (!type || !fichier.startsWith(racine + sep)) return false;
+    // vercel.json est la configuration du site, pas une page.
+    if (!type || !fichier.startsWith(racine + sep) || fichier.toLowerCase() === join(racine, 'vercel.json').toLowerCase()) return false;
     let contenu;
     try {
       contenu = await readFile(fichier);

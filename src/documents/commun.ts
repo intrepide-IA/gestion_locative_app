@@ -23,6 +23,8 @@ export interface Emetteur {
   autres_telephones?: string | null;
   logo_uri?: string | null;
   cachet?: string | null;
+  /** Endroit où se trouve la maison (quartier, ville), imprimé sur les reçus. */
+  adresse_maison?: string | null;
   modele_recu?: 'onile' | 'quittance' | 'carnet';
   modele_electricite?: 'simple' | 'complet';
 }
@@ -43,6 +45,19 @@ export const SYMBOLE = `<svg width="44" height="44" viewBox="0 0 512 512" aria-h
   <path d="M89 392c86-58 210-92 346-102-26 54-120 92-224 120-44 12-82 26-104 34-18 6-26-8-18-52Z" fill="#17885A"/>
   <path d="M152 458c112-12 214-58 286-130 6 76-42 138-118 156-62 14-122 4-168-26Z" fill="${colors.accent}"/>
 </svg>`;
+
+/**
+ * Cachet simple au nom du bailleur, pour qui n'en a pas.
+ * shortcut: le nom est figé dans l'image, à choisir de nouveau si le bailleur change de nom.
+ */
+export function cachetParDefaut(nom: string): string {
+  const texte = nom.trim().toUpperCase();
+  const taille = Math.min(38, Math.floor(390 / (Math.max(texte.length, 1) * 0.68)));
+  const symbole = SYMBOLE.replace('<svg width="44" height="44" viewBox="0 0 512 512" aria-hidden="true">', '<g transform="translate(207 20) scale(0.17)">').replace('</svg>', '</g>');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="230" viewBox="0 0 500 230"><g fill="none" stroke="${colors.primary}"><rect x="6" y="6" width="488" height="218" rx="22" stroke-width="7"/><rect x="18" y="18" width="464" height="194" rx="14" stroke-width="2"/></g>${symbole}<g fill="${colors.primary}" font-family="Arial, sans-serif" font-weight="bold"><text x="250" y="150" font-size="${taille}" text-anchor="middle">${echapper(texte)}</text><text x="250" y="190" font-size="20" text-anchor="middle">Gestion avec Onílé</text></g></svg>`;
+  // btoa n'accepte pas les accents : ils deviennent des entités XML.
+  return `data:image/svg+xml;base64,${btoa(svg.replace(/[^\x00-\x7F]/gu, (c) => `&#${c.codePointAt(0)};`))}`;
+}
 
 /** Seules les images « data: » enregistrées par l'application sont acceptées. */
 function image(src: string | null | undefined, texte: string, style: string): string {

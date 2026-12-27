@@ -4,6 +4,7 @@ import { createServer, request } from 'node:http';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { versionsPubliees } from '../landing/api/apk.mjs';
 import { creerSite } from './site.mjs';
 
 let serveur;
@@ -30,7 +31,7 @@ const appeler = (path, method = 'GET') =>
   });
 
 test('pages sans extension, comme sur Vercel', async () => {
-  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/icone.png', '/polices/inter-400.woff2', '/captures/accueil.webp']) {
+  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/nouveautes', '/nouveautes.js', '/nouveautes.json', '/icone.png', '/polices/inter-400.woff2', '/captures/accueil.webp']) {
     assert.equal((await appeler(p)).statut, 200, p);
   }
   const r = await appeler('/telecharger.html?a=1');
@@ -49,7 +50,7 @@ test('les pages du locataire parlent à leur propre adresse', async () => {
 });
 
 test('rien hors du site public', async () => {
-  for (const p of ['/vercel.json', '/api/apk.mjs', '/../server/index.mjs', '/..%2fserver%2findex.mjs', '/%2e%2e/server/site.mjs', '/%', '/captures/LISEZMOI.txt']) {
+  for (const p of ['/vercel.json', '/VERCEL.json', '/%76ercel.json', '/api/apk.mjs', '/../server/index.mjs', '/..%2fserver%2findex.mjs', '/%2e%2e/server/site.mjs', '/%', '/captures/LISEZMOI.txt']) {
     assert.equal((await appeler(p)).statut, 404, p);
   }
 });
@@ -58,4 +59,11 @@ test('le reste revient à l’API', async () => {
   assert.equal((await appeler('/api/sante')).corps, 'api');
   assert.equal((await appeler('/apk')).corps, 'api');
   assert.equal((await appeler('/', 'POST')).corps, 'api');
+});
+
+test('versions proposées : les 10 dernières qui ont un APK, sans brouillon ni essai', () => {
+  const rel = (n, plus = {}) => ({ tag_name: `v1.0.${n}`, name: `Onílé 1.0.${n} (${n})`, assets: [{ name: `onile-${n}.apk`, size: n, browser_download_url: 'x' }], ...plus });
+  const liste = versionsPubliees([...Array.from({ length: 12 }, (_, i) => rel(i + 1)), rel(20, { draft: true }), rel(21, { prerelease: true }), rel(22, { assets: [] })]);
+  assert.deepEqual(liste.map((v) => v.version), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((n) => `1.0.${n}`));
+  assert.equal(liste[0].version_code, 12);
 });

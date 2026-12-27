@@ -171,12 +171,14 @@ export function LoyersScreen() {
                 <Text className="text-white/90 text-sm font-semibold">{formatFCFA(synthese.encaisse)}</Text>
               </View>
             </View>
+            <Cible id="loyers.rapport">
             <Bouton
               titre="Rapport du mois"
               icone={<FileText size={18} color={colors.primary} />}
               variante="secondaire"
               onPress={() => ouvrirApercu(() => preparerRapportMensuel(periode.annee, periode.mois))}
             />
+            </Cible>
             {previsions.length ? (
               <View className="gap-2">
                 <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Mois à venir · paiements d’avance</Text>

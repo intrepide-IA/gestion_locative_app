@@ -20,8 +20,10 @@ export interface Proprietaire extends ProfilProprietaire {
   type_compte: TypeCompte;
   /** Logo ou photo (image « data: »), en tête des documents. */
   logo_uri: string | null;
-  /** Cachet de l'agence (image « data: » sans fond). */
+  /** Cachet (image « data: » sans fond). */
   cachet: string | null;
+  /** Endroit où se trouve cette maison : propre à chaque maison, jamais recopié. */
+  adresse_maison: string | null;
   modele_recu: ModeleRecu;
   modele_electricite: ModeleElectricite;
   /** Signature du bailleur (image « data: »), apposée sur les contrats, reçus et factures. */
@@ -74,6 +76,10 @@ export type ImageProfil = keyof typeof COLONNES_IMAGE;
 export async function definirImage(db: SqlDatabase, laquelle: ImageProfil, image: string | null): Promise<void> {
   if (image !== null && !/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new Error('Image invalide.');
   await db.run(`UPDATE proprietaire SET ${COLONNES_IMAGE[laquelle]} = ? WHERE id = 1`, [image]);
+}
+
+export async function definirAdresseMaison(db: SqlDatabase, adresse: string): Promise<void> {
+  await db.run('UPDATE proprietaire SET adresse_maison = ? WHERE id = 1', [nettoyer(adresse)]);
 }
 
 export async function definirModeles(db: SqlDatabase, recu: ModeleRecu, electricite: ModeleElectricite): Promise<void> {

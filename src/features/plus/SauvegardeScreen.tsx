@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Circle, Download, ShieldAlert, Upload } from 'lucide-react-native';
 
 import { confirmer, informer } from '../../components/ui/confirmer';
-import { Bouton, BoutonRetour, Carte, Champ, EnTete, LigneInfo } from '../../components/ui/kit';
+import { Bouton, BoutonRetour, Carte, ChampMotDePasse, EnTete, LigneInfo } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
 import { LONGUEUR_MIN_MOT_DE_PASSE } from '../../domain/chiffrementSauvegarde';
 import { messageErreur } from '../../domain/erreurs';
@@ -112,8 +112,8 @@ function Export({ onExporte }: { onExporte: () => void }) {
         Toutes vos données dans un fichier chiffré. Envoyez-le hors du téléphone (WhatsApp à vous-même, Google Drive, e-mail) : si le
         téléphone est perdu ou l’application désinstallée, c’est la seule façon de tout récupérer.
       </Text>
-      <Champ libelle="Mot de passe de la sauvegarde" value={mdp} onChangeText={setMdp} secureTextEntry autoCapitalize="none" />
-      <Champ libelle="Confirmer le mot de passe" value={confirmation} onChangeText={setConfirmation} secureTextEntry autoCapitalize="none" />
+      <ChampMotDePasse libelle="Mot de passe de la sauvegarde" value={mdp} onChangeText={setMdp} autoCapitalize="none" />
+      <ChampMotDePasse libelle="Confirmer le mot de passe" value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
       <Text className="text-xs text-muted">Notez ce mot de passe : sans lui, la sauvegarde ne peut pas être ouverte.</Text>
       {erreur ? <Text className="text-danger">{erreur}</Text> : null}
       <Bouton titre="Créer et partager la sauvegarde" onPress={exporter} chargement={enCours} />
@@ -192,7 +192,7 @@ function Restauration() {
           <LigneInfo libelle="Fichier" valeur={fichier.nom} />
           {fichier.chiffree && !preparee && !progression ? (
             <>
-              <Champ libelle="Mot de passe de la sauvegarde" value={mdp} onChangeText={setMdp} secureTextEntry autoCapitalize="none" />
+              <ChampMotDePasse libelle="Mot de passe de la sauvegarde" value={mdp} onChangeText={setMdp} autoCapitalize="none" />
               <Bouton titre="Ouvrir la sauvegarde" onPress={ouvrir} chargement={enCours} />
             </>
           ) : null}
@@ -257,7 +257,7 @@ function Reinitialisation() {
         <Text className="text-lg font-semibold text-danger">Réinitialiser</Text>
       </View>
       <Text className="text-muted">Efface toutes les données de gestion. À utiliser seulement pour repartir de zéro.</Text>
-      <Champ libelle="Votre code PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} secureTextEntry keyboardType="number-pad" maxLength={6} />
+      <ChampMotDePasse libelle="Votre code PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} />
       {erreur ? <Text className="text-danger">{erreur}</Text> : null}
       <Bouton titre="Effacer toutes les données" variante="danger" onPress={lancer} chargement={enCours} desactive={pin.length < 4} />
     </Carte>

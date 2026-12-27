@@ -12,7 +12,7 @@ import { getReservation } from '../repositories/reservationRepository';
 
 export async function emetteur(db: SqlDatabase): Promise<Emetteur> {
   const p = await db.get<Emetteur>(
-    `SELECT nom, telephone, adresse, signature, type_compte, rccm, ifu, autres_telephones, logo_uri, cachet, modele_recu, modele_electricite
+    `SELECT nom, telephone, adresse, signature, type_compte, rccm, ifu, autres_telephones, logo_uri, cachet, adresse_maison, modele_recu, modele_electricite
      FROM proprietaire WHERE id = 1`
   );
   return p ?? { nom: 'Propriétaire', telephone: null, adresse: null, signature: null };
