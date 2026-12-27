@@ -1,0 +1,95 @@
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
+
+import { Detourage } from '../../components/documents/Detourage';
+import { ApercuSignature } from '../../components/ui/ApercuSignature';
+import { informer } from '../../components/ui/confirmer';
+import { Bouton } from '../../components/ui/kit';
+import { Text } from '../../components/ui/Text';
+import { messageErreur } from '../../domain/erreurs';
+import { definirImage } from '../../repositories/proprietaireRepository';
+import { importerImage } from '../../services/images';
+import { reglerProfil } from './reglerProfil';
+
+const TEXTES = {
+  logo: {
+    explication: 'Il remplace le logo Onílé en haut de vos reçus et factures. Vous pouvez aussi mettre votre photo.',
+    vide: 'Aucun logo enregistré',
+    conseil: 'Image conseillée : carrée, bien nette, PNG ou JPEG.',
+    retirer: 'Retirer le logo',
+  },
+  cachet: {
+    explication: 'Il est apposé en bas de vos reçus et factures, à côté de la signature.',
+    vide: 'Aucun cachet enregistré',
+    conseil:
+      'Le mieux est une image sans fond (PNG transparent). Si votre image a un fond, Onílé le retire : photographiez alors le cachet à plat, sur une feuille blanche et sans ombre.',
+    retirer: 'Retirer le cachet',
+  },
+} as const;
+
+/** Logo (ou photo) et cachet, importés comme images. Le fond du cachet est retiré avant l'enregistrement. */
+export function ImageProfilForm({ laquelle, actuelle, onModifiee }: { laquelle: 'logo' | 'cachet'; actuelle: string | null; onModifiee: () => void }) {
+  const textes = TEXTES[laquelle];
+  const [aDetourer, setADetourer] = useState<string | null>(null);
+  const [nouvelle, setNouvelle] = useState<string | null>(null);
+  const [enCours, setEnCours] = useState(false);
+
+  const enregistrer = async (image: string | null) => {
+    setEnCours(true);
+    try {
+      await reglerProfil((db) => definirImage(db, laquelle, image));
+      onModifiee();
+    } catch (error) {
+      informer('Enregistrement impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      setEnCours(false);
+    }
+  };
+
+  const importer = async () => {
+    try {
+      const image = await importerImage({ largeur: laquelle === 'logo' ? 400 : 600, format: 'png' });
+      if (!image) return;
+      if (laquelle === 'logo') setNouvelle(image);
+      else {
+        setNouvelle(null);
+        setADetourer(image);
+      }
+    } catch (error) {
+      informer('Import impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+    }
+  };
+
+  const detourageFini = useCallback((image: string | null) => {
+    setADetourer(null);
+    if (image) setNouvelle(image);
+    else informer('Fond non retiré', 'Le cachet n’a pas été reconnu sur cette image. Reprenez la photo à plat, sur une feuille blanche et sans ombre.');
+  }, []);
+
+  const visible = nouvelle ?? actuelle;
+  return (
+    <>
+      <Text className="text-muted">{textes.explication}</Text>
+      <View className={`bg-white rounded-2xl p-4 items-center ${visible ? '' : 'border border-dashed border-border'}`}>
+        {aDetourer ? (
+          <Text className="text-muted py-6">Retrait du fond…</Text>
+        ) : visible ? (
+          <View className="self-stretch">
+            <ApercuSignature image={visible} hauteur={140} />
+          </View>
+        ) : (
+          <Text className="text-muted py-6">{textes.vide}</Text>
+        )}
+      </View>
+      {aDetourer ? <Detourage image={aDetourer} onFini={detourageFini} /> : null}
+      {nouvelle ? <Bouton titre="Enregistrer" onPress={() => enregistrer(nouvelle)} chargement={enCours} /> : null}
+      <Bouton
+        titre={visible ? 'Choisir une autre image' : 'Choisir une image'}
+        variante={nouvelle ? 'secondaire' : undefined}
+        onPress={importer}
+        chargement={!!aDetourer}
+      />
+      <Text className="text-muted text-xs">{textes.conseil}</Text>
+      {actuelle && !nouvelle ? <Bouton titre={textes.retirer} variante="danger" onPress={() => enregistrer(null)} chargement={enCours} /> : null}
+    </>
+  );
+}

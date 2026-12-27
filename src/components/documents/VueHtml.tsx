@@ -3,7 +3,7 @@ import { WebView } from 'react-native-webview';
 /** Affiche un document HTML (aperçu avant partage). Les liens et scripts externes ne sont pas suivis. */
 export function VueHtml({ html }: { html: string }) {
   // Largeur de page fixe : le téléphone affiche la page entière, comme le PDF.
-  const page = html.replace('<head>', '<head><meta name="viewport" content="width=820">');
+  const page = html.includes('name="viewport"') ? html : html.replace('<head>', '<head><meta name="viewport" content="width=820">');
   return (
     <WebView
       source={{ html: page }}

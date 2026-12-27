@@ -1,14 +1,29 @@
 import type { SqlDatabase } from '../db/types';
 
+export type TypeCompte = 'proprietaire' | 'agence';
+export type ModeleRecu = 'onile' | 'quittance' | 'carnet';
+export type ModeleElectricite = 'simple' | 'complet';
+
 export interface ProfilProprietaire {
   nom: string;
   telephone: string | null;
   adresse: string | null;
+  type_compte?: TypeCompte;
+  /** Informations d'agence, imprimées seulement pour un compte agence. */
+  rccm?: string | null;
+  ifu?: string | null;
+  autres_telephones?: string | null;
 }
 
 export interface Proprietaire extends ProfilProprietaire {
   id: 1;
+  type_compte: TypeCompte;
+  /** Logo ou photo (image « data: »), en tête des documents. */
   logo_uri: string | null;
+  /** Cachet de l'agence (image « data: » sans fond). */
+  cachet: string | null;
+  modele_recu: ModeleRecu;
+  modele_electricite: ModeleElectricite;
   /** Signature du bailleur (image « data: »), apposée sur les contrats, reçus et factures. */
   signature: string | null;
   solde_initial: number;
@@ -24,7 +39,7 @@ const nettoyer = (valeur: string | null | undefined) => {
   return v ? v : null;
 };
 
-/** Crée ou met à jour l'unique profil propriétaire. */
+/** Crée ou met à jour l'unique profil propriétaire. Les champs non fournis gardent leur valeur. */
 export async function enregistrerProprietaire(
   db: SqlDatabase,
   profil: ProfilProprietaire,
@@ -32,16 +47,51 @@ export async function enregistrerProprietaire(
 ): Promise<Proprietaire> {
   const nom = profil.nom.trim();
   if (!nom) throw new Error('Le nom du propriétaire est obligatoire.');
+  const actuel = await getProprietaire(db);
+  const garder = (valeur: string | null | undefined, ancien: string | null | undefined) => (valeur === undefined ? (ancien ?? null) : nettoyer(valeur));
   await db.run(
-    `INSERT INTO proprietaire (id, nom, telephone, adresse, cree_le) VALUES (1, ?, ?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET nom = excluded.nom, telephone = excluded.telephone, adresse = excluded.adresse`,
-    [nom, nettoyer(profil.telephone), nettoyer(profil.adresse), maintenant()]
+    `INSERT INTO proprietaire (id, nom, telephone, adresse, type_compte, rccm, ifu, autres_telephones, cree_le) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET nom = excluded.nom, telephone = excluded.telephone, adresse = excluded.adresse,
+       type_compte = excluded.type_compte, rccm = excluded.rccm, ifu = excluded.ifu, autres_telephones = excluded.autres_telephones`,
+    [
+      nom,
+      nettoyer(profil.telephone),
+      nettoyer(profil.adresse),
+      profil.type_compte ?? actuel?.type_compte ?? 'proprietaire',
+      garder(profil.rccm, actuel?.rccm),
+      garder(profil.ifu, actuel?.ifu),
+      garder(profil.autres_telephones, actuel?.autres_telephones),
+      maintenant(),
+    ]
   );
   return (await getProprietaire(db))!;
 }
 
-/** Enregistre (image « data: » PNG, JPEG ou SVG) ou retire (null) la signature du propriétaire. */
-export async function definirSignature(db: SqlDatabase, image: string | null): Promise<void> {
-  if (image !== null && !/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new Error('Signature invalide.');
-  await db.run('UPDATE proprietaire SET signature = ? WHERE id = 1', [image]);
+const COLONNES_IMAGE = { signature: 'signature', logo: 'logo_uri', cachet: 'cachet' } as const;
+export type ImageProfil = keyof typeof COLONNES_IMAGE;
+
+/** Enregistre (image « data: » PNG, JPEG ou SVG) ou retire (null) la signature, le logo ou le cachet. */
+export async function definirImage(db: SqlDatabase, laquelle: ImageProfil, image: string | null): Promise<void> {
+  if (image !== null && !/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new Error('Image invalide.');
+  await db.run(`UPDATE proprietaire SET ${COLONNES_IMAGE[laquelle]} = ? WHERE id = 1`, [image]);
 }
+
+export async function definirModeles(db: SqlDatabase, recu: ModeleRecu, electricite: ModeleElectricite): Promise<void> {
+  await db.run('UPDATE proprietaire SET modele_recu = ?, modele_electricite = ? WHERE id = 1', [recu, electricite]);
+}
+
+/**
+ * Applique un réglage du profil à la maison ouverte et aux autres maisons du même bailleur.
+ * Une maison au nom d'un autre bailleur garde son propre profil.
+ */
+export async function pourMaisonsDuBailleur(active: SqlDatabase, toutes: SqlDatabase[], action: (db: SqlDatabase) => Promise<unknown>): Promise<void> {
+  const nom = (await getProprietaire(active))?.nom;
+  const autres: SqlDatabase[] = [];
+  for (const db of toutes) {
+    if (db !== active && nom && (await getProprietaire(db))?.nom === nom) autres.push(db);
+  }
+  await action(active);
+  for (const db of autres) await action(db);
+}
+
+export const definirSignature = (db: SqlDatabase, image: string | null) => definirImage(db, 'signature', image);

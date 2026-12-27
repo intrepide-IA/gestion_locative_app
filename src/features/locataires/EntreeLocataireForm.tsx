@@ -13,7 +13,8 @@ import { aujourdhui, formatDate, formatFCFA, lireMontant } from '../../domain/fo
 import { dateEcheance, jourEcheanceParDefaut, premierMoisFacture } from '../../domain/echeances';
 import { useRessource } from '../../hooks/useRessource';
 import { listerLogements, type LogementAvecOccupant } from '../../repositories/logementRepository';
-import { entrerLocataire } from '../../repositories/locataireRepository';
+import { entrerLocataire, MOIS_AVANCE_MAX } from '../../repositories/locataireRepository';
+import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
 import { repartirVersement, type ReservationDetaillee } from '../../repositories/reservationRepository';
 import { lireParametreNombre } from '../../repositories/parametresRepository';
 import { ChargesEditeur, lireFrais, type LigneFrais } from './ChargesEditeur';
@@ -53,6 +54,8 @@ const lireContexte = async (db: SqlDatabase): Promise<Contexte> => {
   ]);
   return { logementsLibres: logements.filter((l) => l.contrat_id === null), prixKwh, prixM3, jourEcheance };
 };
+
+const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
 const CONTEXTE_VIDE: Contexte = { logementsLibres: [], prixKwh: 250, prixM3: 600, jourEcheance: 5 };
 
@@ -119,6 +122,11 @@ function Champs({
   const [eau, setEau] = useState<'sans' | 'compteur'>('sans');
   const [prixM3, setPrixM3] = useState(String(ctx.prixM3));
   const [releveEau, setReleveEau] = useState('');
+  const [moisAvance, setMoisAvance] = useState('');
+  const [mode, setMode] = useState<ModePaiement>(reservation?.mode ?? 'especes');
+  const [reference, setReference] = useState(reservation?.reference ?? '');
+  // Vide tant qu'on n'y touche pas : la date du versement suit alors la date d'entrée.
+  const [dateVersement, setDateVersement] = useState<string | null>(reservation?.date_versement ?? null);
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [erreurGenerale, setErreurGenerale] = useState('');
   const [enCours, setEnCours] = useState(false);
@@ -149,6 +157,7 @@ function Champs({
       prixM3: eau === 'compteur' ? lireMontant(prixM3) : null,
       releveEau: releveEau.trim() === '' ? 0 : Number(releveEau.replace(',', '.')),
     };
+    const avance = moisAvance.trim() === '' ? 0 : lireMontant(moisAvance);
     const lecture = lireFrais(frais);
     const e: Record<string, string> = {};
     if (!nom.trim()) e.nom = 'Indiquez le nom du locataire.';
@@ -158,6 +167,7 @@ function Champs({
     if (montants.caution === null) e.caution = 'Montant en FCFA, chiffres uniquement.';
     if (montants.cautionElec === null) e.cautionElec = 'Montant en FCFA, chiffres uniquement.';
     if (montants.cautionEau === null) e.cautionEau = 'Montant en FCFA, chiffres uniquement.';
+    if (avance === null || avance > MOIS_AVANCE_MAX) e.moisAvance = `Un nombre de mois, ${MOIS_AVANCE_MAX} au plus.`;
     if (!montants.prixKwh) e.prixKwh = 'Prix en FCFA, supérieur à 0.';
     if (montants.jour === null || montants.jour < 1 || montants.jour > 28) e.jour = 'Un jour entre 1 et 28.';
     if (!Number.isFinite(montants.releve) || montants.releve < 0) e.releve = 'Index du compteur invalide.';
@@ -189,7 +199,7 @@ function Champs({
           releve_initial_eau: montants.releveEau,
         },
         undefined,
-        { reservationId: reservation?.id ?? null }
+        { reservationId: reservation?.id ?? null, versement: { date: dateVersement ?? dateEntree, mode, reference, moisAvance: avance! } }
       );
       onEnregistre(locataireId);
     } catch (error) {
@@ -298,6 +308,23 @@ function Champs({
           />
         </>
       ) : null}
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Versement à l’entrée</Text>
+      <Champ
+        libelle="Loyers payés d’avance (mois)"
+        value={moisAvance}
+        onChangeText={setMoisAvance}
+        keyboardType="number-pad"
+        placeholder="0"
+        erreur={erreurs.moisAvance}
+      />
+      <ChampDate libelle="Date du versement" valeur={dateVersement ?? dateEntree} onChange={setDateVersement} />
+      <Choix libelle="Moyen de paiement" options={MODES} valeur={mode} onChange={setMode} />
+      <Champ
+        libelle="Référence"
+        value={reference}
+        onChangeText={setReference}
+        placeholder={mode === 'cheque' ? 'N° du chèque et banque' : 'N° de transaction (facultatif)'}
+      />
       {reservation ? (
         <RepriseVersement
           versement={reservation.montant}

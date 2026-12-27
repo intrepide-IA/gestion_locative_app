@@ -47,7 +47,7 @@ describe('messages rédigés', () => {
       proprietaire: 'Imdad Adenon',
     });
     expect(m).toBe(
-      'Bonjour Awa Koffi,\nMerci, j’ai bien reçu vos 25 000 FCFA pour le loyer de octobre 2026.\nVous êtes à jour, merci beaucoup.\nJe vous envoie votre reçu (n° REC-2026-00003). Bonne journée !\n\nImdad Adenon'
+      'Bonjour Awa Koffi,\nMerci, j’ai bien reçu vos 25 000 FCFA : loyer d’octobre 2026.\nVous êtes à jour, merci beaucoup.\nJe vous envoie votre reçu (n° REC-2026-00003). Bonne journée !\n\nImdad Adenon'
     );
   });
 

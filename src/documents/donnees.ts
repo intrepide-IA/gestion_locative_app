@@ -2,19 +2,56 @@
 import type { SqlDatabase } from '../db/types';
 import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import { ErreurMetier } from '../domain/erreurs';
-import { chargesDeLEcheance, LIBELLES_MODE, type ModePaiement } from '../repositories/loyerRepository';
+import { fusionnerMois, partDuMois, repartirAvance, type LigneLoyer } from '../domain/moisPayes';
+import { chargesDeLEcheance, echeancierDuLocataire, LIBELLES_MODE, type ModePaiement } from '../repositories/loyerRepository';
 import { avisElectricite } from '../domain/electricite';
 import { situationElectricite } from '../repositories/electriciteRepository';
 import { lireParametreNombre } from '../repositories/parametresRepository';
-import type { DonneesAvisElectricite, DonneesFacture, DonneesFactureElectricite, DonneesRecu, DonneesRecuReservation, Emetteur } from './gabarits';
+import type { DonneesAvisElectricite, DonneesFacture, DonneesFactureElectricite, DonneesRecu, DonneesRecuEntree, DonneesRecuReservation, Emetteur } from './gabarits';
 import { getReservation } from '../repositories/reservationRepository';
 
-async function emetteur(db: SqlDatabase): Promise<Emetteur> {
-  const p = await db.get<Emetteur>('SELECT nom, telephone, adresse, signature FROM proprietaire WHERE id = 1');
+export async function emetteur(db: SqlDatabase): Promise<Emetteur> {
+  const p = await db.get<Emetteur>(
+    `SELECT nom, telephone, adresse, signature, type_compte, rccm, ifu, autres_telephones, logo_uri, cachet, modele_recu, modele_electricite
+     FROM proprietaire WHERE id = 1`
+  );
   return p ?? { nom: 'Propriétaire', telephone: null, adresse: null, signature: null };
 }
 
-export async function donneesRecu(db: SqlDatabase, paiementId: number): Promise<DonneesRecu> {
+/** Mois réglés par un paiement : échéances affectées, puis mois à venir couverts par ce qui dépasse. */
+export async function moisDuPaiement(
+  db: SqlDatabase,
+  p: { id: number; locataire_id: number; montant: number; date_paiement: string }
+): Promise<{ lignes: LigneLoyer[]; reste: number }> {
+  const affectees = await db.all<{ annee: number; mois: number; montant: number; montant_du: number; avant: number }>(
+    `SELECT e.annee, e.mois, SUM(a.montant) AS montant, e.montant_du,
+            (SELECT COALESCE(SUM(x.montant), 0) FROM affectations x JOIN paiements px ON px.id = x.paiement_id
+             WHERE x.echeance_id = e.id AND x.paiement_id <> ? AND px.annule_le IS NULL AND x.id < MIN(a.id)) AS avant
+     FROM affectations a JOIN echeances e ON e.id = a.echeance_id
+     WHERE a.paiement_id = ? GROUP BY e.id ORDER BY e.annee, e.mois`,
+    [p.id, p.id]
+  );
+  const lignes: LigneLoyer[] = affectees.map((a) => ({
+    annee: a.annee,
+    mois: a.mois,
+    montant: a.montant,
+    part: partDuMois(a.montant, a.avant, a.montant_du),
+  }));
+  const avance = p.montant - affectees.reduce((s, a) => s + a.montant, 0);
+  if (avance <= 0) return { lignes, reste: 0 };
+  // Même ordre que `appliquerCredits` : les avances les plus anciennes couvrent les mois les plus proches.
+  const anterieurs = await db.get<{ total: number }>(
+    `SELECT COALESCE(SUM(p.montant - COALESCE((SELECT SUM(montant) FROM affectations WHERE paiement_id = p.id), 0)), 0) AS total
+     FROM paiements p WHERE p.locataire_id = ? AND p.annule_le IS NULL AND p.id <> ? AND (p.date_paiement < ? OR (p.date_paiement = ? AND p.id < ?))`,
+    [p.locataire_id, p.id, p.date_paiement, p.date_paiement, p.id]
+  );
+  // shortcut: une avance de plus de 10 ans finit en « Avance sur les prochains loyers », à allonger si le cas se présente.
+  const futurs = (await echeancierDuLocataire(db, p.locataire_id, p.date_paiement, 120)).lignes.filter((l) => l.futur);
+  const suite = repartirAvance(futurs, anterieurs?.total ?? 0, avance);
+  return { lignes: [...lignes, ...suite.lignes], reste: suite.reste };
+}
+
+export async function donneesRecu(db: SqlDatabase, paiementId: number, maison?: string | null): Promise<DonneesRecu> {
   const p = await db.get<{
     numero: string;
     solde_restant: number;
@@ -27,26 +64,21 @@ export async function donneesRecu(db: SqlDatabase, paiementId: number): Promise<
     cree_le: string;
     nom_complet: string;
     telephone: string | null;
-    piece_identite: string | null;
     locataire_id: number;
   }>(
     `SELECT r.numero, r.solde_restant, p.date_paiement, p.montant, p.mode, p.reference, p.annule_le, p.motif_annulation, p.cree_le,
-            t.nom_complet, t.telephone, t.piece_identite, t.id AS locataire_id
+            t.nom_complet, t.telephone, t.id AS locataire_id
      FROM paiements p JOIN recus r ON r.paiement_id = p.id JOIN locataires t ON t.id = p.locataire_id
      WHERE p.id = ?`,
     [paiementId]
   );
   if (!p) throw new ErreurMetier('Reçu introuvable.');
-  const lignes = await db.all<{ annee: number; mois: number; montant: number }>(
-    'SELECT e.annee, e.mois, a.montant FROM affectations a JOIN echeances e ON e.id = a.echeance_id WHERE a.paiement_id = ? ORDER BY e.annee, e.mois',
-    [paiementId]
-  );
+  const { lignes, reste } = await moisDuPaiement(db, { ...p, id: paiementId });
   const logement = await db.get<{ reference: string }>(
     `SELECT l.reference FROM contrats c JOIN logements l ON l.id = c.logement_id
      WHERE c.locataire_id = ? ORDER BY c.statut = 'actif' DESC, c.date_debut DESC LIMIT 1`,
     [p.locataire_id]
   );
-  const affecte = lignes.reduce((s, l) => s + l.montant, 0);
   return {
     numero: p.numero,
     date: p.date_paiement,
@@ -55,15 +87,79 @@ export async function donneesRecu(db: SqlDatabase, paiementId: number): Promise<
     mode: LIBELLES_MODE[p.mode],
     reference: p.reference,
     lignes,
-    credit: p.montant - affecte,
+    credit: reste,
     soldeRestant: p.solde_restant,
     annule: p.annule_le ? { le: p.annule_le, motif: p.motif_annulation ?? '' } : null,
     emetteur: await emetteur(db),
-    destinataire: { nom: p.nom_complet, telephone: p.telephone, pieceIdentite: p.piece_identite, logement: logement?.reference ?? '—' },
+    destinataire: { nom: p.nom_complet, telephone: p.telephone, logement: logement?.reference ?? '—', maison },
   };
 }
 
-export async function donneesRecuReservation(db: SqlDatabase, reservationId: number): Promise<DonneesRecuReservation> {
+/** Reçu unique de l'entrée : cautions et loyers d'avance, même versés avant la remise des clés. */
+export async function donneesRecuEntree(db: SqlDatabase, contratId: number, maison?: string | null): Promise<DonneesRecuEntree> {
+  const c = await db.get<{
+    recu_entree: string | null;
+    entree_versee_le: string | null;
+    entree_mode: ModePaiement | null;
+    entree_reference: string | null;
+    date_debut: string;
+    cree_le: string;
+    caution: number;
+    caution_electricite: number;
+    caution_eau: number;
+    nom_complet: string;
+    telephone: string | null;
+    logement: string;
+  }>(
+    `SELECT c.recu_entree, c.entree_versee_le, c.entree_mode, c.entree_reference, c.date_debut, c.cree_le, c.caution, c.caution_electricite, c.caution_eau,
+            t.nom_complet, t.telephone, l.reference AS logement
+     FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id WHERE c.id = ?`,
+    [contratId]
+  );
+  if (!c?.recu_entree) throw new ErreurMetier('Reçu d’entrée introuvable.');
+  const paiements = await db.all<{ id: number; locataire_id: number; montant: number; date_paiement: string; numero: string }>(
+    `SELECT p.id, p.locataire_id, p.montant, p.date_paiement, r.numero FROM paiements p JOIN recus r ON r.paiement_id = p.id
+     WHERE p.entree_contrat_id = ? AND p.annule_le IS NULL ORDER BY p.date_paiement, p.id`,
+    [contratId]
+  );
+  const lignes: LigneLoyer[] = [];
+  let reste = 0;
+  for (const p of paiements) {
+    const m = await moisDuPaiement(db, p);
+    lignes.push(...m.lignes);
+    reste += m.reste;
+  }
+  const frais = await db.all<{ libelle: string; caution: number }>('SELECT libelle, caution FROM charges_contrat WHERE contrat_id = ? AND caution > 0 ORDER BY id', [
+    contratId,
+  ]);
+  const reservation = await db.get<{ numero: string; montant: number; date_versement: string; mode: ModePaiement }>(
+    "SELECT numero, montant, date_versement, mode FROM reservations WHERE contrat_id = ? AND statut = 'convertie'",
+    [contratId]
+  );
+  const mode = c.entree_mode ?? reservation?.mode;
+  return {
+    numero: c.recu_entree,
+    date: c.entree_versee_le ?? reservation?.date_versement ?? c.date_debut,
+    enregistreLe: c.cree_le,
+    dateEntree: c.date_debut,
+    mode: mode ? LIBELLES_MODE[mode] : 'Non précisé',
+    reference: c.entree_reference,
+    cautions: [
+      { libelle: 'Caution de loyer', montant: c.caution },
+      { libelle: 'Caution électricité', montant: c.caution_electricite },
+      { libelle: 'Caution eau', montant: c.caution_eau },
+      ...frais.map((f) => ({ libelle: `Caution ${f.libelle.toLocaleLowerCase('fr')}`, montant: f.caution })),
+    ].filter((x) => x.montant > 0),
+    loyers: fusionnerMois(lignes),
+    credit: reste,
+    recusRemplaces: paiements.map((p) => p.numero),
+    reservation,
+    emetteur: await emetteur(db),
+    destinataire: { nom: c.nom_complet, telephone: c.telephone, logement: c.logement, maison },
+  };
+}
+
+export async function donneesRecuReservation(db: SqlDatabase, reservationId: number, maison?: string | null): Promise<DonneesRecuReservation> {
   const r = await getReservation(db, reservationId);
   if (!r) throw new ErreurMetier('Réservation introuvable.');
   const entree = r.contrat_id ? await db.get<{ date_debut: string }>('SELECT date_debut FROM contrats WHERE id = ?', [r.contrat_id]) : null;
@@ -80,11 +176,11 @@ export async function donneesRecuReservation(db: SqlDatabase, reservationId: num
     dateEntree: entree?.date_debut ?? null,
     annulation: r.statut === 'annulee' && r.annule_le ? { le: r.annule_le, motif: r.motif_annulation ?? '', rembourse: r.montant_rembourse } : null,
     emetteur: await emetteur(db),
-    destinataire: { nom: r.nom_complet, telephone: r.telephone, pieceIdentite: r.piece_identite, logement: r.logement_reference },
+    destinataire: { nom: r.nom_complet, telephone: r.telephone, logement: r.logement_reference, maison },
   };
 }
 
-export async function donneesFacture(db: SqlDatabase, numero: string): Promise<DonneesFacture> {
+export async function donneesFacture(db: SqlDatabase, numero: string, maison?: string | null): Promise<DonneesFacture> {
   const f = await db.get<{
     numero: string;
     cree_le: string;
@@ -98,11 +194,10 @@ export async function donneesFacture(db: SqlDatabase, numero: string): Promise<D
     date_echeance: string;
     nom_complet: string;
     telephone: string | null;
-    piece_identite: string | null;
     reference: string;
   }>(
     `SELECT f.numero, f.cree_le, f.statut, f.montant, f.echeance_id, e.annee, e.mois, e.loyer, e.toilettes, e.date_echeance,
-            t.nom_complet, t.telephone, t.piece_identite, l.reference
+            t.nom_complet, t.telephone, l.reference
      FROM factures f JOIN echeances e ON e.id = f.echeance_id JOIN contrats c ON c.id = e.contrat_id
      JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
      WHERE f.numero = ?`,
@@ -126,11 +221,11 @@ export async function donneesFacture(db: SqlDatabase, numero: string): Promise<D
     regle: regle?.total ?? 0,
     annulee: f.statut === 'annulee',
     emetteur: await emetteur(db),
-    destinataire: { nom: f.nom_complet, telephone: f.telephone, pieceIdentite: f.piece_identite, logement: f.reference },
+    destinataire: { nom: f.nom_complet, telephone: f.telephone, logement: f.reference, maison },
   };
 }
 
-export async function donneesFactureElectricite(db: SqlDatabase, achatId: number): Promise<DonneesFactureElectricite> {
+export async function donneesFactureElectricite(db: SqlDatabase, achatId: number, maison?: string | null): Promise<DonneesFactureElectricite> {
   const a = await db.get<{
     numero: string;
     statut: string;
@@ -146,13 +241,12 @@ export async function donneesFactureElectricite(db: SqlDatabase, achatId: number
     cree_le: string;
     nom_complet: string;
     telephone: string | null;
-    piece_identite: string | null;
     reference: string;
     type_contrat: string;
     compteur: Compteur;
   }>(
     `SELECT f.numero, f.statut, a.compteur, a.date_achat, a.kwh, a.prix_kwh, a.montant_facture, a.montant_recu, a.ecart_arrondi, a.mode, a.index_achat, a.index_coupure, a.cree_le,
-            t.nom_complet, t.telephone, t.piece_identite, l.reference, c.type AS type_contrat
+            t.nom_complet, t.telephone, l.reference, c.type AS type_contrat
      FROM achats_electricite a JOIN factures f ON f.achat_electricite_id = a.id
      JOIN contrats c ON c.id = a.contrat_id JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
      WHERE a.id = ? ORDER BY f.id DESC LIMIT 1`,
@@ -177,8 +271,9 @@ export async function donneesFactureElectricite(db: SqlDatabase, achatId: number
     destinataire: {
       nom: a.nom_complet,
       telephone: a.telephone,
-      pieceIdentite: a.piece_identite,
+     
       logement: a.reference,
+      maison,
       clientElectricite: a.type_contrat === 'electricite',
     },
   };
@@ -196,7 +291,7 @@ export async function donneesAvisElectricite(
   if (!s) throw new ErreurMetier('Contrat introuvable.');
   const [seuil, client, dernierAchat] = await Promise.all([
     lireParametreNombre(db, COMPTEURS[compteur].parametres.seuil),
-    db.get<{ telephone: string | null; piece_identite: string | null }>('SELECT telephone, piece_identite FROM locataires WHERE id = ?', [s.locataire_id]),
+    db.get<{ telephone: string | null }>('SELECT telephone FROM locataires WHERE id = ?', [s.locataire_id]),
     db.get<{ index_achat: number | null }>(
       'SELECT index_achat FROM achats_electricite WHERE contrat_id = ? AND compteur = ? AND annule_le IS NULL ORDER BY date_achat DESC, id DESC LIMIT 1',
       [contratId, compteur]
@@ -210,7 +305,6 @@ export async function donneesAvisElectricite(
     destinataire: {
       nom: s.locataire_nom,
       telephone: client?.telephone ?? null,
-      pieceIdentite: client?.piece_identite ?? null,
       logement: s.logement_reference,
       clientElectricite: s.type_contrat === 'electricite',
     },

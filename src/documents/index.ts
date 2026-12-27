@@ -5,8 +5,9 @@
 import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import { getDatabase, maisons } from '../db/client';
 import { aujourdhui, formatMois } from '../domain/format';
-import { emettreFactureLoyer } from '../repositories/loyerRepository';
-import { donneesAvisElectricite, donneesFacture, donneesFactureElectricite, donneesRecu, donneesRecuReservation } from './donnees';
+import { emettreRecuEntree } from '../repositories/locataireRepository';
+import { emettreFactureLoyer, listerEcheancesDuMois, previsionsDuMois, syntheseDuMois } from '../repositories/loyerRepository';
+import { donneesAvisElectricite, donneesFacture, donneesFactureElectricite, donneesRecu, donneesRecuEntree, donneesRecuReservation, emetteur } from './donnees';
 import {
   messageAvisElectricite,
   messageContrat,
@@ -14,13 +15,16 @@ import {
   messageFactureElectricite,
   messageFactureLoyer,
   messageRecu,
+  messageRecuEntree,
   messageRecuReservation,
 } from '../domain/messages';
 import { donneesContrat, htmlContrat } from './contrat';
 import { donneesEtatDesLieux, htmlEtatDesLieux, sectionEtatDesLieux } from './etatDesLieux';
-import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuReservation } from './gabarits';
+import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuEntree, htmlRecuReservation, totalEntree } from './gabarits';
 import { applicationsWhatsApp, envoyerPdfWhatsApp, ouvrirDiscussionWhatsApp, partagerFichierBinaire, imprimerHtml, partagerPdf } from './partage';
 import { htmlLivre, xlsxLivre } from './livre';
+import { htmlRapportMensuel, lignesRapport } from './rapport';
+import type { ModeleElectricite, ModeleRecu } from '../repositories/proprietaireRepository';
 import { donneesLivre, type PeriodeLivre } from '../repositories/livreRepository';
 
 import { numeroWhatsApp } from '../domain/whatsapp';
@@ -30,6 +34,8 @@ export interface DocumentPdf {
   /** Nom du fichier PDF, sans extension. */
   nomFichier: string;
   titre: string;
+  /** Largeur de mise en page, pour les documents qui peuvent aussi partir en image. */
+  largeurImage?: number;
   /** Envoi direct sur WhatsApp : numéro du destinataire et message déjà rédigé. */
   whatsapp?: { telephone: string | null; message: string };
 }
@@ -52,9 +58,14 @@ const moisDe = (lignes: { annee: number; mois: number }[]) =>
       ? formatMois(lignes[0].mois, lignes[0].annee)
       : `${formatMois(lignes[0].mois, lignes[0].annee).split(' ')[0]}-a-${formatMois(lignes[lignes.length - 1].mois, lignes[lignes.length - 1].annee)}`;
 
+const LARGEUR_PAGE = 820;
+const largeurCompteur = (modele: ModeleElectricite | undefined) => (modele === 'complet' ? LARGEUR_PAGE : 480);
+const nomMaison = async () => (await maisons.active()).nom;
+
 export async function preparerRecu(paiementId: number): Promise<DocumentPdf> {
-  const d = await donneesRecu(await getDatabase(), paiementId);
+  const d = await donneesRecu(await getDatabase(), paiementId, await nomMaison());
   return {
+    largeurImage: LARGEUR_PAGE,
     html: htmlRecu(d),
     nomFichier: nomDocument('Recu-loyer', moisDe(d.lignes), d.destinataire.nom, d.numero),
     titre: `Reçu ${d.numero}`,
@@ -74,10 +85,53 @@ export async function preparerRecu(paiementId: number): Promise<DocumentPdf> {
   };
 }
 
+/** Reçu de tout ce qui est versé à l'entrée : cautions et loyers d'avance. */
+export async function preparerRecuEntree(contratId: number): Promise<DocumentPdf> {
+  const db = await getDatabase();
+  await emettreRecuEntree(db, contratId);
+  const d = await donneesRecuEntree(db, contratId, await nomMaison());
+  return {
+    largeurImage: LARGEUR_PAGE,
+    html: htmlRecuEntree(d),
+    nomFichier: nomDocument('Recu-entree', d.destinataire.nom, d.numero),
+    titre: `Reçu ${d.numero}`,
+    whatsapp: {
+      telephone: d.destinataire.telephone,
+      message: messageRecuEntree({ nom: d.destinataire.nom, numero: d.numero, montant: totalEntree(d), logement: d.destinataire.logement, proprietaire: d.emetteur.nom }),
+    },
+  };
+}
+
+/** Rapport des loyers d'un mois pour la maison ouverte. */
+export async function preparerRapportMensuel(annee: number, mois: number): Promise<DocumentPdf> {
+  const db = await getDatabase();
+  const jour = aujourdhui();
+  const [echeances, previsions, synthese, maison, e] = await Promise.all([
+    listerEcheancesDuMois(db, annee, mois, jour),
+    previsionsDuMois(db, annee, mois, jour),
+    syntheseDuMois(db, annee, mois, jour),
+    nomMaison(),
+    emetteur(db),
+  ]);
+  return {
+    html: htmlRapportMensuel({
+      emetteur: e,
+      maison,
+      periode: { annee, mois },
+      date: jour,
+      lignes: lignesRapport(echeances, previsions),
+      encaisse: synthese.encaisse,
+    }),
+    nomFichier: nomDocument('Rapport', formatMois(mois, annee), maison),
+    titre: `Rapport ${formatMois(mois, annee)}`,
+  };
+}
+
 /** Reçu du versement d'une réservation (chambre retenue avant l'entrée). */
 export async function preparerRecuReservation(reservationId: number): Promise<DocumentPdf> {
-  const d = await donneesRecuReservation(await getDatabase(), reservationId);
+  const d = await donneesRecuReservation(await getDatabase(), reservationId, await nomMaison());
   return {
+    largeurImage: LARGEUR_PAGE,
     html: htmlRecuReservation(d),
     nomFichier: nomDocument('Recu-reservation', d.logement, d.destinataire.nom, d.numero),
     titre: `Reçu ${d.numero}`,
@@ -92,8 +146,9 @@ export async function preparerRecuReservation(reservationId: number): Promise<Do
 export async function preparerFactureEcheance(echeanceId: number): Promise<DocumentPdf> {
   const db = await getDatabase();
   const numero = await emettreFactureLoyer(db, echeanceId);
-  const d = await donneesFacture(db, numero);
+  const d = await donneesFacture(db, numero, await nomMaison());
   return {
+    largeurImage: LARGEUR_PAGE,
     html: htmlFacture(d),
     nomFichier: nomDocument('Facture-loyer', formatMois(d.periode.mois, d.periode.annee), d.destinataire.nom, numero),
     titre: `Facture ${numero}`,
@@ -112,8 +167,9 @@ export async function preparerFactureEcheance(echeanceId: number): Promise<Docum
 }
 
 export async function preparerFactureElectricite(achatId: number): Promise<DocumentPdf> {
-  const d = await donneesFactureElectricite(await getDatabase(), achatId);
+  const d = await donneesFactureElectricite(await getDatabase(), achatId, await nomMaison());
   return {
+    largeurImage: largeurCompteur(d.emetteur.modele_electricite),
     html: htmlFactureElectricite(d),
     nomFichier: nomDocument(d.compteur === 'eau' ? 'Facture-eau' : 'Facture-electricite', `${d.kwh}${d.compteur === 'eau' ? 'm3' : 'kWh'}`, 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom, d.numero),
     titre: `Facture ${d.numero}`,
@@ -130,6 +186,43 @@ export async function preparerFactureElectricite(achatId: number): Promise<Docum
       }),
     },
   };
+}
+
+/** Exemple d'un modèle de reçu, aux couleurs du bailleur, avec un locataire fictif et la mention EXEMPLE. */
+export async function preparerExemple(quoi: 'loyer' | 'compteur', modele_recu: ModeleRecu, modele_electricite: ModeleElectricite): Promise<DocumentPdf> {
+  const e = { ...(await emetteur(await getDatabase())), modele_recu, modele_electricite };
+  const date = aujourdhui();
+  const annee = Number(date.slice(0, 4));
+  const commun = { date, enregistreLe: new Date().toISOString(), mode: 'Espèces', emetteur: e, destinataire: { nom: 'Nom du locataire', telephone: null, logement: 'Chambre 1', maison: await nomMaison() } };
+  const html =
+    quoi === 'loyer'
+      ? htmlRecu(
+          {
+            ...commun,
+            numero: `REC-${annee}-00000`,
+            montant: 75000,
+            reference: null,
+            lignes: [1, 2, 3].map((mois) => ({ annee, mois, montant: 25000 })),
+            credit: 0,
+            soldeRestant: 0,
+            annule: null,
+          },
+          'EXEMPLE'
+        )
+      : htmlFactureElectricite({
+          ...commun,
+          numero: `FAC-${annee}-00000`,
+          kwh: 9,
+          prixKwh: 200,
+          montantFacture: 1800,
+          montantRecu: 1800,
+          ecart: 0,
+          indexAchat: 225,
+          indexCoupure: 234,
+          annulee: false,
+          filigrane: 'EXEMPLE',
+        });
+  return { html, nomFichier: 'Exemple-recu', titre: 'Exemple de reçu', largeurImage: quoi === 'loyer' ? LARGEUR_PAGE : largeurCompteur(modele_electricite) };
 }
 
 /** Avis d'électricité (ou d'eau) : situation du compteur, date de coupure, ou somme due en cas de dépassement. */

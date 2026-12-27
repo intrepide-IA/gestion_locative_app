@@ -5,8 +5,9 @@ import { Text } from '../components/ui/Text';
 import { AnimatedView, FadeInDown } from '../components/ui/AnimatedView';
 import { LogoSymbole } from '../components/brand/Logo';
 import { PinPad, useShake } from '../components/ui/PinPad';
+import { Choix } from '../components/ui/kit';
 import { getDatabase } from '../db/client';
-import { enregistrerProprietaire } from '../repositories/proprietaireRepository';
+import { enregistrerProprietaire, type TypeCompte } from '../repositories/proprietaireRepository';
 import { pinService } from '../security/native';
 import { demanderPermissionNotifications } from '../services/notifications';
 import { PIN_FORMAT_MESSAGES, PIN_MAX_LENGTH, PIN_MIN_LENGTH, validateNewPin } from '../security/pin';
@@ -23,6 +24,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
   const [nom, setNom] = useState('');
   const [telephone, setTelephone] = useState('');
   const [adresse, setAdresse] = useState('');
+  const [type, setType] = useState<TypeCompte>('proprietaire');
   const [pin, setPin] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
@@ -51,7 +53,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
     }
     setSaving(true);
     try {
-      await enregistrerProprietaire(await getDatabase(), { nom, telephone, adresse });
+      await enregistrerProprietaire(await getDatabase(), { nom, telephone, adresse, type_compte: type });
       await pinService.createPin(pin);
       // Autorisation des notifications demandée une fois, au premier lancement (Android 13+).
       await demanderPermissionNotifications().catch(() => false);
@@ -75,8 +77,17 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
           </AnimatedView>
 
           <View className="gap-4">
+            <Choix
+              libelle="Vous êtes"
+              options={[
+                { valeur: 'proprietaire', libelle: 'Propriétaire' },
+                { valeur: 'agence', libelle: 'Agence immobilière' },
+              ]}
+              valeur={type}
+              onChange={setType}
+            />
             <View>
-              <Text className="text-sm font-medium text-ink mb-1">Nom complet *</Text>
+              <Text className="text-sm font-medium text-ink mb-1">{type === 'agence' ? 'Nom de l’agence *' : 'Nom complet *'}</Text>
               <TextInput
                 value={nom}
                 onChangeText={setNom}
@@ -96,7 +107,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
               />
             </View>
             <View>
-              <Text className="text-sm font-medium text-ink mb-1">Adresse de la maison</Text>
+              <Text className="text-sm font-medium text-ink mb-1">{type === 'agence' ? 'Adresse de l’agence' : 'Adresse de la maison'}</Text>
               <TextInput
                 value={adresse}
                 onChangeText={setAdresse}

@@ -48,7 +48,7 @@ export async function inviterLocataire(locataireId: number): Promise<void> {
   const db = await getDatabase();
   const jour = aujourdhui();
   await genererEcheances(db, jour);
-  const contenu = await contenuLocataire(db, locataireId, jour, adresseLien);
+  const contenu = await contenuLocataire(db, locataireId, jour, adresseLien, (await maisons.active()).nom);
   if (!contenu) throw new ErreurMetier('Locataire introuvable.');
   const cle = aesExpo.aleatoire(32);
   const { empreinte, enveloppe } = await sceller(cle, contenu);
@@ -120,7 +120,7 @@ export function publierEspaces(): Promise<void> {
 }
 
 async function publier(db: SqlDatabase, locataireId: number, acces: AccesLocataire, jour: string, jeton: string): Promise<void> {
-  const contenu = await contenuLocataire(db, locataireId, jour, adresseLien);
+  const contenu = await contenuLocataire(db, locataireId, jour, adresseLien, (await maisons.active()).nom);
   // Locataire supprimé ou retiré : son accès est coupé.
   if (!contenu) {
     const { statut } = await appeler('DELETE', `/locataires/${acces.id}`, jeton);

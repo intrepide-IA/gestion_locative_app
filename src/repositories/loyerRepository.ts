@@ -16,12 +16,13 @@ import {
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { prochainNumero } from './numerotation';
 
-export type ModePaiement = 'especes' | 'mobile_money' | 'virement' | 'autre';
+export type ModePaiement = 'especes' | 'mobile_money' | 'virement' | 'cheque' | 'autre';
 
 export const LIBELLES_MODE: Record<ModePaiement, string> = {
   especes: 'Espèces',
   mobile_money: 'Mobile Money',
   virement: 'Virement',
+  cheque: 'Chèque',
   autre: 'Autre',
 };
 

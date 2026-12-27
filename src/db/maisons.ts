@@ -92,13 +92,27 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
       const source = await ouvrir((await active()).fichier);
       const cible = await ouvrir(maison.fichier);
       const profil = await source.get<Record<string, string | number | null>>(
-        'SELECT nom, telephone, adresse, logo_uri, signature, cree_le FROM proprietaire WHERE id = 1'
+        'SELECT nom, telephone, adresse, logo_uri, signature, type_compte, rccm, ifu, autres_telephones, cachet, modele_recu, modele_electricite, cree_le FROM proprietaire WHERE id = 1'
       );
       if (profil) {
         await cible.run(
-          `INSERT OR REPLACE INTO proprietaire (id, nom, telephone, adresse, logo_uri, signature, solde_initial, cree_le)
-           VALUES (1, ?, ?, ?, ?, ?, 0, ?)`,
-          [profil.nom, profil.telephone, profil.adresse, profil.logo_uri, profil.signature, profil.cree_le]
+          `INSERT OR REPLACE INTO proprietaire (id, nom, telephone, adresse, logo_uri, signature, type_compte, rccm, ifu, autres_telephones, cachet, modele_recu, modele_electricite, solde_initial, cree_le)
+           VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+          [
+            profil.nom,
+            profil.telephone,
+            profil.adresse,
+            profil.logo_uri,
+            profil.signature,
+            profil.type_compte,
+            profil.rccm,
+            profil.ifu,
+            profil.autres_telephones,
+            profil.cachet,
+            profil.modele_recu,
+            profil.modele_electricite,
+            profil.cree_le,
+          ]
         );
       }
       const parametres = await source.all<{ cle: string; valeur: string }>('SELECT cle, valeur FROM parametres');

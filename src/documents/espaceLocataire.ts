@@ -71,7 +71,8 @@ export async function contenuLocataire(
   db: SqlDatabase,
   locataireId: number,
   jour: string,
-  adresseSignature: (lien: LienSignature) => string
+  adresseSignature: (lien: LienSignature) => string,
+  maison?: string
 ): Promise<ContenuLocataire | null> {
   const locataire = await getLocataire(db, locataireId);
   if (!locataire || locataire.archive) return null;
@@ -106,15 +107,15 @@ export async function contenuLocataire(
         compteurs.push({ nom, unite, stock: s.stock, coupure: s.index_coupure, epuisement: s.epuisement_estime, releveLe: s.dernier_releve_le });
       }
       for (const a of achats.slice(0, DOCUMENTS_MAX)) {
-        documents.push({ type: 'compteur', titre: `${nom} : ${a.kwh} ${unite}`, date: a.date_achat, montant: a.montant_facture, html: htmlFactureElectricite(await donneesFactureElectricite(db, a.id)) });
+        documents.push({ type: 'compteur', titre: `${nom} : ${a.kwh} ${unite}`, date: a.date_achat, montant: a.montant_facture, html: htmlFactureElectricite(await donneesFactureElectricite(db, a.id, maison)) });
       }
     }
   }
   for (const p of paiements.filter((x) => x.recu_numero && !x.annule_le).slice(0, DOCUMENTS_MAX)) {
-    documents.push({ type: 'recu', titre: `Reçu ${p.recu_numero}`, date: p.date_paiement, montant: p.montant, html: htmlRecu(await donneesRecu(db, p.id)) });
+    documents.push({ type: 'recu', titre: `Reçu ${p.recu_numero}`, date: p.date_paiement, montant: p.montant, html: htmlRecu(await donneesRecu(db, p.id, maison)) });
   }
   for (const e of echeances.filter((x) => x.facture_numero).slice(0, DOCUMENTS_MAX)) {
-    documents.push({ type: 'facture', titre: `Loyer ${formatMois(e.mois, e.annee)}`, date: e.date_echeance, montant: e.montant_du, html: htmlFacture(await donneesFacture(db, e.facture_numero!)) });
+    documents.push({ type: 'facture', titre: `Loyer ${formatMois(e.mois, e.annee)}`, date: e.date_echeance, montant: e.montant_du, html: htmlFacture(await donneesFacture(db, e.facture_numero!, maison)) });
   }
 
   // La signature du bailleur est dans chaque document : une seule copie est envoyée.

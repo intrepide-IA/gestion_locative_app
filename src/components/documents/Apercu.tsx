@@ -22,6 +22,8 @@ import { messageErreur } from '../../domain/erreurs';
 import { colors } from '../../theme/colors';
 import { Cible, useVisiteSi } from '../visite/Visite';
 import { VISITES } from '../visite/visites';
+import { partagerImage } from '../../services/images';
+import { Capture } from './Capture';
 import { VueHtml } from './VueHtml';
 
 export interface ActionApercu {
@@ -43,6 +45,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
   const [partage, setPartage] = useState(false);
   const [impression, setImpression] = useState(false);
   const [envoiWhatsApp, setEnvoiWhatsApp] = useState(false);
+  const [capture, setCapture] = useState(false);
   // Message qui accompagne le document : prérédigé, modifiable avant l'envoi.
   const [message, setMessage] = useState('');
   // WhatsApp ou WhatsApp Business : choix retenu sur l'appareil (Business par défaut s'il est installé).
@@ -77,7 +80,10 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const fermer = () => setEtat(null);
+  const fermer = () => {
+    setCapture(false);
+    setEtat(null);
+  };
   const partager = async () => {
     if (!etat?.doc) return;
     setPartage(true);
@@ -105,6 +111,18 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
   const whatsapp = etat?.doc?.whatsapp;
   useVisiteSi('apercu', VISITES.apercu, !!etat?.doc);
   const numero = etat?.doc ? numeroWhatsAppDocument(etat.doc) : null;
+  const imageFinie = useCallback(
+    async (image: string | null) => {
+      setCapture(false);
+      try {
+        if (!image) throw new Error('L’image n’a pas pu être créée. Partagez plutôt le PDF.');
+        await partagerImage(image, etat?.doc?.nomFichier ?? 'document');
+      } catch (error) {
+        informer('Image impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      }
+    },
+    [etat]
+  );
   const envoyerWhatsApp = async () => {
     if (!etat?.doc) return;
     setEnvoiWhatsApp(true);
@@ -252,28 +270,39 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                   </Text>
                 )
               ) : null}
+              {/* Avec trois boutons, les icônes feraient déborder les libellés sur un petit écran. */}
               <View className="flex-row gap-2">
               <Cible id="apercu.partager" style={{ flex: 1 }}>
               <Bouton
                 titre="Partager"
                 variante={etat?.action || numero ? 'secondaire' : 'action'}
-                icone={<Share2 size={18} color={etat?.action || numero ? colors.primary : colors.ink} />}
+                icone={etat?.doc?.largeurImage ? undefined : <Share2 size={18} color={etat?.action || numero ? colors.primary : colors.ink} />}
                 onPress={partager}
                 chargement={partage}
                 desactive={!etat?.doc}
               />
               </Cible>
+              {etat?.doc?.largeurImage ? (
+                <Bouton
+                  className="flex-1"
+                  titre="Image"
+                  variante="secondaire"
+                  onPress={() => setCapture(true)}
+                  chargement={capture}
+                />
+              ) : null}
               <Bouton
                 className="flex-1"
                 titre="Imprimer"
                 variante="secondaire"
-                icone={<Printer size={18} color={colors.primary} />}
+                icone={etat?.doc?.largeurImage ? undefined : <Printer size={18} color={colors.primary} />}
                 onPress={imprimer}
                 chargement={impression}
                 desactive={!etat?.doc}
               />
               </View>
             </View>
+            {capture && etat.doc?.largeurImage ? <Capture html={etat.doc.html} largeur={etat.doc.largeurImage} onFini={imageFinie} /> : null}
           </View>
         </Modal>
       ) : null}

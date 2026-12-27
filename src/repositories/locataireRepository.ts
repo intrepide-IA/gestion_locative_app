@@ -1,7 +1,7 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { prochainNumero } from './numerotation';
-import { enregistrerPaiementDans, situationLocataire } from './loyerRepository';
+import { enregistrerPaiementDans, LIBELLES_MODE, situationLocataire, type ModePaiement } from './loyerRepository';
 import { rattacherReservationAuContrat, repartirVersement } from './reservationRepository';
 
 export type StatutLocataire = 'actif' | 'contrat_termine' | 'parti';
@@ -134,6 +134,17 @@ export interface ConditionsContrat {
   /** Index du compteur d'eau à l'entrée. */
   releve_initial_eau?: number;
 }
+
+/** Ce qui est versé le jour où l'on remet les clés, ou avant. */
+export interface VersementEntree {
+  date: string;
+  mode: ModePaiement;
+  reference?: string | null;
+  /** Nombre de mois de loyer payés d'avance, en plus des cautions. */
+  moisAvance?: number;
+}
+
+export const MOIS_AVANCE_MAX = 36;
 
 const SELECT_AVEC_CONTRAT = `
   SELECT t.*, c.id AS contrat_id, c.statut AS contrat_statut, c.logement_id, l.reference AS logement_reference,
@@ -274,10 +285,19 @@ export async function entrerLocataire(
   logementId: number,
   conditions: ConditionsContrat,
   maintenant: () => string = () => new Date().toISOString(),
-  options: { reservationId?: number | null } = {}
+  options: { reservationId?: number | null; versement?: VersementEntree } = {}
 ): Promise<{ locataireId: number; contratId: number; avanceRecuNumero: string | null }> {
   const f = validerFiche(fiche);
   const c = validerConditions(conditions);
+  const v = options.versement;
+  const moisAvance = v?.moisAvance ?? 0;
+  if (v) {
+    exigerDate(v.date, 'Date du versement');
+    if (!(v.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+    if (!Number.isInteger(moisAvance) || moisAvance < 0 || moisAvance > MOIS_AVANCE_MAX) {
+      throw new ErreurMetier(`Le nombre de mois payés d’avance doit être compris entre 0 et ${MOIS_AVANCE_MAX}.`);
+    }
+  }
   return db.transaction(async (tx) => {
     const logement = await tx.get<{ archive: number; usage: string }>('SELECT archive, usage FROM logements WHERE id = ?', [logementId]);
     if (!logement || logement.usage !== 'location') throw new ErreurMetier('Logement introuvable.');
@@ -326,8 +346,12 @@ export async function entrerLocataire(
     await enregistrerCharges(tx, contratId, c.charges, now);
     const reservation = options.reservationId ? await rattacherReservationAuContrat(tx, options.reservationId, logementId, contratId, now) : null;
     // Les cautions reçues entrent en trésorerie, distinguées des loyers (catégorie « Cautions reçues »).
-    await enregistrerCautionEnTresorerie(tx, contratId, logementId, f.nom_complet, c, reservation?.date_versement ?? c.date_debut, now);
+    await enregistrerCautionEnTresorerie(tx, contratId, logementId, f.nom_complet, c, reservation?.date_versement ?? v?.date ?? c.date_debut, now, v?.mode);
+    if (v) {
+      await tx.run('UPDATE contrats SET entree_versee_le = ?, entree_mode = ?, entree_reference = ? WHERE id = ?', [v.date, v.mode, texteOuNull(v.reference), contratId]);
+    }
     let avanceRecuNumero: string | null = null;
+    let dejaAvance = 0;
     if (reservation) {
       const { avance } = repartirVersement(reservation.montant, cautionTotale(c));
       if (avance > 0) {
@@ -347,7 +371,24 @@ export async function entrerLocataire(
           { tresorerie: true }
         );
         avanceRecuNumero = r.recuNumero;
+        dejaAvance = avance;
+        await tx.run('UPDATE paiements SET entree_contrat_id = ? WHERE id = ?', [contratId, r.paiementId]);
       }
+    }
+    // Le surplus de la réservation compte déjà dans les mois demandés.
+    const mensuel = totalMensuel({ ...c, charges_mensuelles: (c.charges ?? []).reduce((s, x) => s + x.montant, 0) });
+    const complement = v ? moisAvance * mensuel - dejaAvance : 0;
+    if (v && complement > 0) {
+      const r = await enregistrerPaiementDans(
+        tx,
+        { locataireId, montant: complement, mode: v.mode, datePaiement: v.date, reference: v.reference, note: 'Loyers payés d’avance à l’entrée' },
+        v.date,
+        complement,
+        now,
+        { tresorerie: true }
+      );
+      avanceRecuNumero = r.recuNumero;
+      await tx.run('UPDATE paiements SET entree_contrat_id = ? WHERE id = ?', [contratId, r.paiementId]);
     }
     return { locataireId, contratId, avanceRecuNumero };
   });
@@ -433,7 +474,8 @@ async function enregistrerCautionEnTresorerie(
   nom: string,
   c: MontantsCaution,
   date: string,
-  maintenant: string
+  maintenant: string,
+  mode: ModePaiement | null = null
 ): Promise<void> {
   const total = cautionTotale(c);
   const existant = await tx.get<{ id: number }>("SELECT id FROM mouvements_financiers WHERE origine_type = 'caution' AND origine_id = ?", [contratId]);
@@ -447,10 +489,30 @@ async function enregistrerCautionEnTresorerie(
   if (total <= 0) return;
   const categorie = await tx.get<{ id: number }>("SELECT id FROM categories_financieres WHERE code = 'caution'");
   await tx.run(
-    `INSERT INTO mouvements_financiers (date_operation, sens, montant, categorie_id, description, logement_id, origine_type, origine_id, statut, cree_le)
-     VALUES (?, 'entree', ?, ?, ?, ?, 'caution', ?, 'valide', ?)`,
-    [date, total, categorie!.id, libelleCaution(nom, c), logementId, contratId, maintenant]
+    `INSERT INTO mouvements_financiers (date_operation, sens, montant, categorie_id, mode, description, logement_id, origine_type, origine_id, statut, cree_le)
+     VALUES (?, 'entree', ?, ?, ?, ?, ?, 'caution', ?, 'valide', ?)`,
+    [date, total, categorie!.id, mode, libelleCaution(nom, c), logementId, contratId, maintenant]
   );
+}
+
+/** Numéro du reçu d'entrée : attribué à la première demande, puis conservé. */
+export async function emettreRecuEntree(db: SqlDatabase, contratId: number): Promise<string> {
+  return db.transaction(async (tx) => {
+    const c = await tx.get<{ recu_entree: string | null; date: string; total: number }>(
+      `SELECT recu_entree, COALESCE(entree_versee_le, date_debut) AS date,
+              caution + caution_electricite + caution_eau
+              + COALESCE((SELECT SUM(caution) FROM charges_contrat WHERE contrat_id = contrats.id), 0)
+              + COALESCE((SELECT SUM(montant) FROM paiements WHERE entree_contrat_id = contrats.id AND annule_le IS NULL), 0) AS total
+       FROM contrats WHERE id = ? AND type = 'bail'`,
+      [contratId]
+    );
+    if (!c) throw new ErreurMetier('Contrat introuvable.');
+    if (c.recu_entree) return c.recu_entree;
+    if (c.total <= 0) throw new ErreurMetier('Aucune caution ni avance enregistrée à l’entrée de ce locataire.');
+    const numero = await prochainNumero(tx, 'REC', Number(c.date.slice(0, 4)));
+    await tx.run('UPDATE contrats SET recu_entree = ? WHERE id = ?', [numero, contratId]);
+    return numero;
+  });
 }
 
 /** Décompte de la caution au départ : retenues (impayés, charges, réparations) et somme rendue. */

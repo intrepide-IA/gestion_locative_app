@@ -123,7 +123,7 @@ export interface LivreDeTenue {
   mouvements: MouvementLivre[];
 }
 
-const MODES: Record<string, string> = { especes: 'Espèces', mobile_money: 'Mobile Money', virement: 'Virement', autre: 'Autre' };
+const MODES: Record<string, string> = { especes: 'Espèces', mobile_money: 'Mobile Money', virement: 'Virement', cheque: 'Chèque', autre: 'Autre' };
 
 /** Mois de la période, du premier au dernier. */
 function moisDe(debut: string, fin: string): { annee: number; mois: number }[] {

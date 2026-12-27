@@ -22,7 +22,7 @@ import { OutilsEnTete } from '../../components/navigation/OutilsEnTete';
 import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
-import { preparerFactureEcheance, preparerRecu } from '../../documents';
+import { preparerFactureEcheance, preparerRapportMensuel, preparerRecu } from '../../documents';
 import { useApercu } from '../../components/documents/Apercu';
 import { LIBELLES_STATUT } from '../../domain/echeances';
 import { messageErreur } from '../../domain/erreurs';
@@ -119,6 +119,7 @@ export function LoyersScreen() {
   );
   const taux = synthese.attendu ? Math.round((synthese.regle / synthese.attendu) * 100) : 0;
   const titreMois = formatMois(periode.mois, periode.annee);
+  const ouvrirApercu = useApercu();
   useVisite('loyers', VISITES.loyers);
 
   return (
@@ -170,6 +171,12 @@ export function LoyersScreen() {
                 <Text className="text-white/90 text-sm font-semibold">{formatFCFA(synthese.encaisse)}</Text>
               </View>
             </View>
+            <Bouton
+              titre="Rapport du mois"
+              icone={<FileText size={18} color={colors.primary} />}
+              variante="secondaire"
+              onPress={() => ouvrirApercu(() => preparerRapportMensuel(periode.annee, periode.mois))}
+            />
             {previsions.length ? (
               <View className="gap-2">
                 <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Mois à venir · paiements d’avance</Text>

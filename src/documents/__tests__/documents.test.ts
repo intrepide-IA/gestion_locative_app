@@ -37,7 +37,7 @@ test('reçu : montant réellement reçu, reste à payer, textes échappés', asy
   expect(d).toMatchObject({ numero: 'REC-2026-00001', montant: 15000, mode: 'Mobile Money', soldeRestant: 11000, credit: 0 });
   const html = htmlRecu(d);
   expect(html).toContain('REC-2026-00001');
-  expect(html).toContain('Loyer Octobre 2026');
+  expect(html).toContain('Acompte sur octobre 2026');
   expect(html).toContain('15 000 FCFA');
   expect(html).toContain('11 000 FCFA');
   expect(html).not.toContain('<script>');
@@ -115,7 +115,7 @@ describe('reçu de réservation', () => {
     });
     const html = htmlRecuReservation(await donneesRecuReservation(db, id));
     expect(html).toContain(numero);
-    expect(html).toContain('Réservation · N° ');
+    expect(html).toContain('REÇU DE RÉSERVATION');
     expect(html).toContain('Réservation de Chambre 3');
     expect(html).toContain('Date d’entrée à fixer');
     expect(html).toContain('Koffi &lt;b&gt;Mensah&lt;/b&gt;');

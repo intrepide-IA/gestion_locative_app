@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, BellRing, BookOpen, ChevronRight, Compass, MessageSquareHeart, FileText, History, Home, Cloud, Database, Download, Fingerprint, Lock, PenLine, Shield, Zap } from 'lucide-react-native';
+import { Bell, BellRing, BookOpen, ChevronRight, Compass, MessageSquareHeart, FileText, History, Home, Cloud, Database, Download, Fingerprint, ImageIcon, Lock, PenLine, Receipt, Shield, Stamp, Zap } from 'lucide-react-native';
 import { nouvelleVersion, telechargerEtInstaller, type VersionPubliee } from '../../services/miseAJour';
 import { useNavigation } from '@react-navigation/native';
 
@@ -10,10 +10,13 @@ import { ListeMaisons, useMaisons } from '../../components/maisons/Maisons';
 import { Feuille } from '../../components/ui/Feuille';
 import { PadSignature } from '../../components/ui/PadSignature';
 import { informer } from '../../components/ui/confirmer';
-import { Bouton, BoutonRetour, Champ, EnTete } from '../../components/ui/kit';
+import { Bouton, BoutonRetour, Champ, Choix, EnTete } from '../../components/ui/kit';
 import { Cible, useDefilementVisite, useReinitialiserVisite, useVisite } from '../../components/visite/Visite';
 import { VISITES } from '../../components/visite/visites';
 import { AvisForm } from './AvisForm';
+import { ImageProfilForm } from './ImageProfilForm';
+import { ModelesRecusForm } from './ModelesRecusForm';
+import { reglerProfil } from './reglerProfil';
 import { LivreForm } from './LivreForm';
 import { Text } from '../../components/ui/Text';
 import { APP_VERSION } from '../../constants';
@@ -22,7 +25,7 @@ import { messageErreur } from '../../domain/erreurs';
 import { formatDateHeure, initiales } from '../../domain/format';
 import { journalDesModifications } from '../../repositories/correctionsRepository';
 import { useRessource } from '../../hooks/useRessource';
-import { definirSignature, enregistrerProprietaire, getProprietaire, type Proprietaire } from '../../repositories/proprietaireRepository';
+import { definirSignature, enregistrerProprietaire, getProprietaire, type Proprietaire, type TypeCompte } from '../../repositories/proprietaireRepository';
 import { importerImage } from '../../services/images';
 import { formatDelay } from '../../security/format';
 import { definirNotificationsActives, notificationsActives } from '../../repositories/rappelsRepository';
@@ -41,6 +44,8 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
   const [profil, setProfil] = useState(false);
   const [pin, setPin] = useState(false);
   const [signature, setSignature] = useState(false);
+  const [image, setImage] = useState<'logo' | 'cachet' | null>(null);
+  const [modeles, setModeles] = useState(false);
   const [avis, setAvis] = useState(false);
   const [journal, setJournal] = useState(false);
   const [livre, setLivre] = useState(false);
@@ -142,9 +147,29 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
             onPress={() => setSignature(true)}
           />
           <Ligne
+            icone={<ImageIcon size={18} color={colors.primary} />}
+            libelle="Logo ou photo"
+            detail={proprietaire?.logo_uri ? 'Enregistré' : 'À ajouter'}
+            onPress={() => setImage('logo')}
+          />
+          {proprietaire?.type_compte === 'agence' ? (
+            <Ligne
+              icone={<Stamp size={18} color={colors.primary} />}
+              libelle="Cachet de l’agence"
+              detail={proprietaire.cachet ? 'Enregistré' : 'À ajouter'}
+              onPress={() => setImage('cachet')}
+            />
+          ) : null}
+          <Ligne
+            icone={<Receipt size={18} color={colors.primary} />}
+            libelle="Modèles de reçu"
+            detail="Choisir"
+            onPress={() => setModeles(true)}
+          />
+          <Ligne
             icone={<FileText size={18} color={colors.primary} />}
             libelle="Modèles de contrat"
-            detail="Choisir, modifier, importer"
+            detail="Choisir"
             onPress={() => navigation.navigate('ModeleContrat')}
           />
           <Ligne
@@ -264,7 +289,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
         <Text className="text-center text-xs text-muted">Onílé v{APP_VERSION} · données stockées et chiffrées sur ce téléphone</Text>
       </ScrollView>
 
-      <Feuille ouverte={profil} onFermer={() => setProfil(false)} titre="Profil du propriétaire">
+      <Feuille ouverte={profil} onFermer={() => setProfil(false)} titre="Mon profil">
         <FormProfil
           proprietaire={proprietaire}
           onEnregistre={() => {
@@ -279,6 +304,28 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           nom={proprietaire?.nom ?? ''}
           onModifiee={() => {
             setSignature(false);
+            rafraichir();
+          }}
+        />
+      </Feuille>
+      <Feuille ouverte={image !== null} onFermer={() => setImage(null)} titre={image === 'cachet' ? 'Cachet de l’agence' : 'Logo ou photo'}>
+        {image ? (
+          <ImageProfilForm
+            laquelle={image}
+            actuelle={(image === 'logo' ? proprietaire?.logo_uri : proprietaire?.cachet) ?? null}
+            onModifiee={() => {
+              setImage(null);
+              rafraichir();
+            }}
+          />
+        ) : null}
+      </Feuille>
+      <Feuille ouverte={modeles} onFermer={() => setModeles(false)} titre="Modèles de reçu">
+        <ModelesRecusForm
+          recu={proprietaire?.modele_recu ?? 'onile'}
+          electricite={proprietaire?.modele_electricite ?? 'simple'}
+          onEnregistre={() => {
+            setModeles(false);
             rafraichir();
           }}
         />
@@ -339,7 +386,12 @@ function Ligne({
 }
 
 function FormProfil({ proprietaire, onEnregistre }: { proprietaire: Proprietaire | null; onEnregistre: () => void }) {
+  const [type, setType] = useState<TypeCompte>(proprietaire?.type_compte ?? 'proprietaire');
   const [nom, setNom] = useState(proprietaire?.nom ?? '');
+  const [autresTelephones, setAutresTelephones] = useState(proprietaire?.autres_telephones ?? '');
+  const [rccm, setRccm] = useState(proprietaire?.rccm ?? '');
+  const [ifu, setIfu] = useState(proprietaire?.ifu ?? '');
+  const agence = type === 'agence';
   const [telephone, setTelephone] = useState(proprietaire?.telephone ?? '');
   const [adresse, setAdresse] = useState(proprietaire?.adresse ?? '');
   const [erreur, setErreur] = useState('');
@@ -349,7 +401,20 @@ function FormProfil({ proprietaire, onEnregistre }: { proprietaire: Proprietaire
     setEnCours(true);
     setErreur('');
     try {
-      await enregistrerProprietaire(await getDatabase(), { nom, telephone, adresse });
+      await reglerProfil(async (db) => {
+        const ancien = await getProprietaire(db);
+        // Une autre maison peut avoir sa propre adresse : on ne remplace que l'adresse commune.
+        const adressePropre = ancien && ancien.adresse !== (proprietaire?.adresse ?? null);
+        await enregistrerProprietaire(db, {
+          nom,
+          telephone,
+          adresse: adressePropre ? ancien.adresse : adresse,
+          type_compte: type,
+          rccm,
+          ifu,
+          autres_telephones: autresTelephones,
+        });
+      });
       onEnregistre();
     } catch (error) {
       setErreur(messageErreur(error, 'Enregistrement impossible.'));
@@ -360,9 +425,32 @@ function FormProfil({ proprietaire, onEnregistre }: { proprietaire: Proprietaire
   return (
     <>
       <Text className="text-muted">Ces informations apparaissent sur vos factures et reçus.</Text>
-      <Champ libelle="Nom et prénom(s)" obligatoire value={nom} onChangeText={setNom} />
+      <Choix
+        libelle="Vous êtes"
+        options={[
+          { valeur: 'proprietaire', libelle: 'Propriétaire' },
+          { valeur: 'agence', libelle: 'Agence immobilière' },
+        ]}
+        valeur={type}
+        onChange={setType}
+      />
+      <Champ libelle={agence ? 'Nom de l’agence' : 'Nom et prénom(s)'} obligatoire value={nom} onChangeText={setNom} />
       <Champ libelle="Téléphone" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" />
+      {agence ? (
+        <Champ
+          libelle="Autres téléphones"
+          aide="Séparez les numéros par une barre oblique : ils sont imprimés tels quels."
+          value={autresTelephones}
+          onChangeText={setAutresTelephones}
+        />
+      ) : null}
       <Champ libelle="Adresse" value={adresse} onChangeText={setAdresse} />
+      {agence ? (
+        <>
+          <Champ libelle="RCCM" value={rccm} onChangeText={setRccm} autoCapitalize="characters" />
+          <Champ libelle="Numéro IFU" value={ifu} onChangeText={setIfu} keyboardType="number-pad" />
+        </>
+      ) : null}
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
       <Bouton titre="Enregistrer" onPress={enregistrer} chargement={enCours} />
     </>

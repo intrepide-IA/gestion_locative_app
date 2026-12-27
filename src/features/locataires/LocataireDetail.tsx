@@ -39,7 +39,7 @@ import { ChargesEditeur, lignesDepuis, lireFrais, type LigneFrais } from './Char
 import { degradations, getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { situationElectricite } from '../../repositories/electriciteRepository';
 import { colors } from '../../theme/colors';
-import { preparerRecu } from '../../documents';
+import { preparerRecu, preparerRecuEntree } from '../../documents';
 import { useApercu } from '../../components/documents/Apercu';
 import {
   echeancierDuLocataire,
@@ -275,6 +275,9 @@ function Contenu({
             .map((c) => (
               <LigneInfo key={c.id} libelle={`Caution ${c.libelle.toLocaleLowerCase('fr')}`} valeur={formatFCFA(c.caution)} />
             ))}
+          {contrat.type === 'bail' ? (
+            <Bouton titre="Reçu d’entrée" variante="secondaire" onPress={() => ouvrirApercu(() => preparerRecuEntree(contrat.id))} />
+          ) : null}
           <LigneInfo libelle="Prix du kWh" valeur={formatFCFA(contrat.prix_kwh)} />
           <LigneInfo libelle="Relevé initial" valeur={`${contrat.releve_initial} kWh`} />
           {contrat.prix_m3 ? (

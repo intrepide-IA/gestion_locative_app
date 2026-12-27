@@ -6,6 +6,7 @@
 import { COMPTEURS, type Compteur } from './compteurs';
 import type { AvisElectricite } from './electricite';
 import { aujourdhui as jourActuel, formatDate, formatFCFA, formatMois } from './format';
+import { regrouperMois, type LigneLoyer } from './moisPayes';
 
 /** Montant lisible dans WhatsApp (espaces simples plutôt que fines). */
 const fcfa = (n: number) => formatFCFA(n).replace(/ /g, ' ');
@@ -32,15 +33,13 @@ function delai(jours: number): string {
   return `d’ici ${jours} jours`;
 }
 
-const listeMois = (mois: { annee: number; mois: number }[]) => mois.map((m) => formatMois(m.mois, m.annee)).join(', ');
-
 export function messageRecu(d: {
   nom: string;
   numero: string;
   date: string;
   montant: number;
-  mois: { annee: number; mois: number }[];
-  /** Part gardée en avance sur les prochains loyers. */
+  mois: LigneLoyer[];
+  /** Part qui ne correspond à aucun mois connu. */
   avance?: number;
   soldeRestant: number;
   proprietaire: string;
@@ -48,8 +47,10 @@ export function messageRecu(d: {
   return message(
     [
       bonjour(d.nom),
-      `Merci, j’ai bien reçu vos ${fcfa(d.montant)}${d.mois.length ? ` pour le loyer de ${listeMois(d.mois)}` : ''}.`,
-      d.avance && d.avance > 0 ? `${fcfa(d.avance)} sont gardés en avance pour les prochains mois.` : '',
+      `Merci, j’ai bien reçu vos ${fcfa(d.montant)}${
+        d.mois.length ? ` : ${regrouperMois(d.mois).map((g) => g.libelle.charAt(0).toLowerCase() + g.libelle.slice(1)).join(', ')}` : ''
+      }.`,
+      d.avance && d.avance > 0 ? `${fcfa(d.avance)} sont comptés sur les prochains loyers.` : '',
       d.soldeRestant > 0 ? `Il reste encore ${fcfa(d.soldeRestant)} à régler, quand vous pourrez.` : 'Vous êtes à jour, merci beaucoup.',
       `Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
     ],
@@ -65,6 +66,18 @@ export function messageRecuReservation(d: { nom: string; numero: string; montant
       `Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour la réservation de ${d.logement}. La chambre vous est réservée.`,
       'Je vous préviens dès qu’elle est prête : nous signerons alors le contrat et vous pourrez entrer. Cette somme sera déduite de ce que vous devrez à l’entrée.',
       `Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
+    ],
+    d.proprietaire
+  );
+}
+
+/** Reçu d'entrée : cautions et loyers versés avant ou à l'entrée. */
+export function messageRecuEntree(d: { nom: string; numero: string; montant: number; logement: string; proprietaire: string }): string {
+  return message(
+    [
+      bonjour(d.nom),
+      `Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour votre entrée dans ${d.logement}.`,
+      `Je vous envoie votre reçu avec tout le détail (n° ${d.numero}). Bonne journée !`,
     ],
     d.proprietaire
   );

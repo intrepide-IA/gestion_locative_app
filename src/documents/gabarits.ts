@@ -5,39 +5,13 @@
 import { formatDate, formatDateHeure, formatFCFA, formatMois } from '../domain/format';
 import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import type { AvisElectricite, CasAvis } from '../domain/electricite';
+import { montantEnLettres } from '../domain/lettres';
+import { regrouperMois, type LigneLoyer } from '../domain/moisPayes';
 import { colors } from '../theme/colors';
+import { chiffresCompteur, htmlBandeQuittance, htmlCarnet, htmlRecuCompteur } from './bordereaux';
+import { blocSignature, echapper, estAgence, logo, type Destinataire, type Emetteur } from './commun';
 
-export function echapper(valeur: unknown): string {
-  return String(valeur ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-export interface Emetteur {
-  nom: string;
-  telephone: string | null;
-  adresse: string | null;
-  /** Image « data: » de la signature du bailleur, apposée en bas des documents. */
-  signature?: string | null;
-}
-
-/** Image de signature : seules les images « data: » enregistrées par l'application sont acceptées. */
-export function imageSignature(src: string | null | undefined, hauteur = 70): string {
-  if (!src || !/^data:image\/(png|jpeg|svg\+xml);/.test(src)) return '';
-  return `<img src="${echapper(src)}" alt="Signature" style="height:${hauteur}px;max-width:240px;object-fit:contain;mix-blend-mode:multiply">`;
-}
-
-export interface Destinataire {
-  nom: string;
-  telephone: string | null;
-  logement: string;
-  pieceIdentite?: string | null;
-  /** Client « électricité seule » : « Client » et « Compteur » au lieu de « Locataire » et « Logement ». */
-  clientElectricite?: boolean;
-}
+export { echapper, imageSignature, SYMBOLE, type Destinataire, type Emetteur } from './commun';
 
 export interface DonneesRecu {
   numero: string;
@@ -47,9 +21,9 @@ export interface DonneesRecu {
   montant: number;
   mode: string;
   reference: string | null;
-  /** Échéances réglées par ce paiement. */
-  lignes: { annee: number; mois: number; montant: number }[];
-  /** Part non affectée, conservée en crédit. */
+  /** Mois réglés par ce paiement, y compris les mois à venir payés d'avance. */
+  lignes: LigneLoyer[];
+  /** Part qui ne correspond à aucun mois connu (contrat terminé). */
   credit: number;
   /** Reste dû par le locataire après ce paiement. */
   soldeRestant: number;
@@ -74,13 +48,6 @@ export interface DonneesFacture {
   emetteur: Emetteur;
   destinataire: Destinataire;
 }
-
-export const SYMBOLE = `<svg width="44" height="44" viewBox="0 0 512 512" aria-hidden="true">
-  <path d="M118 392V214L252 96l134 116v26" fill="none" stroke="${colors.primary}" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
-  <g fill="${colors.accent}"><rect x="207" y="194" width="35" height="35" rx="8"/><rect x="250" y="194" width="35" height="35" rx="8"/><rect x="207" y="237" width="35" height="35" rx="8"/><rect x="250" y="237" width="35" height="35" rx="8"/></g>
-  <path d="M89 392c86-58 210-92 346-102-26 54-120 92-224 120-44 12-82 26-104 34-18 6-26-8-18-52Z" fill="#17885A"/>
-  <path d="M152 458c112-12 214-58 286-130 6 76-42 138-118 156-62 14-122 4-168-26Z" fill="${colors.accent}"/>
-</svg>`;
 
 /** Ligne « libellé : valeur » d'un bloc d'identité ; « non renseigné » si la valeur manque. */
 function ligne(libelle: string, valeur: string | null | undefined): string {
@@ -128,23 +95,21 @@ function page(
 </style></head><body>
 ${filigrane ? `<div class="filigrane">${echapper(filigrane)}</div>` : ''}
 <div class="entete">
-  <div class="marque">${SYMBOLE}<div><b>${echapper(e.nom)}</b><span class="muted">${t.clientElectricite ? 'Vente d’électricité' : 'Location de logements'}</span></div></div>
+  <div class="marque">${logo(e)}<div><b>${echapper(e.nom)}</b><span class="muted">${t.clientElectricite ? 'Vente d’électricité' : estAgence(e) ? 'Agence immobilière' : 'Location de logements'}</span></div></div>
   <div class="doc"><h1>${echapper(titre)}</h1><div class="muted">${echapper(ligneNumero ?? `N° ${numero}`)}</div></div>
 </div>
 <div class="blocs">
-  <div class="bloc"><h2>${t.clientElectricite ? 'Fournisseur' : 'Propriétaire (bailleur)'}</h2><span class="nom">${echapper(e.nom)}</span>
-    ${ligne('Téléphone', e.telephone)}${ligne('Adresse', e.adresse)}</div>
-  <div class="bloc"><h2>${t.clientElectricite ? 'Client' : 'Locataire'}</h2><span class="nom">${echapper(t.nom)}</span>
-    ${ligne('Téléphone', t.telephone)}${ligne(t.clientElectricite ? 'Compteur' : 'Logement', t.logement)}${
-      t.clientElectricite ? '' : ligne('Pièce d’identité', t.pieceIdentite)
+  <div class="bloc"><h2>${t.clientElectricite ? 'Fournisseur' : estAgence(e) ? 'Agence' : 'Propriétaire (bailleur)'}</h2><span class="nom">${echapper(e.nom)}</span>
+    ${ligne('Téléphone', e.telephone)}${e.autres_telephones ? ligne('Autres numéros', e.autres_telephones) : ''}${ligne('Adresse', e.adresse)}${
+      estAgence(e) ? `${e.rccm ? ligne('RCCM', e.rccm) : ''}${e.ifu ? ligne('N° IFU', e.ifu) : ''}` : ''
     }</div>
+  <div class="bloc"><h2>${t.clientElectricite ? 'Client' : 'Locataire'}</h2><span class="nom">${echapper(t.nom)}</span>
+    ${ligne('Téléphone', t.telephone)}${ligne(t.clientElectricite ? 'Compteur' : 'Logement', t.logement)}${t.maison ? ligne('Maison', t.maison) : ''}</div>
 </div>
 <div class="blocs details">${corps.split('<!--blocs-->')[0]}</div>
 ${corps.split('<!--blocs-->')[1] ?? ''}
-<div style="display:flex;justify-content:flex-end;margin-top:28px"><div style="text-align:center;min-width:220px"><div class="muted">${t.clientElectricite ? 'Le fournisseur' : 'Le bailleur'}</div>
-  <div style="height:76px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px dotted #9CA3AF">${imageSignature(e.signature)}</div>
-  <div style="margin-top:4px"><b>${echapper(e.nom)}</b></div></div></div>
-<div class="pied">Document établi avec Onílé — Gérer aujourd’hui, habiter demain.</div>
+<div style="display:flex;justify-content:flex-end;margin-top:28px">${blocSignature(e, t.clientElectricite ? 'Le fournisseur' : undefined)}</div>
+<div class="pied">Document établi avec Onílé. Gérer aujourd’hui, habiter demain.</div>
 </body></html>`;
 }
 
@@ -153,21 +118,96 @@ const moisCapitalise = (annee: number, mois: number) => {
   return m.charAt(0).toUpperCase() + m.slice(1);
 };
 
-export function htmlRecu(d: DonneesRecu): string {
-  const lignes = d.lignes.length
-    ? d.lignes.map((l) => `<tr><td>Loyer ${echapper(moisCapitalise(l.annee, l.mois))}</td><td class="num">${formatFCFA(l.montant)}</td></tr>`).join('')
-    : '';
-  const credit = d.credit > 0 ? `<tr><td>Avance conservée en crédit</td><td class="num">${formatFCFA(d.credit)}</td></tr>` : '';
+/** Tout versement reçu (loyers, entrée, réservation), rendu selon le modèle choisi dans les réglages. */
+export interface DonneesQuittance {
+  titre: string;
+  numero: string;
+  date: string;
+  enregistreLe: string;
+  montant: number;
+  mode: string;
+  reference: string | null;
+  objets: { libelle: string; montant: number }[];
+  /** Reste dû après ce versement ; null si la question ne se pose pas. */
+  reste: number | null;
+  /** Précision en HTML déjà échappé. */
+  notes?: string;
+  annule: { le: string; motif: string } | null;
+  filigrane?: string;
+  emetteur: Emetteur;
+  destinataire: Destinataire;
+}
+
+export function htmlQuittance(d: DonneesQuittance): string {
+  if (d.emetteur.modele_recu === 'quittance') return htmlBandeQuittance(d);
+  if (d.emetteur.modele_recu === 'carnet') return htmlCarnet(d);
   const corps = `<div class="bloc"><h2>Paiement</h2>Date : <b>${formatDate(d.date)}</b><br>Enregistré le ${formatDateHeure(d.enregistreLe)}<br>Mode : ${echapper(d.mode)}${
     d.reference ? `<br>Référence : ${echapper(d.reference)}` : ''
   }</div><!--blocs-->
-<table><thead><tr><th>Objet</th><th class="num">Montant</th></tr></thead><tbody>${lignes}${credit}</tbody></table>
+<table><thead><tr><th>Objet</th><th class="num">Montant</th></tr></thead><tbody>${d.objets
+    .map((o) => `<tr><td>${echapper(o.libelle)}</td><td class="num">${formatFCFA(o.montant)}</td></tr>`)
+    .join('')}</tbody></table>
 <table class="totaux">
   <tr class="grand"><td>Montant reçu</td><td class="num">${formatFCFA(d.montant)}</td></tr>
-  <tr><td>Reste à payer après ce paiement</td><td class="num">${formatFCFA(d.soldeRestant)}</td></tr>
+  ${d.reste !== null ? `<tr><td>Reste à payer après ce paiement</td><td class="num">${formatFCFA(d.reste)}</td></tr>` : ''}
 </table>
-${d.annule ? `<p style="color:${colors.danger};margin-top:18px"><b>Paiement annulé le ${formatDate(d.annule.le)}</b> — motif : ${echapper(d.annule.motif)}</p>` : ''}`;
-  return page('REÇU', d.numero, corps, d, d.annule ? 'ANNULÉ' : undefined);
+<p style="margin-top:14px">La somme de : <b>${montantEnLettres(d.montant)}</b></p>
+${d.notes ? `<p style="margin-top:12px;line-height:1.5">${d.notes}</p>` : ''}
+${d.annule ? `<p style="color:${colors.danger};margin-top:18px"><b>Paiement annulé le ${formatDate(d.annule.le)}</b>, motif : ${echapper(d.annule.motif)}</p>` : ''}`;
+  return page(d.titre, d.numero, corps, d, d.filigrane);
+}
+
+export function htmlRecu(d: DonneesRecu, filigrane?: string): string {
+  return htmlQuittance({
+    ...d,
+    // Une quittance atteste un mois entièrement payé : un acompte ne donne qu'un reçu.
+    titre: d.lignes.length && d.lignes.every((l) => l.part !== 'acompte') ? 'QUITTANCE DE LOYER' : 'REÇU DE LOYER',
+    objets: [...regrouperMois(d.lignes), ...(d.credit > 0 ? [{ libelle: 'Avance sur les prochains loyers', montant: d.credit }] : [])],
+    reste: d.soldeRestant,
+    filigrane: d.annule ? 'ANNULÉ' : filigrane,
+  });
+}
+
+export interface DonneesRecuEntree {
+  numero: string;
+  date: string;
+  enregistreLe: string;
+  dateEntree: string;
+  mode: string;
+  reference: string | null;
+  cautions: { libelle: string; montant: number }[];
+  loyers: LigneLoyer[];
+  credit: number;
+  /** Reçus déjà numérotés des loyers d'avance, repris ici : la même somme ne doit pas compter deux fois. */
+  recusRemplaces: string[];
+  reservation: { numero: string; montant: number; date_versement: string } | null;
+  emetteur: Emetteur;
+  destinataire: Destinataire;
+}
+
+export const totalEntree = (d: Pick<DonneesRecuEntree, 'cautions' | 'loyers' | 'credit'>) =>
+  d.credit + d.cautions.reduce((s, c) => s + c.montant, 0) + d.loyers.reduce((s, l) => s + (l.montant ?? 0), 0);
+
+/** Reçu unique de l'entrée : le total, puis le détail des cautions et des mois payés d'avance. */
+export function htmlRecuEntree(d: DonneesRecuEntree): string {
+  const notes = [
+    `Entrée dans le logement le <b>${formatDate(d.dateEntree)}</b>.`,
+    d.reservation ? `Dont ${formatFCFA(d.reservation.montant)} versés le ${formatDate(d.reservation.date_versement)} (reçu ${echapper(d.reservation.numero)}).` : '',
+    d.recusRemplaces.length ? `Ce reçu reprend et remplace : ${d.recusRemplaces.map(echapper).join(', ')}.` : '',
+  ];
+  return htmlQuittance({
+    ...d,
+    titre: d.loyers.length || d.credit ? 'REÇU D’ENTRÉE' : 'REÇU DE CAUTION',
+    montant: totalEntree(d),
+    objets: [
+      ...regrouperMois(d.loyers).map((o) => ({ ...o, libelle: `${o.libelle}, payé d’avance` })),
+      ...(d.credit > 0 ? [{ libelle: 'Avance sur les prochains loyers', montant: d.credit }] : []),
+      ...d.cautions,
+    ],
+    reste: null,
+    notes: notes.filter(Boolean).join(' '),
+    annule: null,
+  });
 }
 
 export interface DonneesRecuReservation {
@@ -197,15 +237,17 @@ export function htmlRecuReservation(d: DonneesRecuReservation): string {
             d.annulation.rembourse > 0 ? ` Somme rendue : ${formatFCFA(d.annulation.rembourse)}.` : ''
           }</span>`
         : 'Date d’entrée à fixer d’un commun accord, quand le logement sera prêt. Ce versement sera déduit des sommes dues à l’entrée (caution, puis loyers), à la signature du contrat. Aucun loyer n’est dû avant l’entrée.';
-  const corps = `<div class="bloc"><h2>Versement</h2>Date : <b>${formatDate(d.date)}</b><br>Enregistré le ${formatDateHeure(d.enregistreLe)}<br>Mode : ${echapper(d.mode)}${
-    d.reference ? `<br>Référence : ${echapper(d.reference)}` : ''
-  }</div><!--blocs-->
-<table><thead><tr><th>Objet</th><th class="num">Montant</th></tr></thead><tbody>
-  <tr><td>Réservation de ${echapper(d.logement)}${d.loyerMensuel > 0 ? ` (loyer mensuel ${formatFCFA(d.loyerMensuel)})` : ''}</td><td class="num">${formatFCFA(d.montant)}</td></tr>
-</tbody></table>
-<table class="totaux"><tr class="grand"><td>Montant reçu</td><td class="num">${formatFCFA(d.montant)}</td></tr></table>
-<p style="margin-top:16px;line-height:1.5">${suite}</p>`;
-  return page('REÇU', d.numero, corps, d, d.statut === 'annulee' ? 'ANNULÉE' : undefined, `Réservation · N° ${d.numero}`);
+  return htmlQuittance({
+    ...d,
+    titre: 'REÇU DE RÉSERVATION',
+    objets: [
+      { libelle: `Réservation de ${d.logement}${d.loyerMensuel > 0 ? ` (loyer mensuel ${formatFCFA(d.loyerMensuel)})` : ''}`, montant: d.montant },
+    ],
+    reste: null,
+    notes: suite,
+    annule: null,
+    filigrane: d.statut === 'annulee' ? 'ANNULÉE' : undefined,
+  });
 }
 
 export function htmlFacture(d: DonneesFacture): string {
@@ -245,6 +287,7 @@ export interface DonneesFactureElectricite {
   indexCoupure: number | null;
   mode: string;
   annulee: boolean;
+  filigrane?: string;
   emetteur: Emetteur;
   destinataire: Destinataire;
 }
@@ -252,11 +295,13 @@ export interface DonneesFactureElectricite {
 const formatIndex = (index: number) => String(index).replace('.', ',');
 
 export function htmlFactureElectricite(d: DonneesFactureElectricite): string {
+  if (d.emetteur.modele_electricite !== 'complet') return htmlRecuCompteur(d);
   const c = COMPTEURS[d.compteur ?? 'electricite'];
   const formatKwh = (n: number) => `${formatIndex(n)} ${c.unite}`;
   const corps = `<div class="bloc"><h2>${c.nom} prépayée</h2>Date : <b>${formatDate(d.date)}</b><br>Enregistrée le ${formatDateHeure(d.enregistreLe)}<br>Mode : ${echapper(d.mode)}<br>Statut : ${
     d.annulee ? 'Annulée' : 'Payée'
   }</div><!--blocs-->
+${chiffresCompteur(d, 34)}
 <table><thead><tr><th>Désignation</th><th class="num">Quantité</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>
   <tr><td>${c.nom} prépayée</td><td class="num">${formatKwh(d.kwh)}</td><td class="num">${formatFCFA(d.prixKwh)} / ${c.unite}</td><td class="num">${formatFCFA(
     d.montantFacture
@@ -284,7 +329,7 @@ ${
 <p class="muted" style="margin-top:8px">L’index de coupure tient compte du crédit qui restait avant cet achat.</p>`
     : ''
 }`;
-  return page('FACTURE', d.numero, corps, d, d.annulee ? 'ANNULÉE' : undefined);
+  return page('FACTURE', d.numero, corps, d, d.annulee ? 'ANNULÉE' : d.filigrane);
 }
 
 export interface DonneesAvisElectricite {

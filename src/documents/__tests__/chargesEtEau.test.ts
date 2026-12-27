@@ -58,7 +58,11 @@ test('facture et avis d’eau : m³, prix au m³, goutte d’eau', async () => {
     compteur: 'eau',
   });
   const facture = await donneesFactureElectricite(db, achat.achatId);
-  const html = htmlFactureElectricite(facture);
+  const simple = htmlFactureElectricite(facture);
+  expect(simple).toContain('Le compteur s’arrête à');
+  expect(simple).toContain('m³');
+  expect(simple).not.toContain('kWh');
+  const html = htmlFactureElectricite({ ...facture, emetteur: { ...facture.emetteur, modele_electricite: 'complet' } });
   expect(html).toContain('Eau prépayée');
   expect(html).toContain('/ m³');
   expect(html).not.toContain('kWh');

@@ -168,7 +168,7 @@ function Formulaire({
           <LigneInfo libelle="Locataire" valeur={locataire.nom} />
           <LigneInfo libelle="Montant reçu" valeur={formatFCFA(lireMontant(montant) ?? 0)} />
           <LigneInfo libelle="Reste à payer" valeur={formatFCFA(resultat.dette)} />
-          {resultat.credit > 0 ? <LigneInfo libelle="Avance (crédit)" valeur={formatFCFA(resultat.credit)} /> : null}
+          {resultat.credit > 0 ? <LigneInfo libelle="Payé d’avance" valeur={formatFCFA(resultat.credit)} /> : null}
           {couvreEnregistre ? <LigneInfo libelle="Loyer payé jusqu’à" valeur={formatMois(couvreEnregistre.mois, couvreEnregistre.annee)} /> : null}
         </Carte>
         <Bouton titre="Voir et partager le reçu" variante="action" icone={<Share2 size={18} color={colors.ink} />} onPress={partager} />
@@ -222,7 +222,7 @@ function Formulaire({
       ) : null}
       <Choix libelle="Mode de paiement" options={MODES} valeur={mode} onChange={setMode} />
       <ChampDate libelle="Date du paiement" valeur={date} onChange={setDate} />
-      <Champ libelle="Référence" value={reference} onChangeText={setReference} placeholder="N° de transaction Mobile Money (facultatif)" />
+      <Champ libelle="Référence" value={reference} onChangeText={setReference} placeholder={mode === 'cheque' ? 'N° du chèque et banque' : 'N° de transaction Mobile Money (facultatif)'} />
       {objet === 'loyer' ? (
         <Text className="text-muted text-xs">
           Le paiement règle d’abord les mois les plus anciens. Un montant supérieur au dû est gardé en avance et règle automatiquement les

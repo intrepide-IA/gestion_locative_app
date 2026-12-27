@@ -452,6 +452,33 @@ ALTER TABLE logements ADD COLUMN type_libelle TEXT;
 ALTER TABLE baux ADD COLUMN modele TEXT;
 ${FIGER_MODELES_SIGNES}`;
 
+/** Ajoute « cheque » aux modes acceptés : la colonne est remplacée, sans recréer la table ni toucher aux clés étrangères. */
+const accepterCheque = (table: string, obligatoire: boolean) => `
+ALTER TABLE ${table} ADD COLUMN mode_v2 TEXT ${obligatoire ? "NOT NULL DEFAULT 'autre'" : ''} CHECK (mode_v2 IN ('especes', 'mobile_money', 'virement', 'cheque', 'autre'));
+UPDATE ${table} SET mode_v2 = mode;
+ALTER TABLE ${table} DROP COLUMN mode;
+ALTER TABLE ${table} RENAME COLUMN mode_v2 TO mode;
+`;
+
+/** Compte agence, logo et cachet, modèle de reçu, paiement par chèque, reçu d'entrée (cautions et loyers d'avance). */
+const V12 = `
+ALTER TABLE proprietaire ADD COLUMN type_compte TEXT NOT NULL DEFAULT 'proprietaire' CHECK (type_compte IN ('proprietaire', 'agence'));
+ALTER TABLE proprietaire ADD COLUMN rccm TEXT;
+ALTER TABLE proprietaire ADD COLUMN ifu TEXT;
+ALTER TABLE proprietaire ADD COLUMN autres_telephones TEXT;
+ALTER TABLE proprietaire ADD COLUMN cachet TEXT;
+ALTER TABLE proprietaire ADD COLUMN modele_recu TEXT NOT NULL DEFAULT 'onile' CHECK (modele_recu IN ('onile', 'quittance', 'carnet'));
+ALTER TABLE proprietaire ADD COLUMN modele_electricite TEXT NOT NULL DEFAULT 'simple' CHECK (modele_electricite IN ('simple', 'complet'));
+${accepterCheque('paiements', true)}${accepterCheque('achats_electricite', true)}${accepterCheque('mouvements_financiers', false)}${accepterCheque('reservations', true)}
+ALTER TABLE contrats ADD COLUMN recu_entree TEXT;
+ALTER TABLE contrats ADD COLUMN entree_versee_le TEXT;
+ALTER TABLE contrats ADD COLUMN entree_mode TEXT;
+ALTER TABLE contrats ADD COLUMN entree_reference TEXT;
+CREATE UNIQUE INDEX contrats_recu_entree ON contrats (recu_entree) WHERE recu_entree IS NOT NULL;
+ALTER TABLE paiements ADD COLUMN entree_contrat_id INTEGER REFERENCES contrats (id);
+CREATE INDEX paiements_entree ON paiements (entree_contrat_id);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -464,6 +491,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 9, description: 'Frais en plus du loyer, eau au compteur, photo des relevés', sql: V9 },
   { version: 10, description: 'Réservation d’un logement avant l’entrée', sql: V10 },
   { version: 11, description: 'Types de logement libres et plusieurs modèles de contrat', sql: V11 },
+  { version: 12, description: 'Compte agence, logo, cachet, chèque et reçu d’entrée', sql: V12 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
