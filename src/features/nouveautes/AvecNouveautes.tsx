@@ -41,7 +41,7 @@ export function AvecNouveautes({ children }: { children: ReactNode }) {
   const continuer = async (ecran?: string) => {
     await noterVersion();
     setDepuis(APP_VERSION);
-    if (ecran === 'Invoices') navigation.navigate('Main', { screen: ecran });
+    if (ecran === 'Invoices' || ecran === 'Tenants') navigation.navigate('Main', { screen: ecran });
     else if (ecran) navigation.navigate(ecran);
   };
 

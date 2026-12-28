@@ -10,6 +10,8 @@ import { BlocSignature } from '../../components/ui/BlocSignature';
 import { PadSignature } from '../../components/ui/PadSignature';
 import { PrisePhoto } from '../../components/ui/PrisePhoto';
 import { Text } from '../../components/ui/Text';
+import { useDefilementVisite, useVisite } from '../../components/visite/Visite';
+import { VISITES } from '../../components/visite/visites';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
 import { preparerContrat, preparerEtatDesLieux } from '../../documents';
@@ -21,12 +23,14 @@ import { nomModele, type ModeleContrat } from '../../domain/modeleContrat';
 import { aujourdhui, formatDate, formatFCFA } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
 import { choisirModeleBail, definirPhotoPiece, enregistrerClauses, retirerSignature, signerBail, type Bail, type Signataire } from '../../repositories/bauxRepository';
+import { getDocumentSigne, type DocumentSigne } from '../../repositories/documentsSignesRepository';
 import { getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { definirSignature } from '../../repositories/proprietaireRepository';
 import { importerImage, partagerImage } from '../../services/images';
 import { creerLien, recevoirSignatures, recommencerSignature } from '../../services/signatureDistance';
 import { colors } from '../../theme/colors';
 import { SignatureDistance } from './SignatureDistance';
+import { SignerPapier } from './SignerPapier';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
 
@@ -37,6 +41,7 @@ interface Donnees {
   aEtatDesLieux: boolean;
   lien: LienSignature | null;
   lienExpire: boolean;
+  papier: DocumentSigne | null;
 }
 
 /**
@@ -63,6 +68,7 @@ export function BailScreen({
         aEtatDesLieux: entree.enregistre || (await getEtatDesLieux(db, contratId, 'sortie', aujourdhui())).enregistre,
         lien,
         lienExpire: lien !== null && Date.parse(lien.expire_le) < Date.now(),
+        papier: await getDocumentSigne(db, contratId, 'contrat'),
       };
     },
     [contratId]
@@ -190,6 +196,9 @@ export function BailScreen({
     );
   };
 
+  const { attacher, defiler, onScroll } = useDefilementVisite();
+  useVisite('bail', VISITES.bail, { pret: Boolean(d), defiler });
+
   if (erreur) {
     return (
       <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -208,23 +217,30 @@ export function BailScreen({
   }
 
   const b = d.bail;
-  const signe = Boolean(b.signe_le);
+  const papier = donnees?.papier ?? null;
+  const signeLe = papier?.signe_le ?? b.signe_le;
+  const signe = signeLe !== null;
   // Le lien fait signer le contrat et l'état des lieux ensemble : dès que l'un est signé, il faut repartir de zéro.
-  const aRefaire = Boolean(b.signature_locataire || (donnees?.signatureEtat && !donnees.lien));
+  const aRefaire = !papier && Boolean(b.signature_locataire || (donnees?.signatureEtat && !donnees.lien));
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
       <EnTete titre="Contrat de bail" sousTitre={`${d.locataire.nom} · ${d.logement}`} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }}>
+      <ScrollView
+        ref={attacher}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }}
+      >
         <View className={`rounded-2xl p-4 flex-row items-center ${signe ? 'bg-primary' : 'bg-accent/25'}`}>
           {signe ? <CheckCircle2 size={22} color={colors.white} /> : <FileSignature size={22} color={colors.attention} />}
           <View className="flex-1 ml-3">
             <Text className={`font-bold ${signe ? 'text-white' : 'text-ink'}`}>
-              {signe ? `Signé le ${formatDate(b.signe_le!)}` : b.enregistre ? 'En attente des signatures' : 'À préparer'}
+              {signe ? `Signé${papier ? ' sur papier' : ''} le ${formatDate(signeLe)}` : b.enregistre ? 'En attente des signatures' : 'À préparer'}
             </Text>
             <Text className={`text-sm ${signe ? 'text-white/80' : 'text-muted'}`}>
-              {signe ? 'Partagez le PDF au locataire : chacun garde son exemplaire.' : 'Vérifiez les clauses, photographiez la pièce, puis signez.'}
+              {papier ? 'Le papier signé est gardé ici. C’est lui qui fait foi.' : signe ? 'Partagez le PDF au locataire : chacun garde son exemplaire.' : 'Vérifiez les clauses, photographiez la pièce, puis signez.'}
             </Text>
           </View>
         </View>
@@ -313,7 +329,7 @@ export function BailScreen({
                     chargement={enCours === 'signer-locataire'}
                   />
                 ) : null}
-                {aRefaire ? null : (
+                {aRefaire || papier ? null : (
                   <SignatureDistance
                     contratId={contratId}
                     lien={donnees?.lien ?? null}
@@ -372,10 +388,12 @@ export function BailScreen({
           </View>
         </Etape>
 
+        <SignerPapier contratId={contratId} type="contrat" papier={papier} preparer={assurerClauses} onChange={rafraichir} />
+
         <Bouton
-          titre={signe ? 'Voir et partager le contrat signé' : 'Lire le contrat'}
-          variante={signe ? 'action' : 'secondaire'}
-          icone={<Share2 size={18} color={signe ? colors.ink : colors.primary} />}
+          titre={signe && !papier ? 'Voir et partager le contrat signé' : 'Lire le contrat'}
+          variante={signe && !papier ? 'action' : 'secondaire'}
+          icone={<Share2 size={18} color={signe && !papier ? colors.ink : colors.primary} />}
           onPress={() => ouvrirApercu(() => preparerContrat(contratId))}
         />
         {donnees?.aEtatDesLieux ? (

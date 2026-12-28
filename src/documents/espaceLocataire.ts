@@ -2,6 +2,8 @@
  * Espace du locataire : ce que l'application publie pour lui (échéances, compteurs, contrat signé, reçus et factures).
  * Rien d'un autre locataire n'y entre. L'accès en cours est gardé dans la base de la maison (table parametres).
  */
+import { htmlPages } from './documentSigne';
+import { getDocumentSigne, lireContenuSigne } from '../repositories/documentsSignesRepository';
 import type { SqlDatabase } from '../db/types';
 import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import type { LigneEcheancier } from '../domain/echeances';
@@ -49,6 +51,8 @@ export interface ContenuLocataire {
 }
 
 /** shortcut: les 24 derniers documents de chaque sorte, à paginer si des locataires réclament les plus anciens. */
+// shortcut: le serveur refuse un espace de plus de 6 Mo chiffrés ; un contrat papier plus lourd, ou en PDF, n'y est pas publié.
+const PAPIER_MAX = 3_000_000;
 const DOCUMENTS_MAX = 24;
 const PREFIXE = 'acces_locataire:';
 
@@ -104,9 +108,13 @@ export async function contenuLocataire(
     }
     const bail = await getBail(db, contrat.id);
     // Un contrat non signé reste chez le propriétaire : le locataire ne le lit que par la signature ouverte pour lui.
-    if (bail.signature_locataire) {
+    const papier = await getDocumentSigne(db, contrat.id, 'contrat');
+    if (papier?.format === 'photos' && papier.taille <= PAPIER_MAX) {
+      const { fichiers } = await lireContenuSigne(db, contrat.id, 'contrat');
+      documents.push({ type: 'contrat', titre: 'Contrat de location', date: papier.signe_le, montant: null, html: htmlPages(fichiers, 'Contrat de location') });
+    } else if (bail.signature_locataire) {
       documents.push({ type: 'contrat', titre: 'Contrat de location', date: bail.signe_le, montant: null, html: (await preparerEnvoi(db, contrat.id)).document.html });
-    } else if (contrat.statut === 'actif') {
+    } else if (contrat.statut === 'actif' && !papier) {
       const lien = liens.find((l) => l.contratId === contrat.id)?.lien;
       if (lien && lien.expire_le.slice(0, 10) >= jour) signer = adresseSignature(lien);
     }

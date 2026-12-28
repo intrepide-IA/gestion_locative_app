@@ -22,12 +22,16 @@ import { donneesContrat, htmlContrat } from './contrat';
 import { donneesEtatDesLieux, htmlEtatDesLieux, sectionEtatDesLieux } from './etatDesLieux';
 import { htmlAvisElectricite, htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuEntree, htmlRecuReservation, totalEntree } from './gabarits';
 import { applicationsWhatsApp, envoyerPdfWhatsApp, ouvrirDiscussionWhatsApp, partagerFichierBinaire, imprimerHtml, partagerPdf } from './partage';
+import { contratDocx } from './contratWord';
+import { etatDesLieuxXlsx } from './etatDesLieuxExcel';
+import { htmlPages } from './documentSigne';
 import { avecSouche } from './bordereaux';
 import { htmlLivre, xlsxLivre } from './livre';
 import { htmlRapportMensuel, lignesRapport } from './rapport';
 import type { ModeleElectricite, ModeleRecu } from '../repositories/proprietaireRepository';
 import { donneesLivre, type PeriodeLivre } from '../repositories/livreRepository';
 
+import { lireContenuSigne, type TypeSigne } from '../repositories/documentsSignesRepository';
 import { numeroWhatsApp } from '../domain/whatsapp';
 
 export interface DocumentPdf {
@@ -273,6 +277,58 @@ export async function preparerEtatDesLieux(contratId: number): Promise<DocumentP
         type: d.entree && d.sortie ? 'les deux' : d.sortie ? 'sortie' : 'entree',
         proprietaire: d.proprietaire,
       }),
+    },
+  };
+}
+
+/** Contrat à modifier dans Word, puis à imprimer et signer sur papier. */
+export async function exporterContratWord(contratId: number): Promise<void> {
+  const d = await donneesContrat(await getDatabase(), contratId);
+  await partagerFichierBinaire(
+    contratDocx(d),
+    `Contrat-bail-${d.locataire.nom}.docx`,
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'Contrat de bail (Word)'
+  );
+}
+
+/** État des lieux à modifier dans Excel : celui du contrat, ou une grille vide (null). */
+export async function exporterEtatDesLieuxExcel(contratId: number | null): Promise<void> {
+  const d = contratId === null ? null : await donneesEtatDesLieux(await getDatabase(), contratId, aujourdhui());
+  await partagerFichierBinaire(
+    etatDesLieuxXlsx(d),
+    `Etat-des-lieux-${d?.locataire ?? 'vide'}.xlsx`,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'État des lieux (Excel)'
+  );
+}
+
+const TITRES_SIGNES: Record<TypeSigne, string> = {
+  contrat: 'Contrat signé',
+  entree: 'État des lieux d’entrée signé',
+  sortie: 'État des lieux de sortie signé',
+};
+
+/** Document signé sur papier : les photos s'ouvrent dans l'aperçu, un PDF part tel quel (résultat null). */
+export async function ouvrirDocumentSigne(contratId: number, type: TypeSigne): Promise<DocumentPdf | null> {
+  const db = await getDatabase();
+  const contenu = await lireContenuSigne(db, contratId, type);
+  const d = await donneesContrat(db, contratId);
+  const titre = `${TITRES_SIGNES[type]} — ${d.locataire.nom}`;
+  const nomFichier = titre.replace(' — ', ' ');
+  if (contenu.format === 'pdf') {
+    const octets = Uint8Array.from(atob(contenu.fichiers[0].split(',')[1]), (c) => c.charCodeAt(0));
+    await partagerFichierBinaire(octets, `${nomFichier}.pdf`, 'application/pdf', titre);
+    return null;
+  }
+  const infos = { nom: d.locataire.nom, logement: d.logement, proprietaire: d.bailleur.nom };
+  return {
+    html: htmlPages(contenu.fichiers, titre),
+    nomFichier,
+    titre,
+    whatsapp: {
+      telephone: d.locataire.telephone,
+      message: type === 'contrat' ? messageContrat({ ...infos, signe: true }) : messageEtatDesLieux({ ...infos, type }),
     },
   };
 }

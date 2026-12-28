@@ -11,6 +11,7 @@ import {
   versBase64,
   type Aes,
 } from '../../domain/chiffrementSauvegarde';
+import { enregistrerDocumentSigne, getDocumentSigne, lireContenuSigne } from '../documentsSignesRepository';
 import { creerClientElectricite, situationElectricite } from '../electriciteRepository';
 import { creerLogement, listerLogements } from '../logementRepository';
 import { entrerLocataire } from '../locataireRepository';
@@ -175,4 +176,22 @@ test('contenu déchiffré renvoyé comme vue partielle d’un tampon plus grand 
   const vue = tampon.subarray(8, 8 + octets.length);
   expect(depuisUtf8(vue)).toBe(json);
   expect(lireTexteSauvegarde(`${json}\u0000\u0000`)).toEqual(JSON.parse(json));
+});
+
+test('papier signé : gardé par la restauration, absent sans erreur d’une sauvegarde plus ancienne', async () => {
+  const { db } = await maisonRemplie();
+  const { id } = (await db.get<{ id: number }>('SELECT id FROM contrats'))!;
+  const pdf = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 essai').toString('base64')}`;
+  await enregistrerDocumentSigne(db, id, 'contrat', [pdf], '2026-09-05');
+  const copie = JSON.parse(JSON.stringify(await exporterSauvegarde(db)));
+
+  const autre = await createMigratedDatabase();
+  await restaurerSauvegarde(autre, copie);
+  expect(await lireContenuSigne(autre, id, 'contrat')).toEqual({ format: 'pdf', fichiers: [pdf] });
+
+  delete copie.tables.documents_signes;
+  copie.schema = 13;
+  await restaurerSauvegarde(autre, copie);
+  expect(await getDocumentSigne(autre, id, 'contrat')).toBeNull();
+  expect((await listerLogements(autre)).map((l) => l.reference)).toEqual(['Chambre 1']);
 });

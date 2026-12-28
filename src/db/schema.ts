@@ -481,6 +481,22 @@ CREATE INDEX paiements_entree ON paiements (entree_contrat_id);
 
 const V13 = 'ALTER TABLE proprietaire ADD COLUMN adresse_maison TEXT;';
 
+/** V14 : contrat ou état des lieux signé sur papier, réimporté en photos ou en PDF. */
+const V14 = `
+CREATE TABLE documents_signes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  contrat_id INTEGER NOT NULL REFERENCES contrats (id) ON DELETE RESTRICT,
+  type TEXT NOT NULL CHECK (type IN ('contrat', 'entree', 'sortie')),
+  signe_le TEXT NOT NULL,
+  format TEXT NOT NULL CHECK (format IN ('photos', 'pdf')),
+  pages INTEGER NOT NULL,
+  -- JSON : liste d'images « data: » dans l'ordre des pages, ou un seul PDF.
+  contenu TEXT NOT NULL,
+  cree_le TEXT NOT NULL,
+  UNIQUE (contrat_id, type)
+);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -495,6 +511,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 11, description: 'Types de logement libres et plusieurs modèles de contrat', sql: V11 },
   { version: 12, description: 'Compte agence, logo, cachet, chèque et reçu d’entrée', sql: V12 },
   { version: 13, description: 'Endroit où se trouve la maison', sql: V13 },
+  { version: 14, description: 'Documents signés sur papier', sql: V14 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

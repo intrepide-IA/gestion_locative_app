@@ -181,6 +181,7 @@ export async function supprimerLocataireDefinitivement(db: SqlDatabase, locatair
       await tx.run(`DELETE FROM releves WHERE contrat_id IN (${c})`, contrats);
       await tx.run(`DELETE FROM baux WHERE contrat_id IN (${c})`, contrats);
       await tx.run(`DELETE FROM etats_des_lieux WHERE contrat_id IN (${c})`, contrats);
+      await tx.run(`DELETE FROM documents_signes WHERE contrat_id IN (${c})`, contrats);
       await tx.run(`DELETE FROM contrats WHERE id IN (${c})`, contrats);
     }
     // Les rappels déjà programmés pour ce locataire seront retirés à la prochaine synchronisation.

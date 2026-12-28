@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.3",
+    "date": "2026-12-28",
+    "nouveautes": [
+      { "titre": "Contrat modifiable en Word", "texte": "Dans la fiche du locataire, Contrat de bail, touchez « Exporter en Word ». Modifiez le contrat, imprimez-le et signez-le.", "ecran": "Tenants" },
+      { "titre": "État des lieux en Excel", "texte": "Exportez la grille vide ou déjà remplie depuis l’état des lieux du locataire.", "ecran": "Tenants" },
+      { "titre": "Remettre un papier signé", "texte": "Photographiez les pages signées ou choisissez un PDF : Onílé les garde avec le contrat ou l’état des lieux.", "ecran": "Tenants" }
+    ],
+    "corrections": []
+  },
+  {
     "version": "1.1.2",
     "date": "2026-12-27",
     "nouveautes": [

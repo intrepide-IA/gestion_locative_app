@@ -14,5 +14,5 @@ test('seulement les versions sorties après celle que la personne avait', () => 
 
 test('« Me montrer » mène à un écran prévu', () => {
   const ecrans = VERSIONS.flatMap((v) => v.nouveautes.flatMap((n) => n.ecran ?? []));
-  for (const e of ecrans) expect(['Parametres', 'Electricite', 'Invoices']).toContain(e);
+  for (const e of ecrans) expect(['Parametres', 'Electricite', 'Invoices', 'Tenants']).toContain(e);
 });

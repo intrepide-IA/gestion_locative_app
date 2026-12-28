@@ -9,7 +9,7 @@ import { Bouton } from './kit';
 import { colors } from '../../theme/colors';
 
 /**
- * Appareil photo pour un document de plusieurs pages (contrat papier) : une photo par page,
+ * Appareil photo pour un document de plusieurs pages (contrat, état des lieux) : une photo par page,
  * puis « Terminer ». Renvoie les fichiers photo dans l'ordre des pages.
  */
 export function PhotosDocument({ ouverte, onFermer, onTermine }: { ouverte: boolean; onFermer: () => void; onTermine: (uris: string[]) => void }) {
@@ -54,7 +54,7 @@ export function PhotosDocument({ ouverte, onFermer, onTermine }: { ouverte: bool
             <ActivityIndicator color={colors.white} />
           ) : !permission.granted ? (
             <View style={styles.permission}>
-              <Text style={styles.texte}>Onílé a besoin de l’appareil photo pour photographier votre contrat.</Text>
+              <Text style={styles.texte}>Onílé a besoin de l’appareil photo pour photographier votre document.</Text>
               <Bouton titre="Autoriser l’appareil photo" onPress={() => void demander()} />
               <Bouton titre="Annuler" variante="discret" onPress={fermer} />
             </View>
@@ -83,7 +83,7 @@ export function PhotosDocument({ ouverte, onFermer, onTermine }: { ouverte: bool
                 </Pressable>
                 <View style={styles.cote}>
                   {pages.length ? (
-                    <Pressable onPress={terminer} accessibilityRole="button" accessibilityLabel="Terminer et lire le contrat" style={styles.terminer}>
+                    <Pressable onPress={terminer} accessibilityRole="button" accessibilityLabel="Terminer" style={styles.terminer}>
                       <Check size={20} color={colors.white} />
                       <Text style={styles.terminerTexte}>Terminer</Text>
                     </Pressable>

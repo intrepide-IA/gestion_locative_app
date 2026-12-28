@@ -10,6 +10,8 @@ import { confirmer, informer } from '../../components/ui/confirmer';
 import { Bouton, BoutonRetour, Carte, Chargement, EnTete, EtatErreur } from '../../components/ui/kit';
 import { PadSignature } from '../../components/ui/PadSignature';
 import { Text } from '../../components/ui/Text';
+import { useDefilementVisite, useVisite } from '../../components/visite/Visite';
+import { VISITES } from '../../components/visite/visites';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
 import { preparerEtatDesLieux } from '../../documents';
@@ -30,8 +32,10 @@ import {
   type TypeEtat,
 } from '../../repositories/etatDesLieuxRepository';
 import { getBail } from '../../repositories/bauxRepository';
+import { getDocumentSigne, type DocumentSigne } from '../../repositories/documentsSignesRepository';
 import { getProprietaire } from '../../repositories/proprietaireRepository';
 import { colors } from '../../theme/colors';
+import { SignerPapier } from './SignerPapier';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
 
@@ -44,6 +48,7 @@ interface Donnees {
   signatureProfil: string | null;
   /** Signature du locataire sur le contrat de bail, réutilisable ici. */
   signatureContrat: string | null;
+  papier: DocumentSigne | null;
 }
 
 const COULEURS: Record<Note, string> = { bon: colors.secondary, moyen: colors.accent, mauvais: colors.danger };
@@ -53,12 +58,13 @@ export function EtatDesLieuxScreen({ contratId, type, onRetour }: { contratId: n
   const lire = useCallback(
     async (db: SqlDatabase): Promise<Donnees> => {
       const jour = aujourdhui();
-      const [etat, entree, p, bail, t] = await Promise.all([
+      const [etat, entree, p, bail, t, papier] = await Promise.all([
         getEtatDesLieux(db, contratId, type, jour),
         type === 'sortie' ? getEtatDesLieux(db, contratId, 'entree', jour) : Promise.resolve(null),
         getProprietaire(db),
         getBail(db, contratId),
         db.get<{ nom_complet: string }>('SELECT t.nom_complet FROM contrats c JOIN locataires t ON t.id = c.locataire_id WHERE c.id = ?', [contratId]),
+        getDocumentSigne(db, contratId, type),
       ]);
       return {
         etat,
@@ -67,6 +73,7 @@ export function EtatDesLieuxScreen({ contratId, type, onRetour }: { contratId: n
         proprietaire: p?.nom ?? '',
         signatureProfil: p?.signature ?? null,
         signatureContrat: bail.signature_locataire,
+        papier,
       };
     },
     [contratId, type]
@@ -98,6 +105,8 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
   const [modifie, setModifie] = useState(!d.etat.enregistre);
   const [signataire, setSignataire] = useState<'bailleur' | 'locataire' | null>(null);
   const ouvrirApercu = useApercu();
+  const { attacher, defiler, onScroll } = useDefilementVisite();
+  useVisite('etat', VISITES.etat, { defiler });
   const [enCours, setEnCours] = useState<string | null>(null);
 
   const noter = (i: number, note: Note) => {
@@ -159,19 +168,26 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
   const notees = lignes.filter((l) => l.etat).length;
   const pertes = d.entree ? degradations(d.entree.elements, lignes) : [];
   const avant = (element: string) => d.entree?.elements.find((l) => l.element === element)?.etat ?? null;
-  const signe = Boolean(d.etat.signe_le) && !modifie;
+  const signeLe = d.papier?.signe_le ?? (modifie ? null : d.etat.signe_le);
+  const signe = signeLe !== null;
 
   return (
     <>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={attacher}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View className={`rounded-2xl p-4 flex-row items-center ${signe ? 'bg-primary' : 'bg-accent/25'}`}>
           {signe ? <CheckCircle2 size={22} color={colors.white} /> : <ClipboardCheck size={22} color={colors.attention} />}
           <View className="flex-1 ml-3">
             <Text className={`font-bold ${signe ? 'text-white' : 'text-ink'}`}>
-              {signe ? `Signé le ${formatDate(d.etat.signe_le!)}` : `${notees} élément(s) noté(s) sur ${lignes.length}`}
+              {signe ? `Signé${d.papier ? ' sur papier' : ''} le ${formatDate(signeLe)}` : `${notees} élément(s) noté(s) sur ${lignes.length}`}
             </Text>
             <Text className={`text-sm ${signe ? 'text-white/80' : 'text-muted'}`}>
-              {signe ? 'Partagez la fiche au locataire.' : 'Faites le tour du logement avec le locataire, notez chaque élément, puis signez.'}
+              {d.papier ? 'Le papier signé est gardé ici. C’est lui qui fait foi.' : signe ? 'Partagez la fiche au locataire.' : 'Faites le tour du logement avec le locataire, notez chaque élément, puis signez.'}
             </Text>
           </View>
         </View>
@@ -313,6 +329,8 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
             ) : null}
           </Carte>
         )}
+
+        <SignerPapier contratId={contratId} type={type} papier={d.papier} modifications={modifie && d.etat.enregistre} onChange={onModifie} />
 
         {d.etat.enregistre && !modifie ? (
           <Bouton

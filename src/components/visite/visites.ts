@@ -72,6 +72,12 @@ export const VISITES = v({
     { cible: 'fiche.bail', titre: 'Contrat de bail', texte: 'Lisez, faites signer et partagez le contrat, avec l’état des lieux.' },
     { cible: 'fiche.electricite', titre: 'Électricité', texte: 'Stock de kWh, ventes, relevés et avis au locataire.' },
   ],
+  bail: [
+    { cible: 'bail.papier', titre: 'Signer sur papier', texte: 'Exportez le contrat en Word, modifiez-le, imprimez et signez. Puis remettez ici le papier signé, en photo ou en PDF.', nouveau: true },
+  ],
+  etat: [
+    { cible: 'etat.papier', titre: 'État des lieux sur papier', texte: 'Exportez la grille en Excel, vide ou déjà remplie. Une fois signée, remettez-la ici en photo ou en PDF.', nouveau: true },
+  ],
   loyers: [
     { cible: 'loyers.mois', titre: 'Changer de mois', texte: 'Passez d’un mois à l’autre. Un mois à venir montre déjà les loyers payés d’avance.' },
     { cible: 'loyers.rapport', titre: 'Rapport du mois', texte: 'Un document qui résume le mois : ce qui était attendu, ce qui est payé et ce qui reste.', nouveau: true },

@@ -16,7 +16,13 @@ export interface Feuille {
   total?: (string | number | null)[];
 }
 
-const xml = (v: string) =>
+/** Feuille mise en page à la main (formulaire à imprimer) : contenu XML complet de la feuille. */
+export interface FeuilleLibre {
+  nom: string;
+  xml: string;
+}
+
+export const xml = (v: string) =>
   v
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
     .replace(/&/g, '&amp;')
@@ -45,7 +51,8 @@ const nomFeuille = (n: string, deja: Set<string>) => {
   return nom;
 };
 
-/* Styles : 0 normal, 1 en-tête, 2 montant, 3 date, 4 titre, 5 total texte, 6 total montant, 7 sous-titre. */
+/* Styles : 0 normal, 1 en-tête, 2 montant, 3 date, 4 titre, 5 total texte, 6 total montant, 7 sous-titre ;
+   formulaire : 8 étiquette, 9 champ souligné, 10 en-tête centré, 11 case centrée, 12 texte encadré, 13 titre centré, 14 cadre à remplir. */
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0 &quot;F&quot;"/></numFmts>
@@ -55,9 +62,10 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FF0E6B4F"/><bgColor indexed="64"/></patternFill></fill>
 <fill><patternFill patternType="solid"><fgColor rgb="FFF3F6F4"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="2"><border/><border><top style="thin"><color rgb="FF0E6B4F"/></top></border></borders>
+<borders count="4"><border/><border><top style="thin"><color rgb="FF0E6B4F"/></top></border><border><bottom style="thin"><color rgb="FF6B7280"/></bottom></border>
+<border><left style="thin"><color rgb="FF6B7280"/></left><right style="thin"><color rgb="FF6B7280"/></right><top style="thin"><color rgb="FF6B7280"/></top><bottom style="thin"><color rgb="FF6B7280"/></bottom></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="8">
+<cellXfs count="15">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
@@ -66,11 +74,18 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
 <xf numFmtId="164" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1"/>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-function cellule(ref: string, v: string | number | null | undefined, type: TypeColonne, style?: number): string {
+export function cellule(ref: string, v: string | number | null | undefined, type: TypeColonne, style?: number): string {
   if (v === null || v === undefined || v === '') return style ? `<c r="${ref}" s="${style}"/>` : '';
   if (type === 'date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return `<c r="${ref}" s="${style ?? 3}"><v>${serieExcel(v)}</v></c>`;
   if (typeof v === 'number' && Number.isFinite(v)) {
@@ -117,7 +132,7 @@ ${f.lignes.length ? `<autoFilter ref="A${ligneEntete}:${derniere}${fin}"/>` : ''
 }
 
 /** Fichier .xlsx complet (octets). */
-export function classeurXlsx(feuilles: Feuille[], titre = 'Onílé'): Uint8Array {
+export function classeurXlsx(feuilles: (Feuille | FeuilleLibre)[], titre = 'Onílé'): Uint8Array {
   const deja = new Set<string>();
   const noms = feuilles.map((f) => nomFeuille(f.nom, deja));
   const fichiers: Record<string, Uint8Array> = {
@@ -148,6 +163,6 @@ ${noms.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxm
 </Relationships>`),
     'xl/styles.xml': strToU8(STYLES),
   };
-  feuilles.forEach((f, i) => (fichiers[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(feuilleXml(f))));
+  feuilles.forEach((f, i) => (fichiers[`xl/worksheets/sheet${i + 1}.xml`] = strToU8('xml' in f ? f.xml : feuilleXml(f))));
   return zipSync(fichiers, { level: 6 });
 }

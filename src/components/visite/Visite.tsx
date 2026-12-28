@@ -129,7 +129,8 @@ export function FournisseurVisite({ children }: { children: ReactNode }) {
         for (let i = 0; i < 12; i++) {
           await pause(160);
           r = vue ? await mesurer(vue) : null;
-          if (r && precedente && Math.abs(r.y - precedente.y) < 1) break;
+          // Immobile mais encore hors de l'écran : le défilement n'a pas commencé.
+          if (r && precedente && Math.abs(r.y - precedente.y) < 1 && r.y < hauteur && r.y + r.h > 0) break;
           precedente = r;
         }
       }
