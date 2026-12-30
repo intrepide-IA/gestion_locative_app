@@ -1,7 +1,7 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { prochainNumero } from './numerotation';
-import { enregistrerPaiementDans, LIBELLES_MODE, situationLocataire, type ModePaiement } from './loyerRepository';
+import { enregistrerPaiementDans, libererMoisAVenir, LIBELLES_MODE, situationLocataire, type ModePaiement } from './loyerRepository';
 import { rattacherReservationAuContrat, repartirVersement } from './reservationRepository';
 
 export type StatutLocataire = 'actif' | 'contrat_termine' | 'parti';
@@ -595,6 +595,9 @@ export async function terminerContrat(
         contratId,
       ]
     );
+    // Les mois payés après la sortie ne sont plus dus : leur argent redevient une avance, visible sur la fiche.
+    const [a, m] = sortie.split('-').map(Number);
+    await libererMoisAVenir(tx, contrat.locataire_id, m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`, maintenant);
     await tx.run("UPDATE locataires SET statut = 'parti' WHERE id = ?", [contrat.locataire_id]);
     if (cautionRestituee > 0) {
       const categorie = await tx.get<{ id: number }>("SELECT id FROM categories_financieres WHERE code = 'restitution_caution'");

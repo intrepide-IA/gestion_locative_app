@@ -12,8 +12,10 @@ import {
   premierMoisFacture,
   type Echeancier,
   type EtatEcheance,
+  type LigneEcheancier,
 } from '../domain/echeances';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
+import { formatFCFA } from '../domain/format';
 import { prochainNumero } from './numerotation';
 
 export type ModePaiement = 'especes' | 'mobile_money' | 'virement' | 'cheque' | 'autre';
@@ -155,6 +157,12 @@ export async function genererEcheances(
       }
     }
     for (const id of locatairesConcernes) await appliquerCredits(tx, id, maintenant);
+    // Avances enregistrées avant la version 1.1.4 : leurs mois deviennent des échéances payées ordinaires.
+    const avecAvance = await tx.all<{ id: number }>(
+      `SELECT DISTINCT p.locataire_id AS id FROM paiements p JOIN contrats c ON c.locataire_id = p.locataire_id AND c.statut = 'actif' AND c.type = 'bail'
+       WHERE p.annule_le IS NULL AND p.montant > COALESCE((SELECT SUM(a.montant) FROM affectations a WHERE a.paiement_id = p.id), 0)`
+    );
+    for (const { id } of avecAvance) await creerMoisPayes(tx, id, maintenant);
     return creees;
   });
 }
@@ -185,6 +193,53 @@ export async function chargesDeLEcheance(db: SqlDatabase, echeanceId: number): P
   return [...(toilettes > 0 ? [{ libelle: 'Toilettes', montant: toilettes }] : []), ...frais];
 }
 
+/** Crée l'échéance d'un mois à venir du contrat actif, au loyer et aux frais actuels. */
+async function creerMoisAVenir(tx: SqlDatabase, locataireId: number, l: LigneEcheancier, maintenant: string): Promise<void> {
+  const c = await tx.get<{ id: number; loyer: number }>(
+    "SELECT id, loyer FROM contrats WHERE locataire_id = ? AND statut = 'actif' AND type = 'bail'",
+    [locataireId]
+  );
+  if (!c) throw new ErreurMetier('Contrat introuvable.');
+  const { lastInsertRowId } = await tx.run(
+    `INSERT INTO echeances (contrat_id, annee, mois, loyer, toilettes, montant_du, date_echeance, cree_le)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [c.id, l.annee, l.mois, c.loyer, l.montant - c.loyer, l.montant, l.date, maintenant]
+  );
+  await figerChargesEcheance(tx, lastInsertRowId, c.id);
+}
+
+/**
+ * Un mois à venir entièrement couvert par l'argent reçu devient une échéance payée comme les autres :
+ * même fiche, même reçu. Un mois couvert en partie reste une avance, pour ne pas créer de dette avant l'heure.
+ */
+async function creerMoisPayes(tx: SqlDatabase, locataireId: number, maintenant: string): Promise<void> {
+  if ((await situationLocataire(tx, locataireId)).credit <= 0) return;
+  // shortcut: 10 ans d'avance au plus, à allonger si le cas se présente.
+  const { lignes } = await echeancierDuLocataire(tx, locataireId, maintenant.slice(0, 10), 120);
+  const couverts = lignes.filter((l) => l.futur && l.statut === 'avance');
+  for (const l of couverts) await creerMoisAVenir(tx, locataireId, l, maintenant);
+  if (couverts.length) await appliquerCredits(tx, locataireId, maintenant);
+}
+
+/**
+ * Retire les échéances des mois pas encore commencés, à partir de `depuis` (AAAA-MM) : l'argent qui les
+ * payait règle les mois encore dus, puis redevient une avance. Un mois déjà facturé est conservé.
+ */
+export async function libererMoisAVenir(tx: SqlDatabase, locataireId: number, depuis: string, maintenant: string): Promise<void> {
+  const mois = await tx.all<{ id: number }>(
+    `SELECT e.id FROM echeances e JOIN contrats c ON c.id = e.contrat_id
+     WHERE c.locataire_id = ? AND printf('%04d-%02d', e.annee, e.mois) >= ? AND printf('%04d-%02d', e.annee, e.mois) > ?
+       AND NOT EXISTS (SELECT 1 FROM factures f WHERE f.echeance_id = e.id)`,
+    [locataireId, depuis, maintenant.slice(0, 7)]
+  );
+  for (const { id } of mois) {
+    await tx.run('DELETE FROM affectations WHERE echeance_id = ?', [id]);
+    await tx.run('DELETE FROM echeance_charges WHERE echeance_id = ?', [id]);
+    await tx.run('DELETE FROM echeances WHERE id = ?', [id]);
+  }
+  if (mois.length) await appliquerCredits(tx, locataireId, maintenant);
+}
+
 /** Affecte la part non utilisée des paiements valides aux échéances impayées, de la plus ancienne à la plus récente. */
 async function appliquerCredits(tx: SqlDatabase, locataireId: number, maintenant: string): Promise<void> {
   const paiements = await tx.all<{ id: number; disponible: number }>(
@@ -197,21 +252,22 @@ async function appliquerCredits(tx: SqlDatabase, locataireId: number, maintenant
   }
 }
 
-/** Répartit `montant` du paiement sur les échéances impayées du locataire ; renvoie ce qui reste non affecté. */
+/** Répartit `montant` du paiement sur les échéances impayées, le mois choisi d'abord, puis les plus anciennes. */
 async function affecter(
   tx: SqlDatabase,
   locataireId: number,
   paiementId: number,
   montant: number,
-  maintenant: string
-): Promise<number> {
+  maintenant: string,
+  choisi?: MoisLoyer
+): Promise<void> {
   const impayees = await tx.all<{ id: number; reste: number }>(
     `SELECT e.id, e.montant_du - COALESCE(pe.paye, 0) AS reste
      FROM echeances e JOIN contrats c ON c.id = e.contrat_id
      LEFT JOIN (${PAYE_PAR_ECHEANCE}) pe ON pe.echeance_id = e.id
      WHERE c.locataire_id = ? AND e.montant_du - COALESCE(pe.paye, 0) > 0
-     ORDER BY e.annee, e.mois, e.id`,
-    [locataireId]
+     ORDER BY (e.annee = ? AND e.mois = ?) DESC, e.annee, e.mois, e.id`,
+    [locataireId, choisi?.annee ?? 0, choisi?.mois ?? 0]
   );
   let disponible = montant;
   for (const e of impayees) {
@@ -225,7 +281,6 @@ async function affecter(
     ]);
     disponible -= part;
   }
-  return disponible;
 }
 
 /* ---------- Lecture ---------- */
@@ -327,6 +382,11 @@ export async function syntheseDuMois(
 
 /* ---------- Écritures ---------- */
 
+export interface MoisLoyer {
+  annee: number;
+  mois: number;
+}
+
 export interface NouveauPaiement {
   locataireId: number;
   montant: number;
@@ -334,6 +394,8 @@ export interface NouveauPaiement {
   datePaiement: string;
   reference?: string | null;
   note?: string | null;
+  /** Mois à régler en premier ; sans choix, le plus ancien mois impayé. */
+  mois?: MoisLoyer;
 }
 
 export interface ResultatPaiement {
@@ -346,7 +408,7 @@ export interface ResultatPaiement {
 }
 
 /**
- * Enregistre un paiement : affectation aux échéances impayées (plus anciennes d'abord), crédit pour
+ * Enregistre un paiement : affectation aux échéances impayées (mois choisi, puis plus anciennes), crédit pour
  * l'excédent, mouvement de trésorerie et reçu numéroté — le tout dans une seule transaction.
  */
 export async function enregistrerPaiement(
@@ -372,12 +434,16 @@ export async function enregistrerPaiementDans(
 ): Promise<ResultatPaiement> {
   const locataire = await tx.get<{ id: number }>('SELECT id FROM locataires WHERE id = ?', [p.locataireId]);
   if (!locataire) throw new ErreurMetier('Locataire introuvable.');
+  if (p.mois) await preparerMoisChoisi(tx, p.locataireId, p.mois, montant, maintenant);
 
   const { lastInsertRowId: paiementId } = await tx.run(
     'INSERT INTO paiements (locataire_id, date_paiement, montant, mode, reference, note, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [p.locataireId, date, montant, p.mode, texteOuNull(p.reference), texteOuNull(p.note), maintenant]
   );
-  const credit = await affecter(tx, p.locataireId, paiementId, montant, maintenant);
+  await affecter(tx, p.locataireId, paiementId, montant, maintenant, p.mois);
+  await creerMoisPayes(tx, p.locataireId, maintenant);
+  const affecte = await tx.get<{ total: number }>('SELECT COALESCE(SUM(montant), 0) AS total FROM affectations WHERE paiement_id = ?', [paiementId]);
+  const credit = montant - (affecte?.total ?? 0);
 
   // Une retenue sur la caution règle le loyer sans nouvelle entrée d'argent : la caution est déjà en trésorerie.
   if (options.tresorerie) {
@@ -399,6 +465,16 @@ export async function enregistrerPaiementDans(
     maintenant,
   ]);
   return { paiementId, recuNumero, credit, dette: situation.dette };
+}
+
+/** Vérifie que le mois choisi reste à payer ; crée le prochain mois s'il n'est pas encore facturé. */
+async function preparerMoisChoisi(tx: SqlDatabase, locataireId: number, choisi: MoisLoyer, montant: number, maintenant: string): Promise<void> {
+  const { lignes } = await echeancierDuLocataire(tx, locataireId, maintenant.slice(0, 10), 1);
+  const ligne = lignes.find((l) => l.annee === choisi.annee && l.mois === choisi.mois && l.regle < l.montant);
+  if (!ligne) throw new ErreurMetier('Ce mois est déjà payé ou ne peut pas encore être choisi.');
+  if (!ligne.futur) return;
+  if (montant < ligne.montant) throw new ErreurMetier(`Pour un mois à venir, le montant doit couvrir le mois entier (${formatFCFA(ligne.montant)}).`);
+  await creerMoisAVenir(tx, locataireId, ligne, maintenant);
 }
 
 /**
@@ -429,8 +505,16 @@ export async function annulerPaiement(
       "UPDATE mouvements_financiers SET statut = 'annule', motif_annulation = ? WHERE origine_type = 'paiement' AND origine_id = ?",
       [raison, paiementId]
     );
+    // Un mois à venir que ce paiement réglait n'est plus dû : il attend de nouveau son tour.
+    const premier = await tx.get<{ ym: string | null }>(
+      `SELECT MIN(printf('%04d-%02d', e.annee, e.mois)) AS ym FROM affectations a JOIN echeances e ON e.id = a.echeance_id
+       WHERE a.paiement_id = ? AND printf('%04d-%02d', e.annee, e.mois) > ?`,
+      [paiementId, maintenant.slice(0, 7)]
+    );
+    if (premier?.ym) await libererMoisAVenir(tx, p.locataire_id, premier.ym, maintenant);
     // Les crédits d'autres paiements peuvent couvrir ce que l'annulation a rouvert.
     await appliquerCredits(tx, p.locataire_id, maintenant);
+    await creerMoisPayes(tx, p.locataire_id, maintenant);
   });
 }
 

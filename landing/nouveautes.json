@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.4",
+    "date": "2026-12-30",
+    "nouveautes": [
+      { "titre": "Choisir le mois payé", "texte": "En enregistrant un loyer, le mois le plus ancien est proposé. Touchez un autre mois si le locataire paie celui-là : les mois plus anciens restent dus.", "ecran": "Invoices" }
+    ],
+    "corrections": [
+      "Un loyer réglé avant son mois est maintenant « Payé », comme les autres. Touchez-le dans Loyers pour voir le paiement et envoyer le reçu, même s’il a été enregistré avant cette mise à jour."
+    ]
+  },
+  {
     "version": "1.1.3",
     "date": "2026-12-28",
     "nouveautes": [

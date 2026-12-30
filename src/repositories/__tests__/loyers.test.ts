@@ -12,6 +12,7 @@ import {
   enregistrerPaiement,
   genererEcheances,
   listerEcheancesDuMois,
+  paiementsDeLEcheance,
   paiementsDuLocataire,
   echeancierDuLocataire,
   previsionsDuMois,
@@ -214,7 +215,7 @@ describe('échéancier et paiements d’avance', () => {
     const e = await echeancierDuLocataire(db, locataireId, '2026-10-10', 6);
     expect(e.payeJusqua).toEqual({ annee: 2027, mois: 1 });
     expect(e.prochain).toEqual({ date: '2027-02-05', montant: 26000, enRetard: false });
-    expect(e.lignes.map((l) => `${l.mois}:${l.statut}`)).toEqual(['10:payee', '11:avance', '12:avance', '1:avance', '2:a_venir', '3:a_venir', '4:a_venir']);
+    expect(e.lignes.map((l) => `${l.mois}:${l.statut}`)).toEqual(['10:payee', '11:payee', '12:payee', '1:payee', '2:a_venir', '3:a_venir', '4:a_venir', '5:a_venir', '6:a_venir', '7:a_venir']);
 
     // Le mois suivant, l'échéance de novembre est créée et réglée par l'avance : rien à payer.
     await genererEcheances(db, '2026-11-10');
@@ -247,7 +248,11 @@ test('mois à venir : l’onglet Loyers voit qu’un locataire a déjà payé d�
   const { locataireId } = await installer(db);
   await genererEcheances(db, '2026-10-10');
   await payer(db, locataireId, 26000 * 2 + 10000, '2026-10-03');
-  expect(await previsionsDuMois(db, 2026, 11, '2026-10-10')).toMatchObject([{ statut: 'avance', regle: 26000, montant: 26000 }]);
+  // Novembre, entièrement payé, est une échéance ordinaire : payée, avec son paiement et son reçu.
+  expect(await previsionsDuMois(db, 2026, 11, '2026-10-10')).toEqual([]);
+  const [novembre] = await listerEcheancesDuMois(db, 2026, 11, '2026-10-10');
+  expect(novembre).toMatchObject({ statut: 'payee', reste: 0 });
+  expect(await paiementsDeLEcheance(db, novembre.id)).toHaveLength(1);
   expect(await previsionsDuMois(db, 2026, 12, '2026-10-10')).toMatchObject([{ statut: 'partielle', regle: 10000 }]);
   expect(await previsionsDuMois(db, 2027, 1, '2026-10-10')).toMatchObject([{ statut: 'a_venir', regle: 0 }]);
   expect(await previsionsDuMois(db, 2026, 10, '2026-10-10')).toEqual([]);
@@ -308,5 +313,58 @@ describe('cautions séparées : loyer, électricité, eau', () => {
     const c = await db.get<{ caution_retenue_charges: number; caution_rendue: number }>('SELECT * FROM contrats WHERE id = ?', [contratId]);
     expect(c).toMatchObject({ caution_retenue_charges: 6000, caution_rendue: 25000 });
     expect(await soldeTresorerie(db)).toBe(65000 - 25000);
+  });
+});
+
+describe('mois choisi et mois payés à l’avance', () => {
+  const LE = '2026-12-10T08:00:00.000Z';
+  const regler = (db: SqlDatabase, locataireId: number, montant: number, mois?: { annee: number; mois: number }) =>
+    enregistrerPaiement(db, { locataireId, montant, mode: 'especes', datePaiement: '2026-12-10', mois }, LE);
+  const etats = async (db: SqlDatabase, locataireId: number) =>
+    (await echeancierDuLocataire(db, locataireId, '2026-12-10', 1)).lignes.map((l) => `${l.mois}:${l.regle}`);
+
+  test('décembre choisi : octobre et novembre restent dus, le surplus va au plus ancien', async () => {
+    const db = await createMigratedDatabase();
+    const { locataireId } = await installer(db);
+    await genererEcheances(db, '2026-12-10', LE);
+    expect((await regler(db, locataireId, 30000, { annee: 2026, mois: 12 })).dette).toBe(48000);
+    expect(await etats(db, locataireId)).toEqual(['10:4000', '11:0', '12:26000', '1:0']);
+    await expect(regler(db, locataireId, 26000, { annee: 2026, mois: 12 })).rejects.toThrow(/déjà payé/);
+  });
+
+  test('prochain mois choisi : payé en entier seulement, et l’annulation ne laisse aucune fausse dette', async () => {
+    const db = await createMigratedDatabase();
+    const { locataireId } = await installer(db);
+    await genererEcheances(db, '2026-12-10', LE);
+    await expect(regler(db, locataireId, 10000, { annee: 2027, mois: 1 })).rejects.toThrow(/mois entier/);
+    await expect(regler(db, locataireId, 26000, { annee: 2027, mois: 2 })).rejects.toThrow(/choisi/);
+    const { paiementId, dette } = await regler(db, locataireId, 26000, { annee: 2027, mois: 1 });
+    expect(dette).toBe(78000);
+    await annulerPaiement(db, paiementId, 'Erreur', LE);
+    expect((await situationLocataire(db, locataireId)).dette).toBe(78000);
+    expect(await etats(db, locataireId)).toEqual(['10:0', '11:0', '12:0', '1:0']);
+  });
+
+  test('avance enregistrée par une ancienne version : le mois devient payé à l’ouverture des loyers', async () => {
+    const db = await createMigratedDatabase();
+    const { locataireId } = await installer(db);
+    await genererEcheances(db, '2026-12-10', LE);
+    const { paiementId } = await regler(db, locataireId, 26000 * 4);
+    // État laissé par la 1.1.3 : l'argent de janvier est un simple crédit.
+    await db.run('DELETE FROM affectations WHERE echeance_id IN (SELECT id FROM echeances WHERE annee = 2027)');
+    await db.run('DELETE FROM echeances WHERE annee = 2027');
+    await genererEcheances(db, '2026-12-10', LE);
+    const [janvier] = await listerEcheancesDuMois(db, 2027, 1, '2026-12-10');
+    expect(janvier).toMatchObject({ statut: 'payee', reste: 0 });
+    expect((await paiementsDeLEcheance(db, janvier.id)).map((p) => p.id)).toEqual([paiementId]);
+  });
+
+  test('départ : un mois payé après la sortie n’est plus dû et règle les mois en retard', async () => {
+    const db = await createMigratedDatabase();
+    const { locataireId, contratId } = await installer(db);
+    await genererEcheances(db, '2026-12-10', LE);
+    await regler(db, locataireId, 26000, { annee: 2027, mois: 1 });
+    await terminerContrat(db, contratId, '2026-12-10', 0, LE);
+    expect(await situationLocataire(db, locataireId)).toMatchObject({ dette: 52000, credit: 0 });
   });
 });

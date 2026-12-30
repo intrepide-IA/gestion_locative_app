@@ -452,7 +452,7 @@ function Occupant({
                   <Text className={`font-bold ${donnees.situation.dette > 0 ? 'text-danger' : 'text-primary'}`}>{formatFCFA(donnees.situation.dette)}</Text>
                 }
               />
-              {donnees.situation.credit > 0 ? <LigneInfo libelle="Avance" valeur={formatFCFA(donnees.situation.credit)} /> : null}
+              {donnees.situation.credit > 0 ? <LigneInfo libelle="Gardé pour la suite" valeur={formatFCFA(donnees.situation.credit)} /> : null}
               <LigneInfo
                 libelle="Payé jusqu’à"
                 valeur={donnees.payeJusqua ? formatMois(donnees.payeJusqua.mois, donnees.payeJusqua.annee) : 'Aucun mois'}

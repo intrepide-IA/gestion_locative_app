@@ -20,6 +20,8 @@ import { colors } from '../../theme/colors';
 
 const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
+const cleMois = (l: { annee: number; mois: number }) => `${l.annee}-${l.mois}`;
+
 type Objet = 'loyer' | 'frais';
 /** Catégories réservées aux encaissements automatiques (loyers, cautions, électricité). */
 const CATEGORIES_AUTOMATIQUES = ['loyer', 'toilettes', 'caution', 'electricite', 'reservation'];
@@ -70,6 +72,7 @@ function Formulaire({
   const [objet, setObjet] = useState<Objet>('loyer');
   const [categorieId, setCategorieId] = useState<number | null>(null);
   const [libelle, setLibelle] = useState('');
+  const [mois, setMois] = useState<string | null>(null);
   const [fraisEnregistres, setFraisEnregistres] = useState(false);
   const ouvrirApercu = useApercu();
   const lire = useCallback(
@@ -85,8 +88,14 @@ function Formulaire({
   const { donnees: ctx } = useRessource<Contexte>(lire, { echeancier: null, categories: [] });
   const m = lireMontant(montant);
   // Calculé une fois l'échéancier chargé (avant enregistrement) : jusqu'où ce montant règle le loyer.
-  const couvre = objet === 'loyer' && m && ctx.echeancier ? payeJusquaApres(ctx.echeancier, m) : null;
+  // Mois proposés : ceux qui restent dus, puis le prochain à venir. Sans choix, le plus ancien.
+  const aRegler = (ctx.echeancier?.lignes ?? []).filter((l, i, t) => l.regle < l.montant && (!l.futur || !t[i - 1]?.futur));
+  // Total des mois déjà dus, et pas seulement du mois ouvert.
+  const du = ctx.echeancier ? ctx.echeancier.lignes.reduce((s, l) => s + (l.futur ? 0 : l.montant - l.regle), 0) : montantSuggere;
+  const choisi = aRegler.find((l) => cleMois(l) === mois) ?? null;
+  const couvre = objet === 'loyer' && m && ctx.echeancier && !choisi ? payeJusquaApres(ctx.echeancier, m) : null;
   const [couvreEnregistre, setCouvreEnregistre] = useState<typeof couvre>(null);
+  const [moisEnregistre, setMoisEnregistre] = useState<string | null>(null);
 
   const enregistrerFrais = async () => {
     if (!m) return setErreur('Indiquez le montant reçu en FCFA (chiffres uniquement).');
@@ -128,8 +137,10 @@ function Formulaire({
         mode,
         datePaiement: date,
         reference,
+        mois: choisi ? { annee: choisi.annee, mois: choisi.mois } : undefined,
       });
       setCouvreEnregistre(couvre);
+      setMoisEnregistre(choisi ? formatMois(choisi.mois, choisi.annee) : null);
       setResultat(r);
       onEnregistre();
     } catch (error) {
@@ -168,7 +179,8 @@ function Formulaire({
           <LigneInfo libelle="Locataire" valeur={locataire.nom} />
           <LigneInfo libelle="Montant reçu" valeur={formatFCFA(lireMontant(montant) ?? 0)} />
           <LigneInfo libelle="Reste à payer" valeur={formatFCFA(resultat.dette)} />
-          {resultat.credit > 0 ? <LigneInfo libelle="Payé d’avance" valeur={formatFCFA(resultat.credit)} /> : null}
+          {resultat.credit > 0 ? <LigneInfo libelle="Gardé pour la suite" valeur={formatFCFA(resultat.credit)} /> : null}
+          {moisEnregistre ? <LigneInfo libelle="Mois choisi" valeur={moisEnregistre} /> : null}
           {couvreEnregistre ? <LigneInfo libelle="Loyer payé jusqu’à" valeur={formatMois(couvreEnregistre.mois, couvreEnregistre.annee)} /> : null}
         </Carte>
         <Bouton titre="Voir et partager le reçu" variante="action" icone={<Share2 size={18} color={colors.ink} />} onPress={partager} />
@@ -182,7 +194,7 @@ function Formulaire({
       <Carte>
         <Text className="text-muted">Locataire</Text>
         <Text className="text-lg font-semibold text-ink">{locataire.nom}</Text>
-        {montantSuggere > 0 ? <Text className="text-muted mt-1">Reste à payer : {formatFCFA(montantSuggere)}</Text> : null}
+        {du > 0 ? <Text className="text-muted mt-1">Reste à payer : {formatFCFA(du)}</Text> : null}
       </Carte>
       <Choix
         libelle="Ce paiement concerne"
@@ -196,13 +208,32 @@ function Formulaire({
           setErreur('');
         }}
       />
+      {objet === 'loyer' && aRegler.length > 1 ? (
+        <Choix
+          libelle="Mois à payer"
+          options={aRegler.map((l) => ({ valeur: cleMois(l), libelle: formatMois(l.mois, l.annee) }))}
+          valeur={choisi ? cleMois(choisi) : cleMois(aRegler[0])}
+          onChange={(cle) => {
+            const l = aRegler.find((x) => cleMois(x) === cle)!;
+            setMois(l === aRegler[0] ? null : cle);
+            setMontant(String(l.montant - l.regle));
+            setErreur('');
+          }}
+        />
+      ) : null}
       <Champ libelle="Montant reçu (FCFA)" obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" />
       {objet === 'loyer' && m && ctx.echeancier ? (
         <View className="bg-primary/10 rounded-xl px-4 py-3">
-          {couvre ? (
+          {choisi ? (
+            <Text className="text-ink text-sm">
+              Ce paiement règle <Text className="font-bold text-primary">{formatMois(choisi.mois, choisi.annee)}</Text>
+              {m < choisi.montant - choisi.regle ? ' en partie' : ''}.{' '}
+              {m > choisi.montant - choisi.regle ? 'Le surplus règle les mois les plus anciens.' : 'Les mois plus anciens restent à payer.'}
+            </Text>
+          ) : couvre ? (
             <Text className="text-ink text-sm">
               Après ce paiement, le loyer est réglé jusqu’à <Text className="font-bold text-primary">{formatMois(couvre.mois, couvre.annee)}</Text>
-              {m > montantSuggere ? ', dont une avance sur les mois suivants.' : '.'}
+              {m > montantSuggere ? ', mois suivants compris.' : '.'}
             </Text>
           ) : (
             <Text className="text-ink text-sm">Ce montant ne règle pas encore entièrement le premier mois dû : il sera enregistré en paiement partiel.</Text>
@@ -225,8 +256,7 @@ function Formulaire({
       <Champ libelle="Référence" value={reference} onChangeText={setReference} placeholder={mode === 'cheque' ? 'N° du chèque et banque' : 'N° de transaction Mobile Money (facultatif)'} />
       {objet === 'loyer' ? (
         <Text className="text-muted text-xs">
-          Le paiement règle d’abord les mois les plus anciens. Un montant supérieur au dû est gardé en avance et règle automatiquement les
-          mois suivants.
+          Sans autre choix, le paiement règle le mois le plus ancien. Le surplus règle les autres mois dus, puis les mois suivants.
         </Text>
       ) : null}
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}

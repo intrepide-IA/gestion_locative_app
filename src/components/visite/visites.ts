@@ -79,9 +79,9 @@ export const VISITES = v({
     { cible: 'etat.papier', titre: 'État des lieux sur papier', texte: 'Exportez la grille en Excel, vide ou déjà remplie. Une fois signée, remettez-la ici en photo ou en PDF.', nouveau: true },
   ],
   loyers: [
-    { cible: 'loyers.mois', titre: 'Changer de mois', texte: 'Passez d’un mois à l’autre. Un mois à venir montre déjà les loyers payés d’avance.' },
+    { cible: 'loyers.mois', titre: 'Changer de mois', texte: 'Passez d’un mois à l’autre. Un loyer réglé avant son mois y apparaît déjà payé.' },
     { cible: 'loyers.rapport', titre: 'Rapport du mois', texte: 'Un document qui résume le mois : ce qui était attendu, ce qui est payé et ce qui reste.', nouveau: true },
-    { cible: 'loyers.ligne', titre: 'Un loyer', texte: 'Touchez une ligne pour encaisser, voir la facture ou l’envoyer au locataire.' },
+    { cible: 'loyers.encaisser', titre: 'Choisir le mois payé', texte: 'Touchez une ligne pour encaisser. Le mois le plus ancien est proposé, vous pouvez en choisir un autre. Un loyer payé s’ouvre avec son reçu.', nouveau: true },
   ],
   finances: [
     { cible: 'finances.courbe', titre: 'Évolution', texte: 'Entrées et sorties d’argent, mois par mois.' },

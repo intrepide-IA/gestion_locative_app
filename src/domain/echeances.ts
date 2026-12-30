@@ -117,6 +117,8 @@ export function echeancier(p: {
     const dernier = lignes[lignes.length - 1];
     const [a, m] = premierMoisFacture(p.contrat.date_debut).split('-').map(Number);
     let courant = dernier ? moisSuivant(dernier) : { annee: a, mois: m };
+    // Nouveau contrat après un ancien : jamais avant son premier mois facturé.
+    if (courant.annee * 12 + courant.mois < a * 12 + m) courant = { annee: a, mois: m };
     let credit = Math.max(0, p.credit);
     for (let i = 0; i < p.moisFuturs; i++) {
       const date = dateEcheance(courant.annee, courant.mois, p.contrat.jour_echeance, p.contrat.date_debut);

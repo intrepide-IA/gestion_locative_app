@@ -86,7 +86,7 @@ export function LoyersScreen() {
         previsionsDuMois(db, periode.annee, periode.mois, jour),
       ]);
       void synchroniserNotifications();
-      // Mois à venir : ce qui sera dû et ce qui est déjà payé d'avance s'ajoute à la synthèse.
+      // Mois à venir : ce qui sera dû et ce qui est déjà réglé en partie s'ajoute à la synthèse.
       const attendu = previsions.reduce((t, p) => t + p.montant, 0);
       const regle = previsions.reduce((t, p) => t + p.regle, 0);
       return {
@@ -181,7 +181,7 @@ export function LoyersScreen() {
             </Cible>
             {previsions.length ? (
               <View className="gap-2">
-                <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Mois à venir · paiements d’avance</Text>
+                <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Mois à venir</Text>
                 {previsions.map((p) => (
                   <Carte
                     key={p.locataire_id}
@@ -198,7 +198,7 @@ export function LoyersScreen() {
                       </View>
                       <View className="items-end">
                         <Badge
-                          libelle={p.statut === 'avance' ? 'Payé d’avance' : p.statut === 'partielle' ? 'Avance partielle' : 'À venir'}
+                          libelle={p.statut === 'avance' ? 'Payé' : p.statut === 'partielle' ? 'Partiel' : 'À venir'}
                           ton={p.statut === 'avance' ? 'succes' : p.statut === 'partielle' ? 'attention' : 'neutre'}
                         />
                         <Text className="text-sm font-semibold text-ink mt-1.5">
@@ -243,7 +243,7 @@ export function LoyersScreen() {
           )
         }
         renderItem={({ item, index }) => (
-          <Cible id={index === 0 ? 'loyers.ligne' : `loyers.ligne.${item.id}`}>
+          <Cible id={index === 0 ? 'loyers.encaisser' : `loyers.encaisser.${item.id}`}>
           <Carte onPress={() => setSelection(item.id)}>
             <View className="flex-row items-center">
               <View className="flex-1">

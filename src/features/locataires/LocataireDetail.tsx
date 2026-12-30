@@ -217,7 +217,7 @@ function Contenu({
           libelle="Reste à payer"
           valeur={<Text className={`font-bold ${situation.dette > 0 ? 'text-danger' : 'text-primary'}`}>{formatFCFA(situation.dette)}</Text>}
         />
-        {situation.credit > 0 ? <LigneInfo libelle="Avance (crédit)" valeur={formatFCFA(situation.credit)} /> : null}
+        {situation.credit > 0 ? <LigneInfo libelle="Gardé pour la suite" valeur={formatFCFA(situation.credit)} /> : null}
         <LigneInfo libelle="Total réglé" valeur={formatFCFA(situation.regle)} />
       </Carte>
       <Cible id="fiche.encaisser">
@@ -682,7 +682,7 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
 
 const STATUTS_LIGNE: Record<StatutLigne, { libelle: string; ton: 'succes' | 'attention' | 'erreur' | 'neutre' }> = {
   payee: { libelle: 'Payé', ton: 'succes' },
-  avance: { libelle: 'Payé d’avance', ton: 'succes' },
+  avance: { libelle: 'Payé', ton: 'succes' },
   partielle: { libelle: 'Partiel', ton: 'attention' },
   en_attente: { libelle: 'À payer', ton: 'attention' },
   en_retard: { libelle: 'En retard', ton: 'erreur' },

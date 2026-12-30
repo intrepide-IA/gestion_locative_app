@@ -205,7 +205,7 @@
     const carte = (classe, signe, titre, montant, ...suite) =>
       el('section', `loyer ${classe}`, el('p', 'haut', icone(signe), titre), el('p', 'montant', ...montant), ...suite);
     const somme = (n) => [`${nombre(n)} `, el('small', '', 'FCFA')];
-    const avance = x.avance > 0 ? el('p', 'bande', `Payé d’avance : ${francs(x.avance)}`) : '';
+    const avance = x.avance > 0 ? el('p', 'bande', `Gardé pour les prochains loyers : ${francs(x.avance)}`) : '';
 
     if (retards.length) {
       const reste = retards.reduce((t, e) => t + e.montant - e.regle, 0);

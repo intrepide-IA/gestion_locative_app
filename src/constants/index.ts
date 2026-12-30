@@ -3,6 +3,6 @@
 export const APP_NAME = 'Onílé';
 /** Adresse de l'équipe Onílé : avis, suggestions, problèmes. */
 export const EMAIL_CONTACT = 'contact.onilee@gmail.com';
-export const APP_VERSION = '1.1.3';
+export const APP_VERSION = '1.1.4';
 /** versionCode Android (app.json) : comparé à la dernière version publiée pour proposer la mise à jour. */
-export const APP_VERSION_CODE = 48;
+export const APP_VERSION_CODE = 49;

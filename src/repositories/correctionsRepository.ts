@@ -6,7 +6,7 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { dateEcheance, premierMoisFacture } from '../domain/echeances';
-import { figerChargesEcheance, genererEcheances } from './loyerRepository';
+import { figerChargesEcheance, genererEcheances, libererMoisAVenir, situationLocataire } from './loyerRepository';
 import { modifierFicheLocataire, type FicheLocataire } from './locataireRepository';
 
 export interface EntreeJournal {
@@ -101,6 +101,9 @@ export async function corrigerLocataire(
       "UPDATE mouvements_financiers SET date_operation = ?, montant = ?, statut = CASE WHEN ? > 0 THEN 'valide' ELSE 'annule' END WHERE origine_type = 'caution' AND origine_id = ?",
       [c.date_debut, Math.max(1, total), total, contratId]
     );
+
+    // Mois payés d'avance : recalculés au loyer corrigé, sauf si un mois plus ancien reste dû (le mois payé a été choisi).
+    if ((await situationLocataire(tx, avant.locataire_id)).dette === 0) await libererMoisAVenir(tx, avant.locataire_id, '', maintenant);
 
     // Échéances sans aucun règlement : supprimées (si sans facture) puis recréées, ou mises à jour.
     const premier = premierMoisFacture(c.date_debut);
