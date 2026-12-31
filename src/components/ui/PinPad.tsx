@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } 
 import { Check, Delete } from 'lucide-react-native';
 
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 function Key({ label, onPress, disabled, accessibilityLabel }: {
   label: ReactNode;
@@ -61,13 +62,13 @@ export function PinPad({ value, onChange, length, disabled, onSubmit, canSubmit,
   const effacer = (
     <Key
       label={<Delete size={30} color={colors.white} />}
-      accessibilityLabel="Effacer"
+      accessibilityLabel={tr`Effacer`}
       onPress={() => onChange(value.slice(0, -1))}
       disabled={disabled || value.length === 0}
     />
   );
   const gauche = onSubmit ? (
-    <Key label={<Check size={30} color={colors.accent} />} accessibilityLabel="Valider" onPress={onSubmit} disabled={disabled || !canSubmit} />
+    <Key label={<Check size={30} color={colors.accent} />} accessibilityLabel={tr`Valider`} onPress={onSubmit} disabled={disabled || !canSubmit} />
   ) : toucheSpeciale ? (
     <Key label={toucheSpeciale.icone} accessibilityLabel={toucheSpeciale.accessibilityLabel} onPress={toucheSpeciale.onPress} />
   ) : (
@@ -85,7 +86,7 @@ export function PinPad({ value, onChange, length, disabled, onSubmit, canSubmit,
     <View style={styles.centre}>
       {/* La rangée de points est une View simple : sur Android, la vue animée (secousse) ne garde pas flexDirection. */}
       <Animated.View style={shakeStyle}>
-        <View style={styles.points} accessibilityLabel={`${value.length} chiffre(s) saisi(s)`}>
+        <View style={styles.points} accessibilityLabel={tr`${value.length} chiffre(s) saisi(s)`}>
           {Array.from({ length }, (_, i) => (
             <View key={i} style={[styles.point, { backgroundColor: i < value.length ? colors.accent : 'rgba(255,255,255,0.3)' }]} />
           ))}

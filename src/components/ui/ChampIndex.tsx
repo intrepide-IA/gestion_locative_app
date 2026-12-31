@@ -36,6 +36,7 @@ import { cadrerPourLecture, effacerFichiers, preuveCompteur, zonePhoto, type Zon
 import { choisirPhotoCompteur, lectureDisponible, lireIndexSurPhoto } from '../../services/lectureCompteur';
 import { ecrireParametreNombre, lireParametreNombre } from '../../repositories/parametresRepository';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 interface Lu {
   lecture: LectureIndex;
@@ -158,7 +159,7 @@ export function ChampIndex({
           <Pressable
             onPress={() => setCamera(true)}
             accessibilityRole="button"
-            accessibilityLabel="Photographier le compteur pour lire l’index"
+            accessibilityLabel={tr`Photographier le compteur pour lire l’index`}
             className="w-[52px] h-[52px] rounded-xl bg-primary items-center justify-center active:opacity-80"
             style={erreur ? { marginBottom: 20 } : undefined}
           >
@@ -169,7 +170,7 @@ export function ChampIndex({
       {!lu && aide ? <Text className="text-muted text-xs mt-1">{aide}</Text> : null}
       {!lu && disponible && !aide ? (
         <Text className="text-muted text-xs mt-1">
-          Touchez l’appareil photo : l’index est lu sur la photo du compteur.
+          {tr`Touchez l’appareil photo : l’index est lu sur la photo du compteur.`}
         </Text>
       ) : null}
 
@@ -179,31 +180,31 @@ export function ChampIndex({
             source={{ uri: lu.preuve }}
             style={styles.apercu}
             resizeMode="cover"
-            accessibilityLabel={`Photo du compteur, lu ${lu.lecture.affiche}`}
+            accessibilityLabel={tr`Photo du compteur, lu ${lu.lecture.affiche}`}
           />
           <View className="flex-row items-center justify-between mt-2">
             <Text className="text-sm text-muted">
-              Lu : <Text className="font-semibold text-ink">{lu.lecture.affiche}</Text>
+              {tr`Lu : `}<Text className="font-semibold text-ink">{lu.lecture.affiche}</Text>
             </Text>
             <View className="flex-row items-center gap-1.5">
               <Pressable
                 onPress={() => ajuster(-1)}
                 accessibilityRole="button"
-                accessibilityLabel="Retirer 1 à l’index"
+                accessibilityLabel={tr`Retirer 1 à l’index`}
                 className="w-10 h-10 rounded-lg bg-background items-center justify-center active:opacity-70"
               >
                 <Minus size={18} color={colors.ink} />
               </Pressable>
               <Text
                 className="text-xl font-bold text-primary min-w-[64px] text-center"
-                accessibilityLabel={`Index retenu ${formatIndex(lu.lecture.index)}`}
+                accessibilityLabel={tr`Index retenu ${formatIndex(lu.lecture.index)}`}
               >
                 {formatIndex(lu.lecture.index)}
               </Text>
               <Pressable
                 onPress={() => ajuster(1)}
                 accessibilityRole="button"
-                accessibilityLabel="Ajouter 1 à l’index"
+                accessibilityLabel={tr`Ajouter 1 à l’index`}
                 className="w-10 h-10 rounded-lg bg-background items-center justify-center active:opacity-70"
               >
                 <Plus size={18} color={colors.ink} />
@@ -218,12 +219,12 @@ export function ChampIndex({
           ) : null}
           {lu.lecture.virguleVue ? (
             <Text className="text-xs text-muted mt-2">
-              Les chiffres après la virgule comptent les fractions de {COMPTEURS[compteur].unite} : ils sont ignorés.
+              {tr`Les chiffres après la virgule comptent les fractions de ${COMPTEURS[compteur].unite} : ils sont ignorés.`}
             </Text>
           ) : (
             <View className="mt-2">
               <Choix
-                libelle="Chiffres après la virgule (en rouge ou après le point), à ignorer"
+                libelle={tr`Chiffres après la virgule (en rouge ou après le point), à ignorer`}
                 options={DECIMALES}
                 valeur={lu.lecture.decimales}
                 onChange={changerDecimales}
@@ -233,7 +234,7 @@ export function ChampIndex({
           {lu.lecture.autres.length ? (
             <View className="mt-2">
               <Text className="text-sm font-medium text-ink mb-1.5">
-                Pas le bon chiffre ? Autres lectures de la photo :
+                {tr`Pas le bon chiffre ? Autres lectures de la photo :`}
               </Text>
               <View className="flex-row flex-wrap gap-2">
                 {lu.lecture.autres.map((a) => (
@@ -241,7 +242,7 @@ export function ChampIndex({
                     key={a}
                     onPress={() => choisirAutre(a)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Retenir l’index ${formatIndex(a)}`}
+                    accessibilityLabel={tr`Retenir l’index ${formatIndex(a)}`}
                     className="px-4 py-2.5 rounded-xl bg-white active:opacity-75"
                   >
                     <Text className="text-sm font-semibold text-ink">{formatIndex(a)}</Text>
@@ -251,7 +252,7 @@ export function ChampIndex({
             </View>
           ) : null}
           <Text className="text-xs text-muted mt-2">
-            Vérifiez l’index avant d’enregistrer ; vous pouvez le corriger dans le champ.
+            {tr`Vérifiez l’index avant d’enregistrer ; vous pouvez le corriger dans le champ.`}
           </Text>
           <View className="flex-row flex-wrap justify-between gap-x-4">
             <Pressable
@@ -260,18 +261,18 @@ export function ChampIndex({
               className="pt-2 flex-row items-center"
             >
               <RotateCcw size={15} color={colors.primary} />
-              <Text className="text-primary text-sm font-medium ml-1">Relire le compteur</Text>
+              <Text className="text-primary text-sm font-medium ml-1">{tr`Relire le compteur`}</Text>
             </Pressable>
             <Pressable onPress={retirer} accessibilityRole="button" className="pt-2">
-              <Text className="text-muted text-sm">Retirer la photo</Text>
+              <Text className="text-muted text-sm">{tr`Retirer la photo`}</Text>
             </Pressable>
             <Pressable onPress={() => setDetails((d) => !d)} accessibilityRole="button" className="pt-2">
-              <Text className="text-muted text-sm">{details ? 'Masquer le texte lu' : 'Voir le texte lu'}</Text>
+              <Text className="text-muted text-sm">{details ? tr`Masquer le texte lu` : tr`Voir le texte lu`}</Text>
             </Pressable>
           </View>
           {details ? (
             <Text selectable className="text-xs text-muted mt-2 bg-background rounded-lg p-2">
-              {lu.lecture.texteLu.length ? lu.lecture.texteLu.join('\n') : 'Aucun texte.'}
+              {lu.lecture.texteLu.length ? lu.lecture.texteLu.join('\n') : tr`Aucun texte.`}
             </Text>
           ) : null}
         </View>
@@ -394,7 +395,7 @@ function CameraCompteur({
           }
         } catch (error) {
           if (modeleIndisponible(error)) {
-            setEtape({ nom: 'echec', message: messageErreur(error, 'Lecture impossible.') });
+            setEtape({ nom: 'echec', message: messageErreur(error, tr`Lecture impossible.`) });
             break;
           }
           // Image floue ou appareil occupé : on passe à la suivante.
@@ -434,7 +435,7 @@ function CameraCompteur({
         setEtape({
           nom: 'echec',
           message:
-            'Aucun index lisible sur cette photo. Rapprochez-vous pour que les chiffres remplissent le cadre, tenez le téléphone bien droit et évitez les reflets (essayez avec ou sans la lampe).',
+            tr`Aucun index lisible sur cette photo. Rapprochez-vous pour que les chiffres remplissent le cadre, tenez le téléphone bien droit et évitez les reflets (essayez avec ou sans la lampe).`,
         });
         return;
       }
@@ -442,7 +443,7 @@ function CameraCompteur({
       setPret(false);
       onLuActuel.current({ lecture, preuve });
     } catch (error) {
-      setEtape({ nom: 'echec', message: messageErreur(error, 'Lecture impossible.') });
+      setEtape({ nom: 'echec', message: messageErreur(error, tr`Lecture impossible.`) });
     } finally {
       await effacerFichiers([derniereImage.current]);
       derniereImage.current = null;
@@ -460,7 +461,7 @@ function CameraCompteur({
       );
       await effacerFichiers([photo.uri]);
     } catch (error) {
-      setEtape({ nom: 'echec', message: messageErreur(error, 'Photo impossible.') });
+      setEtape({ nom: 'echec', message: messageErreur(error, tr`Photo impossible.`) });
     }
   };
 
@@ -486,7 +487,7 @@ function CameraCompteur({
       setPret(false);
       onLuActuel.current({ lecture, preuve });
     } catch (error) {
-      setEtape({ nom: 'echec', message: messageErreur(error, 'Photo impossible.') });
+      setEtape({ nom: 'echec', message: messageErreur(error, tr`Photo impossible.`) });
     }
   };
 
@@ -497,7 +498,7 @@ function CameraCompteur({
       if (uri) await lireUne(uri, null);
       else setEtape({ nom: 'scan' });
     } catch (error) {
-      setEtape({ nom: 'echec', message: messageErreur(error, 'Import impossible.') });
+      setEtape({ nom: 'echec', message: messageErreur(error, tr`Import impossible.`) });
     }
   };
 
@@ -528,12 +529,11 @@ function CameraCompteur({
           ) : !permission.granted ? (
             <View style={styles.permission}>
               <Text style={styles.texte}>
-                Onílé a besoin de l’appareil photo pour lire l’index du compteur. Les images restent sur votre
-                téléphone.
+                {tr`Onílé a besoin de l’appareil photo pour lire l’index du compteur. Les images restent sur votre téléphone.`}
               </Text>
-              <Bouton titre="Autoriser l’appareil photo" onPress={() => void demander()} />
-              <Bouton titre="Choisir une photo existante" variante="secondaire" onPress={() => void importer()} />
-              <Bouton titre="Annuler" variante="discret" onPress={fermer} />
+              <Bouton titre={tr`Autoriser l’appareil photo`} onPress={() => void demander()} />
+              <Bouton titre={tr`Choisir une photo existante`} variante="secondaire" onPress={() => void importer()} />
+              <Bouton titre={tr`Annuler`} variante="discret" onPress={fermer} />
             </View>
           ) : (
             <>
@@ -546,7 +546,7 @@ function CameraCompteur({
                 onCameraReady={() => setPret(true)}
               />
               <View pointerEvents="none" style={[styles.calque, scan ? null : { opacity: 0 }]}>
-                <Text style={[styles.texte, styles.titre]}>Compteur {COMPTEURS[compteur].de}</Text>
+                <Text style={[styles.texte, styles.titre]}>{tr`Compteur ${COMPTEURS[compteur].de}`}</Text>
                 <View
                   style={[styles.cadre, vu && scan ? { borderColor: colors.white } : null]}
                   onLayout={(e) => {
@@ -555,7 +555,7 @@ function CameraCompteur({
                   }}
                 />
                 <Text style={[styles.texte, { marginTop: 16 }]}>
-                  Visez seulement l’écran des chiffres : la lecture se fait toute seule.
+                  {tr`Visez seulement l’écran des chiffres : la lecture se fait toute seule.`}
                 </Text>
               </View>
 
@@ -567,21 +567,21 @@ function CameraCompteur({
                       <Text style={styles.statutDetail}>
                         {vu.accord >= 2
                           ? `Confirmation… ${Math.min(vu.accord, IMAGES_REQUISES)}/${IMAGES_REQUISES}`
-                          : 'Lecture en cours…'}
+                          : tr`Lecture en cours…`}
                       </Text>
                       <Pressable
                         onPress={() => void validerMaintenant()}
                         accessibilityRole="button"
                         style={styles.valider}
                       >
-                        <Text style={styles.validerTexte}>Valider {formatIndex(vu.index)}</Text>
+                        <Text style={styles.validerTexte}>{tr`Valider ${formatIndex(vu.index)}`}</Text>
                       </Pressable>
                     </>
                   ) : (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <ActivityIndicator color={colors.white} size="small" />
                       <Text style={styles.statutDetail}>
-                        {pret ? 'Recherche des chiffres…' : 'Ouverture de l’appareil…'}
+                        {pret ? tr`Recherche des chiffres…` : tr`Ouverture de l’appareil…`}
                       </Text>
                     </View>
                   )}
@@ -593,18 +593,18 @@ function CameraCompteur({
                   {etape.nom === 'lecture' ? (
                     <>
                       <ActivityIndicator color={colors.white} size="large" />
-                      <Text style={[styles.texte, { marginTop: 12 }]}>Lecture des chiffres…</Text>
+                      <Text style={[styles.texte, { marginTop: 12 }]}>{tr`Lecture des chiffres…`}</Text>
                     </>
                   ) : (
                     <View style={styles.panneau}>
                       <Text style={styles.panneauTexte}>
                         {etape.nom === 'difficile'
-                          ? 'Les chiffres sont difficiles à lire. Rapprochez-vous pour qu’ils remplissent le cadre, tenez le téléphone droit et essayez avec ou sans la lampe.'
+                          ? tr`Les chiffres sont difficiles à lire. Rapprochez-vous pour qu’ils remplissent le cadre, tenez le téléphone droit et essayez avec ou sans la lampe.`
                           : etape.message}
                       </Text>
-                      <Bouton titre="Réessayer la lecture" onPress={reessayer} />
-                      <Bouton titre="Prendre une photo" variante="secondaire" onPress={() => void prendre()} />
-                      <Bouton titre="Saisir l’index à la main" variante="discret" onPress={fermer} />
+                      <Bouton titre={tr`Réessayer la lecture`} onPress={reessayer} />
+                      <Bouton titre={tr`Prendre une photo`} variante="secondaire" onPress={() => void prendre()} />
+                      <Bouton titre={tr`Saisir l’index à la main`} variante="discret" onPress={fermer} />
                     </View>
                   )}
                 </View>
@@ -614,7 +614,7 @@ function CameraCompteur({
                 <Pressable
                   onPress={fermer}
                   accessibilityRole="button"
-                  accessibilityLabel="Fermer l’appareil photo"
+                  accessibilityLabel={tr`Fermer l’appareil photo`}
                   style={styles.rond}
                 >
                   <X size={22} color={colors.white} />
@@ -625,7 +625,7 @@ function CameraCompteur({
                   <Pressable
                     onPress={() => void importer()}
                     accessibilityRole="button"
-                    accessibilityLabel="Choisir une photo existante"
+                    accessibilityLabel={tr`Choisir une photo existante`}
                     style={styles.rond}
                   >
                     <ImageUp size={22} color={colors.white} />
@@ -633,7 +633,7 @@ function CameraCompteur({
                   <Pressable
                     onPress={() => void prendre()}
                     accessibilityRole="button"
-                    accessibilityLabel="Prendre une photo et lire l’index"
+                    accessibilityLabel={tr`Prendre une photo et lire l’index`}
                     style={styles.declencheur}
                   >
                     <View style={styles.declencheurInterieur} />
@@ -642,7 +642,7 @@ function CameraCompteur({
                     onPress={() => setLampe((l) => !l)}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: lampe }}
-                    accessibilityLabel="Lampe"
+                    accessibilityLabel={tr`Lampe`}
                     style={[styles.rond, lampe ? { backgroundColor: colors.accent } : null]}
                   >
                     {lampe ? (

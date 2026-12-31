@@ -33,6 +33,7 @@ import { donneesLivre, type PeriodeLivre } from '../repositories/livreRepository
 
 import { lireContenuSigne, type TypeSigne } from '../repositories/documentsSignesRepository';
 import { numeroWhatsApp } from '../domain/whatsapp';
+import { avecLangue, langueCourante, tr } from '../i18n';
 
 export interface DocumentPdf {
   html: string;
@@ -58,10 +59,10 @@ export function nomDocument(...parties: (string | number | null | undefined)[]):
 
 const moisDe = (lignes: { annee: number; mois: number }[]) =>
   lignes.length === 0
-    ? 'avance'
+    ? tr`avance`
     : lignes.length === 1
       ? formatMois(lignes[0].mois, lignes[0].annee)
-      : `${formatMois(lignes[0].mois, lignes[0].annee).split(' ')[0]}-a-${formatMois(lignes[lignes.length - 1].mois, lignes[lignes.length - 1].annee)}`;
+      : `${formatMois(lignes[0].mois, lignes[0].annee).split(' ')[0]}-${tr`a`}-${formatMois(lignes[lignes.length - 1].mois, lignes[lignes.length - 1].annee)}`;
 
 const LARGEUR_PAGE = 820;
 const largeurCompteur = (modele: ModeleElectricite | undefined) => (modele === 'complet' ? LARGEUR_PAGE : 480);
@@ -72,11 +73,11 @@ export async function preparerRecu(paiementId: number): Promise<DocumentPdf> {
   return {
     largeurImage: LARGEUR_PAGE,
     html: htmlRecu(d),
-    nomFichier: nomDocument('Recu-loyer', moisDe(d.lignes), d.destinataire.nom, d.numero),
-    titre: `Reçu ${d.numero}`,
+    nomFichier: avecLangue(d.destinataire.langue, () => nomDocument(tr`Recu-loyer`, moisDe(d.lignes), d.destinataire.nom, d.numero)),
+    titre: tr`Reçu ${d.numero}`,
     whatsapp: {
       telephone: d.destinataire.telephone,
-      message: messageRecu({
+      message: avecLangue(d.destinataire.langue, () => messageRecu({
         nom: d.destinataire.nom,
         numero: d.numero,
         date: d.date,
@@ -85,7 +86,7 @@ export async function preparerRecu(paiementId: number): Promise<DocumentPdf> {
         avance: d.credit,
         soldeRestant: d.soldeRestant,
         proprietaire: d.emetteur.nom,
-      }),
+      })),
     },
   };
 }
@@ -98,11 +99,11 @@ export async function preparerRecuEntree(contratId: number): Promise<DocumentPdf
   return {
     largeurImage: LARGEUR_PAGE,
     html: htmlRecuEntree(d),
-    nomFichier: nomDocument('Recu-entree', d.destinataire.nom, d.numero),
-    titre: `Reçu ${d.numero}`,
+    nomFichier: avecLangue(d.destinataire.langue, () => nomDocument(tr`Recu-entree`, d.destinataire.nom, d.numero)),
+    titre: tr`Reçu ${d.numero}`,
     whatsapp: {
       telephone: d.destinataire.telephone,
-      message: messageRecuEntree({ nom: d.destinataire.nom, numero: d.numero, montant: totalEntree(d), logement: d.destinataire.logement, proprietaire: d.emetteur.nom }),
+      message: avecLangue(d.destinataire.langue, () => messageRecuEntree({ nom: d.destinataire.nom, numero: d.numero, montant: totalEntree(d), logement: d.destinataire.logement, proprietaire: d.emetteur.nom })),
     },
   };
 }
@@ -127,8 +128,8 @@ export async function preparerRapportMensuel(annee: number, mois: number): Promi
       lignes: lignesRapport(echeances, previsions),
       encaisse: synthese.encaisse,
     }),
-    nomFichier: nomDocument('Rapport', formatMois(mois, annee), maison),
-    titre: `Rapport ${formatMois(mois, annee)}`,
+    nomFichier: nomDocument(tr`Rapport`, formatMois(mois, annee), maison),
+    titre: tr`Rapport ${formatMois(mois, annee)}`,
   };
 }
 
@@ -138,11 +139,11 @@ export async function preparerRecuReservation(reservationId: number): Promise<Do
   return {
     largeurImage: LARGEUR_PAGE,
     html: htmlRecuReservation(d),
-    nomFichier: nomDocument('Recu-reservation', d.logement, d.destinataire.nom, d.numero),
-    titre: `Reçu ${d.numero}`,
+    nomFichier: avecLangue(d.destinataire.langue, () => nomDocument(tr`Recu-reservation`, d.logement, d.destinataire.nom, d.numero)),
+    titre: tr`Reçu ${d.numero}`,
     whatsapp: {
       telephone: d.destinataire.telephone,
-      message: messageRecuReservation({ nom: d.destinataire.nom, numero: d.numero, montant: d.montant, logement: d.logement, proprietaire: d.emetteur.nom }),
+      message: avecLangue(d.destinataire.langue, () => messageRecuReservation({ nom: d.destinataire.nom, numero: d.numero, montant: d.montant, logement: d.logement, proprietaire: d.emetteur.nom })),
     },
   };
 }
@@ -155,18 +156,18 @@ export async function preparerFactureEcheance(echeanceId: number): Promise<Docum
   return {
     largeurImage: LARGEUR_PAGE,
     html: htmlFacture(d),
-    nomFichier: nomDocument('Facture-loyer', formatMois(d.periode.mois, d.periode.annee), d.destinataire.nom, numero),
-    titre: `Facture ${numero}`,
+    nomFichier: avecLangue(d.destinataire.langue, () => nomDocument(tr`Facture-loyer`, formatMois(d.periode.mois, d.periode.annee), d.destinataire.nom, numero)),
+    titre: tr`Facture ${numero}`,
     whatsapp: {
       telephone: d.destinataire.telephone,
-      message: messageFactureLoyer({
+      message: avecLangue(d.destinataire.langue, () => messageFactureLoyer({
         nom: d.destinataire.nom,
         numero,
         periode: d.periode,
         dateEcheance: d.dateEcheance,
         reste: Math.max(0, d.montant - d.regle),
         proprietaire: d.emetteur.nom,
-      }),
+      })),
     },
   };
 }
@@ -176,11 +177,11 @@ export async function preparerFactureElectricite(achatId: number): Promise<Docum
   return {
     largeurImage: largeurCompteur(d.emetteur.modele_electricite),
     html: htmlFactureElectricite(d),
-    nomFichier: nomDocument(d.compteur === 'eau' ? 'Facture-eau' : 'Facture-electricite', `${d.kwh}${d.compteur === 'eau' ? 'm3' : 'kWh'}`, 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom, d.numero),
-    titre: `Facture ${d.numero}`,
+    nomFichier: avecLangue(d.destinataire.langue, () => nomDocument(d.compteur === 'eau' ? tr`Facture-eau` : tr`Facture-electricite`, `${d.kwh}${d.compteur === 'eau' ? 'm3' : 'kWh'}`, tr`du`, d.date.split('-').reverse().join('-'), d.destinataire.nom, d.numero)),
+    titre: tr`Facture ${d.numero}`,
     whatsapp: {
       telephone: d.destinataire.telephone,
-      message: messageFactureElectricite({
+      message: avecLangue(d.destinataire.langue, () => messageFactureElectricite({
         nom: d.destinataire.nom,
         numero: d.numero,
         kwh: d.kwh,
@@ -188,7 +189,7 @@ export async function preparerFactureElectricite(achatId: number): Promise<Docum
         indexCoupure: d.indexCoupure,
         proprietaire: d.emetteur.nom,
         compteur: d.compteur,
-      }),
+      })),
     },
   };
 }
@@ -198,7 +199,7 @@ export async function preparerExemple(quoi: 'loyer' | 'compteur', modele_recu: M
   const e = { ...(await emetteur(await getDatabase())), modele_recu, modele_electricite };
   const date = aujourdhui();
   const annee = Number(date.slice(0, 4));
-  const commun = { date, enregistreLe: new Date().toISOString(), mode: 'Espèces', emetteur: e, destinataire: { nom: 'Nom du locataire', telephone: null, logement: 'Chambre 1', maison: await nomMaison() } };
+  const commun = { date, enregistreLe: new Date().toISOString(), mode: tr`Espèces`, emetteur: e, destinataire: { langue: langueCourante(), nom: tr`Nom du locataire`, telephone: null, logement: 'Chambre 1', maison: await nomMaison() } };
   const html =
     quoi === 'loyer'
       ? htmlRecu(
@@ -212,7 +213,7 @@ export async function preparerExemple(quoi: 'loyer' | 'compteur', modele_recu: M
             soldeRestant: 0,
             annule: null,
           },
-          'EXEMPLE'
+          tr`EXEMPLE`
         )
       : htmlFactureElectricite({
           ...commun,
@@ -225,9 +226,9 @@ export async function preparerExemple(quoi: 'loyer' | 'compteur', modele_recu: M
           indexAchat: 229,
           indexCoupure: 234,
           annulee: false,
-          filigrane: 'EXEMPLE',
+          filigrane: tr`EXEMPLE`,
         });
-  return { html, nomFichier: 'Exemple-recu', titre: 'Exemple de reçu', largeurImage: quoi === 'loyer' ? LARGEUR_PAGE : largeurCompteur(modele_electricite) };
+  return { html, nomFichier: tr`Exemple-recu`, titre: tr`Exemple de reçu`, largeurImage: quoi === 'loyer' ? LARGEUR_PAGE : largeurCompteur(modele_electricite) };
 }
 
 /** Avis d'électricité (ou d'eau) : situation du compteur, date de coupure, ou somme due en cas de dépassement. */
@@ -235,9 +236,9 @@ export async function preparerAvisElectricite(contratId: number, dateLimite: str
   const d = await donneesAvisElectricite(await getDatabase(), contratId, aujourdhui(), dateLimite, compteur);
   return {
     html: htmlAvisElectricite(d),
-    nomFichier: nomDocument(compteur === 'eau' ? 'Avis-eau' : 'Avis-electricite', 'du', d.date.split('-').reverse().join('-'), d.destinataire.nom),
-    titre: `Avis ${COMPTEURS[compteur].de} — ${d.destinataire.nom}`,
-    whatsapp: { telephone: d.destinataire.telephone, message: messageAvisElectricite(d.avis, d.destinataire.nom, d.emetteur.nom) },
+    nomFichier: avecLangue(d.destinataire.langue, () => nomDocument(compteur === 'eau' ? tr`Avis-eau` : tr`Avis-electricite`, tr`du`, d.date.split('-').reverse().join('-'), d.destinataire.nom)),
+    titre: tr`Avis ${COMPTEURS[compteur].de} — ${d.destinataire.nom}`,
+    whatsapp: { telephone: d.destinataire.telephone, message: avecLangue(d.destinataire.langue, () => messageAvisElectricite(d.avis, d.destinataire.nom, d.emetteur.nom)) },
   };
 }
 
@@ -246,14 +247,14 @@ export async function preparerContrat(contratId: number, avecEtatDesLieux = true
   const db = await getDatabase();
   const d = await donneesContrat(db, contratId);
   const edl = await donneesEtatDesLieux(db, contratId, aujourdhui());
-  const annexe = avecEtatDesLieux && (edl.entree || edl.sortie) ? sectionEtatDesLieux(edl) : '';
+  const annexe = avecEtatDesLieux && (edl.entree || edl.sortie) ? sectionEtatDesLieux({ ...edl, langue: d.langue }) : '';
   return {
     html: htmlContrat(d, annexe),
-    nomFichier: `Contrat-bail-${d.locataire.nom}`,
-    titre: `Contrat de bail — ${d.locataire.nom}`,
+    nomFichier: avecLangue(d.langue, () => tr`Contrat-bail-${d.locataire.nom}`),
+    titre: tr`Contrat de bail — ${d.locataire.nom}`,
     whatsapp: {
       telephone: d.locataire.telephone,
-      message: messageContrat({ nom: d.locataire.nom, logement: d.logement, signe: !!d.bail.signe_le, proprietaire: d.bailleur.nom }),
+      message: avecLangue(d.locataire.langue, () => messageContrat({ nom: d.locataire.nom, logement: d.logement, signe: !!d.bail.signe_le, proprietaire: d.bailleur.nom })),
     },
   };
 }
@@ -267,16 +268,16 @@ export async function preparerEtatDesLieux(contratId: number): Promise<DocumentP
   );
   return {
     html: htmlEtatDesLieux(d),
-    nomFichier: `Etat-des-lieux-${d.locataire}`,
-    titre: `État des lieux — ${d.locataire}`,
+    nomFichier: avecLangue(d.langue, () => tr`Etat-des-lieux-${d.locataire}`),
+    titre: tr`État des lieux — ${d.locataire}`,
     whatsapp: {
       telephone: tel?.telephone ?? null,
-      message: messageEtatDesLieux({
+      message: avecLangue(d.langue, () => messageEtatDesLieux({
         nom: d.locataire,
         logement: d.logement,
         type: d.entree && d.sortie ? 'les deux' : d.sortie ? 'sortie' : 'entree',
         proprietaire: d.proprietaire,
-      }),
+      })),
     },
   };
 }
@@ -286,9 +287,9 @@ export async function exporterContratWord(contratId: number): Promise<void> {
   const d = await donneesContrat(await getDatabase(), contratId);
   await partagerFichierBinaire(
     contratDocx(d),
-    `Contrat-bail-${d.locataire.nom}.docx`,
+    `${avecLangue(d.langue, () => tr`Contrat-bail-${d.locataire.nom}`)}.docx`,
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'Contrat de bail (Word)'
+    tr`Contrat de bail (Word)`
   );
 }
 
@@ -297,9 +298,9 @@ export async function exporterEtatDesLieuxExcel(contratId: number | null): Promi
   const d = contratId === null ? null : await donneesEtatDesLieux(await getDatabase(), contratId, aujourdhui());
   await partagerFichierBinaire(
     etatDesLieuxXlsx(d),
-    `Etat-des-lieux-${d?.locataire ?? 'vide'}.xlsx`,
+    `${avecLangue(d ? d.langue : langueCourante(), () => tr`Etat-des-lieux-${d?.locataire ?? tr`vide`}`)}.xlsx`,
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'État des lieux (Excel)'
+    tr`État des lieux (Excel)`
   );
 }
 
@@ -314,7 +315,7 @@ export async function ouvrirDocumentSigne(contratId: number, type: TypeSigne): P
   const db = await getDatabase();
   const contenu = await lireContenuSigne(db, contratId, type);
   const d = await donneesContrat(db, contratId);
-  const titre = `${TITRES_SIGNES[type]} — ${d.locataire.nom}`;
+  const titre = `${tr(TITRES_SIGNES[type])} — ${d.locataire.nom}`;
   const nomFichier = titre.replace(' — ', ' ');
   if (contenu.format === 'pdf') {
     const octets = Uint8Array.from(atob(contenu.fichiers[0].split(',')[1]), (c) => c.charCodeAt(0));
@@ -328,7 +329,7 @@ export async function ouvrirDocumentSigne(contratId: number, type: TypeSigne): P
     titre,
     whatsapp: {
       telephone: d.locataire.telephone,
-      message: type === 'contrat' ? messageContrat({ ...infos, signe: true }) : messageEtatDesLieux({ ...infos, type }),
+      message: avecLangue(d.locataire.langue, () => type === 'contrat' ? messageContrat({ ...infos, signe: true }) : messageEtatDesLieux({ ...infos, type })),
     },
   };
 }
@@ -351,7 +352,7 @@ export function envoyerDocumentWhatsApp(
   application: string | null = null
 ): Promise<'pdf' | 'texte'> {
   const numero = numeroWhatsAppDocument(doc);
-  if (!numero || !doc.whatsapp) return Promise.reject(new Error('Aucun numéro WhatsApp valide pour ce locataire.'));
+  if (!numero || !doc.whatsapp) return Promise.reject(new Error(tr`Aucun numéro WhatsApp valide pour ce locataire.`));
   return envoyerPdfWhatsApp(doc.html, doc.nomFichier, numero, message, application);
 }
 export { applicationsWhatsApp };
@@ -359,7 +360,7 @@ export { applicationsWhatsApp };
 /** Ouvre la discussion WhatsApp du destinataire avec le message (sans le PDF). */
 export function ouvrirDiscussionDocument(doc: DocumentPdf, message = doc.whatsapp?.message ?? '', application: string | null = null): Promise<void> {
   const numero = numeroWhatsAppDocument(doc);
-  if (!numero) return Promise.reject(new Error('Aucun numéro WhatsApp valide pour ce locataire.'));
+  if (!numero) return Promise.reject(new Error(tr`Aucun numéro WhatsApp valide pour ce locataire.`));
   return ouvrirDiscussionWhatsApp(numero, message, application);
 }
 
@@ -367,13 +368,13 @@ export function ouvrirDiscussionDocument(doc: DocumentPdf, message = doc.whatsap
 export async function exporterLivre(periode: PeriodeLivre, format: 'pdf' | 'excel'): Promise<void> {
   const maison = await maisons.active();
   const livre = await donneesLivre(await getDatabase(), maison.nom, periode, aujourdhui());
-  const nom = `Livre-de-tenue-${maison.nom}-${periode.libelle}`;
-  if (format === 'pdf') await partagerPdf(htmlLivre(livre), nom, 'Livre de tenue');
+  const nom = tr`Livre-de-tenue-${maison.nom}-${periode.libelle}`;
+  if (format === 'pdf') await partagerPdf(htmlLivre(livre), nom, tr`Livre de tenue`);
   else
     await partagerFichierBinaire(
       xlsxLivre(livre),
       `${nom}.xlsx`,
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Livre de tenue (Excel)'
+      tr`Livre de tenue (Excel)`
     );
 }

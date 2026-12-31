@@ -11,6 +11,7 @@ import { texteMiseAJour } from '../domain/version';
 import { nouvelleVersion } from './miseAJour';
 import { ecrirePreferences, lirePreferences } from './preferences';
 import { synchroniserAutomatiquement } from './synchronisation';
+import { tr } from '../i18n';
 
 const TACHE = 'onile-verifier-mise-a-jour';
 const CANAL = 'mises-a-jour';
@@ -27,11 +28,11 @@ export function signalerMiseAJour(): Promise<void> {
       const preferences = await lirePreferences();
       if (preferences[CLE_NOTIFIEE] === v.version) return;
       await Notifications.setNotificationChannelAsync(CANAL, {
-        name: 'Mises à jour de l’application',
+        name: tr`Mises à jour de l’application`,
         importance: Notifications.AndroidImportance.HIGH,
       });
       await Notifications.scheduleNotificationAsync({
-        content: { title: `Onílé ${v.version} est disponible`, body: texteMiseAJour(v.notes), data: { ecran: 'Parametres' } },
+        content: { title: tr`Onílé ${v.version} est disponible`, body: texteMiseAJour(v.notes), data: { ecran: 'Parametres' } },
         trigger: { channelId: CANAL },
       });
       await ecrirePreferences({ ...preferences, [CLE_NOTIFIEE]: v.version });

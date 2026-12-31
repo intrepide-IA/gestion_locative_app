@@ -19,8 +19,9 @@ import { choisirFichierTexte } from '../../services/fichiers';
 import { choisirPdf, choisirPhotos, lirePdf, lirePhotos, PAGES_MAX } from '../../services/lectureContrat';
 import type { ContratReconnu } from '../../domain/miseEnFormeContrat';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
-const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
+const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`);
 
 type Modeles = Awaited<ReturnType<typeof listerModeles>>;
 
@@ -37,13 +38,13 @@ export function ModeleContratScreen({ onRetour }: { onRetour: () => void }) {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
-      <EnTete titre="Modèles de contrat" sousTitre="Choisissez, modifiez ou importez" />
+      <EnTete titre={tr`Modèles de contrat`} sousTitre={tr`Choisissez, modifiez ou importez`} />
       {donnees ? <Editeur initial={donnees} /> : <Chargement />}
     </SafeAreaView>
   );
 }
 
-const nomPropose = (m: ModeleContrat) => (m.integre ? `${m.nom}, ma version` : m.nom);
+const nomPropose = (m: ModeleContrat) => (m.integre ? tr`${m.nom}, ma version` : m.nom);
 
 function Editeur({ initial }: { initial: Modeles }) {
   const [{ modeles, parDefaut }, setListe] = useState(initial);
@@ -84,7 +85,7 @@ function Editeur({ initial }: { initial: Modeles }) {
   const choisir = async (valeur: string) => {
     const m = modeles.find((x) => x.nom === valeur);
     if (!m || valeur === choisi) return;
-    if (modifie && !(await confirmer('Abandonner vos modifications ?', 'Le texte en cours n’est pas enregistré.', 'Abandonner', true))) return;
+    if (modifie && !(await confirmer(tr`Abandonner vos modifications ?`, tr`Le texte en cours n’est pas enregistré.`, tr`Abandonner`, true))) return;
     ouvrir(m);
   };
 
@@ -98,26 +99,26 @@ function Editeur({ initial }: { initial: Modeles }) {
   /** Lit les photos ou le PDF, puis met le contrat reconnu dans l'éditeur (pas encore enregistré). */
   const lire = async (travail: () => Promise<ContratReconnu>) => {
     setChoixImport(false);
-    setLecture('Lecture du contrat…');
+    setLecture(tr`Lecture du contrat…`);
     try {
       const r = await travail();
       ouvrirImport(r.texte);
       setReconnu(r);
     } catch (error) {
-      informer('Lecture impossible', erreurTexte(error));
+      informer(tr`Lecture impossible`, erreurTexte(error));
     } finally {
       setLecture(null);
     }
   };
 
-  const suivrePages = (rang: number, total: number) => setLecture(`Lecture de la page ${rang} sur ${total}…`);
+  const suivrePages = (rang: number, total: number) => setLecture(tr`Lecture de la page ${rang} sur ${total}…`);
 
   const depuisPhotos = async () => {
     try {
       const uris = await choisirPhotos();
       if (uris) await lire(() => lirePhotos(uris, suivrePages));
     } catch (error) {
-      informer('Import impossible', erreurTexte(error));
+      informer(tr`Import impossible`, erreurTexte(error));
     }
   };
 
@@ -126,7 +127,7 @@ function Editeur({ initial }: { initial: Modeles }) {
       const uri = await choisirPdf();
       if (uri) await lire(() => lirePdf(uri));
     } catch (error) {
-      informer('Import impossible', erreurTexte(error));
+      informer(tr`Import impossible`, erreurTexte(error));
     }
   };
 
@@ -135,18 +136,18 @@ function Editeur({ initial }: { initial: Modeles }) {
     try {
       const f = await choisirFichierTexte();
       if (!f) return;
-      if (!f.contenu.trim()) return informer('Fichier vide', 'Ce fichier ne contient pas de texte.');
+      if (!f.contenu.trim()) return informer(tr`Fichier vide`, tr`Ce fichier ne contient pas de texte.`);
       if (/^\s*[{[<]|%PDF|PK\u0003\u0004/.test(f.contenu.slice(0, 10))) {
         return informer(
-          'Format non pris en charge',
-          'Choisissez un fichier texte (.txt). Depuis Word : Fichier → Enregistrer sous → Texte brut (.txt), ou copiez le texte et collez-le ici.'
+          tr`Format non pris en charge`,
+          tr`Choisissez un fichier texte (.txt). Depuis Word : Fichier → Enregistrer sous → Texte brut (.txt), ou copiez le texte et collez-le ici.`
         );
       }
       ouvrirImport(f.contenu.replace(/\r\n?/g, '\n'));
       setReconnu(null);
-      informer('Modèle importé', `« ${f.nom} » est chargé. Ajoutez les informations à remplir avec les boutons, puis enregistrez.`);
+      informer(tr`Modèle importé`, tr`« ${f.nom} » est chargé. Ajoutez les informations à remplir avec les boutons, puis enregistrez.`);
     } catch (error) {
-      informer('Import impossible', erreurTexte(error));
+      informer(tr`Import impossible`, erreurTexte(error));
     }
   };
 
@@ -159,7 +160,7 @@ function Editeur({ initial }: { initial: Modeles }) {
       setListe(liste);
       return liste;
     } catch (error) {
-      informer('Enregistrement impossible', erreurTexte(error));
+      informer(tr`Enregistrement impossible`, erreurTexte(error));
       return null;
     } finally {
       setEnCours(false);
@@ -172,13 +173,13 @@ function Editeur({ initial }: { initial: Modeles }) {
     setChoisi(nom.trim());
     setNom(nom.trim());
     setReconnu(null);
-    informer('Modèle enregistré', 'Choisissez-le dans le contrat d’un locataire, ou touchez « Utiliser par défaut ».');
+    informer(tr`Modèle enregistré`, tr`Choisissez-le dans le contrat d’un locataire, ou touchez « Utiliser par défaut ».`);
   };
 
   const utiliserParDefaut = () => agir((db) => enregistrerModeleContrat(db, courant!.texte));
 
   const supprimer = async () => {
-    if (!(await confirmer('Supprimer ce modèle ?', 'Les contrats qui l’utilisent déjà gardent leur texte.', 'Supprimer', true))) return;
+    if (!(await confirmer(tr`Supprimer ce modèle ?`, tr`Les contrats qui l’utilisent déjà gardent leur texte.`, tr`Supprimer`, true))) return;
     const liste = await agir((db) => supprimerModele(db, choisi));
     if (liste) ouvrir(liste.modeles.find((m) => m.nom === liste.parDefaut)!);
   };
@@ -186,42 +187,39 @@ function Editeur({ initial }: { initial: Modeles }) {
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
       <Choix
-        libelle="Modèle"
+        libelle={tr`Modèle`}
         options={[
-          ...modeles.map((m) => ({ valeur: m.nom, libelle: m.nom, detail: m.nom === parDefaut ? 'Par défaut' : undefined })),
-          ...(choisi === NOUVEAU ? [{ valeur: NOUVEAU, libelle: 'Nouveau modèle' }] : []),
+          ...modeles.map((m) => ({ valeur: m.nom, libelle: m.nom, detail: m.nom === parDefaut ? tr`Par défaut` : undefined })),
+          ...(choisi === NOUVEAU ? [{ valeur: NOUVEAU, libelle: tr`Nouveau modèle` }] : []),
         ]}
         valeur={choisi}
         onChange={choisir}
       />
 
       <Carte>
-        <Text className="text-ink font-semibold">Comment ça marche</Text>
+        <Text className="text-ink font-semibold">{tr`Comment ça marche`}</Text>
         <Text className="text-muted text-sm mt-1">
-          Écrivez ou collez votre contrat. Les informations entre doubles accolades, comme {'{{locataire_nom}}'}, sont remplies
-          automatiquement pour chaque locataire. Une ligne « # … » devient le titre, « Article … » un intertitre, « - … » une puce. Les
-          signatures et la photo de la pièce sont ajoutées à la fin.
+          {tr`Écrivez ou collez votre contrat. Les informations entre doubles accolades, comme ${'{{locataire_nom}}'}, sont remplies automatiquement pour chaque locataire. Une ligne « # … » devient le titre, « Article … » un intertitre, « - … » une puce. Les signatures et la photo de la pièce sont ajoutées à la fin.`}
         </Text>
         <Text className="text-muted text-sm mt-2">
-          Vous avez déjà un contrat papier ? Touchez « Importer » : photographiez-le ou choisissez un PDF, Onílé le transforme en
-          modèle à vérifier.
+          {tr`Vous avez déjà un contrat papier ? Touchez « Importer » : photographiez-le ou choisissez un PDF, Onílé le transforme en modèle à vérifier.`}
         </Text>
       </Carte>
 
       <View className="flex-row gap-3">
         <Bouton
-          titre="Importer"
+          titre={tr`Importer`}
           variante="secondaire"
           className="flex-1"
           icone={<FileUp size={18} color={colors.primary} />}
           onPress={() => setChoixImport(true)}
         />
         <Bouton
-          titre="Aperçu"
+          titre={tr`Aperçu`}
           variante="secondaire"
           className="flex-1"
           icone={<Eye size={18} color={colors.primary} />}
-          onPress={() => ouvrirApercu(async () => ({ html: htmlApercuModele(texte), nomFichier: 'Modele-contrat', titre: 'Aperçu du modèle' }))}
+          onPress={() => ouvrirApercu(async () => ({ html: htmlApercuModele(texte), nomFichier: 'Modele-contrat', titre: tr`Aperçu du modèle` }))}
         />
       </View>
 
@@ -234,30 +232,30 @@ function Editeur({ initial }: { initial: Modeles }) {
 
       {reconnu && !lecture ? (
         <View className="rounded-2xl p-4 bg-accent/15 border border-accent/40 gap-1">
-          <Text className="text-ink font-semibold">Contrat reconnu : relisez-le avant d’enregistrer</Text>
+          <Text className="text-ink font-semibold">{tr`Contrat reconnu : relisez-le avant d’enregistrer`}</Text>
           <Text className="text-ink text-sm">
             {reconnu.variables
-              ? `${reconnu.variables} information(s) placée(s) automatiquement (noms, loyer, caution…). `
+              ? tr`${reconnu.variables} information(s) placée(s) automatiquement (noms, loyer, caution…). `
               : ''}
             {reconnu.aCompleter
-              ? `${reconnu.aCompleter} espace(s) à compléter, marqué(s) « …… » : placez le curseur dessus et touchez l’information qui convient.`
-              : 'Ajoutez les informations à remplir avec les boutons ci-dessous.'}
+              ? tr`${reconnu.aCompleter} espace(s) à compléter, marqué(s) « …… » : placez le curseur dessus et touchez l’information qui convient.`
+              : tr`Ajoutez les informations à remplir avec les boutons ci-dessous.`}
           </Text>
           <Text className="text-muted text-xs">
-            La lecture peut confondre quelques lettres. Les titres, articles, paragraphes et puces sont remis en forme ; utilisez « Aperçu » pour voir le résultat.
+            {tr`La lecture peut confondre quelques lettres. Les titres, articles, paragraphes et puces sont remis en forme ; utilisez « Aperçu » pour voir le résultat.`}
           </Text>
         </View>
       ) : null}
 
       <View>
-        <Text className="text-sm font-medium text-ink mb-1.5">Insérer une information (à l’endroit du curseur)</Text>
+        <Text className="text-sm font-medium text-ink mb-1.5">{tr`Insérer une information (à l’endroit du curseur)`}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
           {VARIABLES_MODELE.map((v) => (
             <Pressable
               key={v.cle}
               onPress={() => inserer(v.cle)}
               accessibilityRole="button"
-              accessibilityLabel={`Insérer : ${v.libelle}`}
+              accessibilityLabel={tr`Insérer : ${v.libelle}`}
               className="px-3 py-2 rounded-full bg-primary/10 border border-primary/20"
             >
               <Text className="text-primary text-sm font-medium">{v.libelle}</Text>
@@ -279,44 +277,42 @@ function Editeur({ initial }: { initial: Modeles }) {
         autoCorrect={false}
         className="bg-white border border-border rounded-2xl px-4 py-3 text-ink"
         style={{ minHeight: 420, fontSize: 14, lineHeight: 21, fontFamily: 'Inter' }}
-        accessibilityLabel="Texte du modèle de contrat"
+        accessibilityLabel={tr`Texte du modèle de contrat`}
       />
 
       {inconnues.length ? (
         <View className="rounded-xl p-3 bg-danger/10">
           <Text className="text-danger text-sm">
-            Informations inconnues (fautes de frappe ?) : {inconnues.map((v) => `{{${v}}}`).join(', ')}. Utilisez les boutons ci-dessus pour les
-            insérer correctement.
+            {tr`Informations inconnues (fautes de frappe ?) : ${inconnues.map((v) => `{{${v}}}`).join(', ')}. Utilisez les boutons ci-dessus pour les insérer correctement.`}
           </Text>
         </View>
       ) : null}
 
-      <Champ libelle="Nom du modèle" obligatoire value={nom} onChangeText={setNom} maxLength={60} placeholder="Ex. Bail boutique" />
-      <Bouton titre={courant?.integre ? 'Enregistrer ma version' : 'Enregistrer ce modèle'} icone={<Save size={18} color={colors.white} />} onPress={enregistrer} chargement={enCours} />
+      <Champ libelle={tr`Nom du modèle`} obligatoire value={nom} onChangeText={setNom} maxLength={60} placeholder={tr`Ex. Bail boutique`} />
+      <Bouton titre={courant?.integre ? tr`Enregistrer ma version` : tr`Enregistrer ce modèle`} icone={<Save size={18} color={colors.white} />} onPress={enregistrer} chargement={enCours} />
       {courant && !modifie && choisi !== parDefaut ? (
-        <Bouton titre="Utiliser par défaut" variante="secondaire" icone={<Check size={18} color={colors.primary} />} onPress={utiliserParDefaut} desactive={enCours} />
+        <Bouton titre={tr`Utiliser par défaut`} variante="secondaire" icone={<Check size={18} color={colors.primary} />} onPress={utiliserParDefaut} desactive={enCours} />
       ) : null}
       {courant && !courant.integre ? (
-        <Bouton titre="Supprimer ce modèle" variante="discret" icone={<Trash2 size={18} color={colors.primary} />} onPress={supprimer} desactive={enCours} />
+        <Bouton titre={tr`Supprimer ce modèle`} variante="discret" icone={<Trash2 size={18} color={colors.primary} />} onPress={supprimer} desactive={enCours} />
       ) : null}
 
-      <Feuille ouverte={choixImport} onFermer={() => setChoixImport(false)} titre="Importer mon contrat">
+      <Feuille ouverte={choixImport} onFermer={() => setChoixImport(false)} titre={tr`Importer mon contrat`}>
         <Text className="text-muted">
-          Onílé lit votre contrat et le transforme en modèle numérique : titres, articles, paragraphes. C’est un
-          nouveau modèle : les autres ne changent pas. Rien n’est enregistré avant que vous touchiez « Enregistrer ».
+          {tr`Onílé lit votre contrat et le transforme en modèle numérique : titres, articles, paragraphes. C’est un nouveau modèle : les autres ne changent pas. Rien n’est enregistré avant que vous touchiez « Enregistrer ».`}
         </Text>
         <ChoixImport
           icone={<Camera size={20} color={colors.primary} />}
-          titre="Photographier le contrat papier"
-          detail={`Une photo par page, jusqu’à ${PAGES_MAX} pages`}
+          titre={tr`Photographier le contrat papier`}
+          detail={tr`Une photo par page, jusqu’à ${PAGES_MAX} pages`}
           onPress={() => {
             setChoixImport(false);
             setCamera(true);
           }}
         />
-        <ChoixImport icone={<Images size={20} color={colors.primary} />} titre="Choisir des photos" detail="Photos déjà prises, dans l’ordre des pages" onPress={depuisPhotos} />
-        <ChoixImport icone={<FileText size={20} color={colors.primary} />} titre="Importer un PDF" detail="Contrat scanné ou enregistré en PDF" onPress={depuisPdf} />
-        <ChoixImport icone={<ScanText size={20} color={colors.primary} />} titre="Importer un fichier texte (.txt)" detail="Depuis Word : Enregistrer sous → Texte brut" onPress={importer} />
+        <ChoixImport icone={<Images size={20} color={colors.primary} />} titre={tr`Choisir des photos`} detail={tr`Photos déjà prises, dans l’ordre des pages`} onPress={depuisPhotos} />
+        <ChoixImport icone={<FileText size={20} color={colors.primary} />} titre={tr`Importer un PDF`} detail={tr`Contrat scanné ou enregistré en PDF`} onPress={depuisPdf} />
+        <ChoixImport icone={<ScanText size={20} color={colors.primary} />} titre={tr`Importer un fichier texte (.txt)`} detail={tr`Depuis Word : Enregistrer sous → Texte brut`} onPress={importer} />
       </Feuille>
 
       <PhotosDocument

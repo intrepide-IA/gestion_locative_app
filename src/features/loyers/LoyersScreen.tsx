@@ -49,6 +49,7 @@ import {
 import { colors } from '../../theme/colors';
 import { PaiementForm } from './PaiementForm';
 import { synchroniserNotifications } from '../../services/notifications';
+import { tr } from '../../i18n';
 
 type Filtre = 'toutes' | 'retard' | 'attente' | 'partielles' | 'payees';
 
@@ -58,7 +59,7 @@ export function tonStatut(e: Pick<EcheanceDetaillee, 'statut' | 'enRetard'>): 's
 }
 
 export function libelleStatut(e: Pick<EcheanceDetaillee, 'statut' | 'enRetard'>): string {
-  return e.statut === 'partielle' && e.enRetard ? 'Partielle · en retard' : LIBELLES_STATUT[e.statut];
+  return e.statut === 'partielle' && e.enRetard ? tr`Partielle · en retard` : LIBELLES_STATUT[e.statut];
 }
 
 interface DonneesMois {
@@ -126,15 +127,15 @@ export function LoyersScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       <EnTete
         outils={<OutilsEnTete />}
-        titre="Loyers"
+        titre={tr`Loyers`}
         droite={
           <Cible id="loyers.mois">
           <View className="flex-row items-center bg-white rounded-full">
-            <Pressable onPress={() => decaler(-1)} accessibilityLabel="Mois précédent" className="p-2">
+            <Pressable onPress={() => decaler(-1)} accessibilityLabel={tr`Mois précédent`} className="p-2">
               <ChevronLeft size={18} color={colors.ink} />
             </Pressable>
             <Text className="text-sm font-semibold text-ink capitalize">{titreMois}</Text>
-            <Pressable onPress={() => decaler(1)} accessibilityLabel="Mois suivant" className="p-2">
+            <Pressable onPress={() => decaler(1)} accessibilityLabel={tr`Mois suivant`} className="p-2">
               <ChevronRight size={18} color={colors.ink} />
             </Pressable>
           </View>
@@ -151,11 +152,11 @@ export function LoyersScreen() {
             <View className="bg-primary rounded-3xl p-5">
               <View className="flex-row justify-between gap-4">
                 <View className="flex-1">
-                  <Text className="text-white/80 text-sm">Loyers attendus</Text>
+                  <Text className="text-white/80 text-sm">{tr`Loyers attendus`}</Text>
                   <Text className="text-white text-xl font-bold">{formatFCFA(synthese.attendu)}</Text>
                 </View>
                 <View className="flex-1 items-end">
-                  <Text className="text-white/80 text-sm">Réglés</Text>
+                  <Text className="text-white/80 text-sm">{tr`Réglés`}</Text>
                   <Text className="text-white text-xl font-bold">{formatFCFA(synthese.regle)}</Text>
                 </View>
               </View>
@@ -163,17 +164,17 @@ export function LoyersScreen() {
                 <View className="h-full bg-accent rounded-full" style={{ width: `${taux}%` }} />
               </View>
               <View className="flex-row justify-between mt-3">
-                <Text className="text-white/90">Reste à percevoir</Text>
+                <Text className="text-white/90">{tr`Reste à percevoir`}</Text>
                 <Text className="text-accent font-bold">{formatFCFA(synthese.reste)}</Text>
               </View>
               <View className="flex-row justify-between mt-1">
-                <Text className="text-white/70 text-sm">Encaissé ce mois (tous loyers)</Text>
+                <Text className="text-white/70 text-sm">{tr`Encaissé ce mois (tous loyers)`}</Text>
                 <Text className="text-white/90 text-sm font-semibold">{formatFCFA(synthese.encaisse)}</Text>
               </View>
             </View>
             <Cible id="loyers.rapport">
             <Bouton
-              titre="Rapport du mois"
+              titre={tr`Rapport du mois`}
               icone={<FileText size={18} color={colors.primary} />}
               variante="secondaire"
               onPress={() => ouvrirApercu(() => preparerRapportMensuel(periode.annee, periode.mois))}
@@ -181,7 +182,7 @@ export function LoyersScreen() {
             </Cible>
             {previsions.length ? (
               <View className="gap-2">
-                <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Mois à venir</Text>
+                <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">{tr`Mois à venir`}</Text>
                 {previsions.map((p) => (
                   <Carte
                     key={p.locataire_id}
@@ -193,16 +194,16 @@ export function LoyersScreen() {
                           {p.locataire_nom}
                         </Text>
                         <Text className="text-sm text-muted">
-                          {p.logement_reference} · échéance le {formatDate(p.date)}
+                          {tr`${p.logement_reference} · échéance le ${formatDate(p.date)}`}
                         </Text>
                       </View>
                       <View className="items-end">
                         <Badge
-                          libelle={p.statut === 'avance' ? 'Payé' : p.statut === 'partielle' ? 'Partiel' : 'À venir'}
+                          libelle={p.statut === 'avance' ? tr`Payé` : p.statut === 'partielle' ? tr`Partiel` : tr`À venir`}
                           ton={p.statut === 'avance' ? 'succes' : p.statut === 'partielle' ? 'attention' : 'neutre'}
                         />
                         <Text className="text-sm font-semibold text-ink mt-1.5">
-                          {p.statut === 'avance' ? formatFCFA(p.montant) : `Reste ${formatFCFA(p.montant - p.regle)}`}
+                          {p.statut === 'avance' ? formatFCFA(p.montant) : tr`Reste ${formatFCFA(p.montant - p.regle)}`}
                         </Text>
                       </View>
                     </View>
@@ -214,11 +215,11 @@ export function LoyersScreen() {
               <View className="-mx-5">
                 <Filtres
                   options={[
-                    { valeur: 'toutes', libelle: `Toutes (${echeances.length})` },
-                    { valeur: 'retard', libelle: `En retard (${synthese.enRetard})` },
-                    { valeur: 'attente', libelle: 'En attente' },
-                    { valeur: 'partielles', libelle: 'Partielles' },
-                    { valeur: 'payees', libelle: 'Payées' },
+                    { valeur: 'toutes', libelle: tr`Toutes (${echeances.length})` },
+                    { valeur: 'retard', libelle: tr`En retard (${synthese.enRetard})` },
+                    { valeur: 'attente', libelle: tr`En attente` },
+                    { valeur: 'partielles', libelle: tr`Partielles` },
+                    { valeur: 'payees', libelle: tr`Payées` },
                   ]}
                   valeur={filtre}
                   onChange={setFiltre}
@@ -235,11 +236,11 @@ export function LoyersScreen() {
           ) : previsions.length ? null : echeances.length === 0 ? (
             <EtatVide
               icone={<Receipt size={30} color={colors.primary} />}
-              titre="Aucune échéance ce mois-ci"
-              message="Les échéances sont créées automatiquement pour chaque contrat actif."
+              titre={tr`Aucune échéance ce mois-ci`}
+              message={tr`Les échéances sont créées automatiquement pour chaque contrat actif.`}
             />
           ) : (
-            <Text className="text-muted text-center py-10">Aucune échéance ne correspond.</Text>
+            <Text className="text-muted text-center py-10">{tr`Aucune échéance ne correspond.`}</Text>
           )
         }
         renderItem={({ item, index }) => (
@@ -251,13 +252,13 @@ export function LoyersScreen() {
                   {item.locataire_nom}
                 </Text>
                 <Text className="text-sm text-muted">
-                  {item.logement_reference} · échéance le {formatDate(item.date_echeance)}
+                  {tr`${item.logement_reference} · échéance le ${formatDate(item.date_echeance)}`}
                 </Text>
               </View>
               <View className="items-end">
                 <Badge libelle={libelleStatut(item)} ton={tonStatut(item)} />
                 <Text className="text-sm font-semibold text-ink mt-1.5">
-                  {item.reste > 0 ? `Reste ${formatFCFA(item.reste)}` : formatFCFA(item.montant_du)}
+                  {item.reste > 0 ? tr`Reste ${formatFCFA(item.reste)}` : formatFCFA(item.montant_du)}
                 </Text>
               </View>
             </View>
@@ -266,7 +267,7 @@ export function LoyersScreen() {
         )}
       />
 
-      <Feuille ouverte={selection !== null} onFermer={() => setSelection(null)} titre="Échéance">
+      <Feuille ouverte={selection !== null} onFermer={() => setSelection(null)} titre={tr`Échéance`}>
         {selection !== null ? (
           <DetailEcheance
             echeanceId={selection}
@@ -318,7 +319,7 @@ function DetailEcheance({
   const { echeance, paiements, factures, charges } = donnees;
 
   if (chargement && !echeance) return <Chargement />;
-  if (!echeance) return <Text className="text-muted text-center py-8">Échéance introuvable.</Text>;
+  if (!echeance) return <Text className="text-muted text-center py-8">{tr`Échéance introuvable.`}</Text>;
 
   return (
     <>
@@ -333,30 +334,30 @@ function DetailEcheance({
       </View>
 
       <Carte>
-        <LigneInfo libelle="Loyer" valeur={formatFCFA(echeance.loyer)} />
+        <LigneInfo libelle={tr`Loyer`} valeur={formatFCFA(echeance.loyer)} />
         {charges.map((c) => (
           <LigneInfo key={c.libelle} libelle={c.libelle} valeur={formatFCFA(c.montant)} />
         ))}
-        <LigneInfo libelle="Total dû" valeur={formatFCFA(echeance.montant_du)} />
-        <LigneInfo libelle="Déjà réglé" valeur={formatFCFA(echeance.paye)} />
-        <LigneInfo libelle="Reste" valeur={<Text className="font-bold text-ink">{formatFCFA(echeance.reste)}</Text>} />
-        <LigneInfo libelle="Échéance" valeur={formatDate(echeance.date_echeance)} />
+        <LigneInfo libelle={tr`Total dû`} valeur={formatFCFA(echeance.montant_du)} />
+        <LigneInfo libelle={tr`Déjà réglé`} valeur={formatFCFA(echeance.paye)} />
+        <LigneInfo libelle={tr`Reste`} valeur={<Text className="font-bold text-ink">{formatFCFA(echeance.reste)}</Text>} />
+        <LigneInfo libelle={tr`Échéance`} valeur={formatDate(echeance.date_echeance)} />
       </Carte>
 
       {factures.length ? (
         <Carte>
-          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Factures</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Factures`}</Text>
           {factures.map((f) => (
             <View key={f.numero} className="py-2 border-b border-border">
               <View className="flex-row items-center justify-between">
                 <Text className={`font-semibold ${f.statut === 'annulee' ? 'text-muted line-through' : 'text-ink'}`}>{f.numero}</Text>
-                <Badge libelle={f.statut === 'annulee' ? 'Annulée' : 'Émise'} ton={f.statut === 'annulee' ? 'erreur' : 'succes'} />
+                <Badge libelle={f.statut === 'annulee' ? tr`Annulée` : tr`Émise`} ton={f.statut === 'annulee' ? 'erreur' : 'succes'} />
               </View>
-              <Text className="text-xs text-muted">Émise le {formatDateHeure(f.cree_le)}</Text>
-              {f.statut === 'annulee' && f.motif_annulation ? <Text className="text-xs text-danger">Motif : {f.motif_annulation}</Text> : null}
+              <Text className="text-xs text-muted">{tr`Émise le ${formatDateHeure(f.cree_le)}`}</Text>
+              {f.statut === 'annulee' && f.motif_annulation ? <Text className="text-xs text-danger">{tr`Motif : ${f.motif_annulation}`}</Text> : null}
               {f.statut === 'emise' ? (
                 <Pressable onPress={() => setFactureAAnnuler(f.numero)} accessibilityRole="button" className="mt-1 self-start">
-                  <Text className="text-danger text-sm font-medium">Annuler cette facture</Text>
+                  <Text className="text-danger text-sm font-medium">{tr`Annuler cette facture`}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -366,13 +367,13 @@ function DetailEcheance({
 
       {echeance.reste > 0 ? (
         <Bouton
-          titre="Encaisser un paiement"
+          titre={tr`Encaisser un paiement`}
           icone={<Wallet size={18} color={colors.white} />}
           onPress={() => onEncaisser(echeance)}
         />
       ) : null}
       <Bouton
-        titre={echeance.facture_numero ? 'Voir la facture' : factures.length ? 'Émettre une nouvelle facture' : 'Émettre la facture'}
+        titre={echeance.facture_numero ? tr`Voir la facture` : factures.length ? tr`Émettre une nouvelle facture` : tr`Émettre la facture`}
         variante="secondaire"
         icone={<FileText size={18} color={colors.primary} />}
         onPress={() =>
@@ -385,8 +386,8 @@ function DetailEcheance({
         }
       />
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Paiements affectés</Text>
-      {paiements.length === 0 ? <Text className="text-muted">Aucun paiement pour cette échéance.</Text> : null}
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Paiements affectés`}</Text>
+      {paiements.length === 0 ? <Text className="text-muted">{tr`Aucun paiement pour cette échéance.`}</Text> : null}
       {paiements.map((p) => (
         <Carte key={p.id}>
           <View className="flex-row justify-between items-start">
@@ -398,20 +399,20 @@ function DetailEcheance({
                 {formatDate(p.date_paiement)} à {formatHeure(p.cree_le)} · {LIBELLES_MODE[p.mode]}
                 {p.recu_numero ? ` · ${p.recu_numero}` : ''}
               </Text>
-              {p.annule_le ? <Text className="text-danger text-xs mt-1">Annulé : {p.motif_annulation}</Text> : null}
+              {p.annule_le ? <Text className="text-danger text-xs mt-1">{tr`Annulé : ${p.motif_annulation}`}</Text> : null}
             </View>
-            {p.annule_le ? <Badge libelle="Annulé" ton="neutre" /> : null}
+            {p.annule_le ? <Badge libelle={tr`Annulé`} ton="neutre" /> : null}
           </View>
           <View className="flex-row gap-2 mt-3">
             <Bouton
-              titre="Reçu"
+              titre={tr`Reçu`}
               variante="secondaire"
               className="flex-1 py-2.5"
               onPress={() => ouvrirApercu(() => preparerRecu(p.id))}
             />
             {!p.annule_le ? (
               <Bouton
-                titre="Annuler"
+                titre={tr`Annuler`}
                 variante="danger"
                 className="flex-1 py-2.5"
                 onPress={() => setAAnnuler(p.id)}
@@ -422,9 +423,9 @@ function DetailEcheance({
       ))}
       <DemandeMotif
         ouverte={factureAAnnuler !== null}
-        titre="Annuler la facture"
-        explication="La facture reste dans l’historique avec le statut « Annulée » et son motif ; son numéro n’est jamais réutilisé. Le loyer reste dû : vous pourrez émettre une nouvelle facture."
-        libelleAction="Annuler la facture"
+        titre={tr`Annuler la facture`}
+        explication={tr`La facture reste dans l’historique avec le statut « Annulée » et son motif ; son numéro n’est jamais réutilisé. Le loyer reste dû : vous pourrez émettre une nouvelle facture.`}
+        libelleAction={tr`Annuler la facture`}
         onFermer={() => setFactureAAnnuler(null)}
         onValider={async (motif) => {
           await annulerFacture(await getDatabase(), factureAAnnuler!, motif);
@@ -435,9 +436,9 @@ function DetailEcheance({
       />
       <DemandeMotif
         ouverte={aAnnuler !== null}
-        titre="Annuler ce paiement"
-        explication="Le paiement restera visible dans l’historique, marqué « annulé », et ne comptera plus dans les règlements ni dans la trésorerie. Son reçu garde son numéro."
-        libelleAction="Annuler le paiement"
+        titre={tr`Annuler ce paiement`}
+        explication={tr`Le paiement restera visible dans l’historique, marqué « annulé », et ne comptera plus dans les règlements ni dans la trésorerie. Son reçu garde son numéro.`}
+        libelleAction={tr`Annuler le paiement`}
         onFermer={() => setAAnnuler(null)}
         onValider={async (motif) => {
           await annulerPaiement(await getDatabase(), aAnnuler!, motif);

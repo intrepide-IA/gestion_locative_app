@@ -3,6 +3,8 @@
  * (occupants, échéances, paiements), situations irrégulières, électricité et finances.
  * Sert au PDF (livre relié) et au classeur Excel.
  */
+import { tr } from '../i18n';
+import { formatIndex } from '../domain/compteurs';
 import type { SqlDatabase } from '../db/types';
 import { libelleType, type TypeLogement } from './logementRepository';
 import { situationsDesContrats } from '../domain/rappels';
@@ -151,10 +153,10 @@ export async function periodesLivre(db: SqlDatabase, jour: string): Promise<Peri
   );
   const ilYaUnAn = `${annee - 1}-${jour.slice(5, 7)}-01`;
   return [
-    { debut: `${annee}-01-01`, fin: jour, libelle: `Année ${annee}` },
-    { debut: `${annee - 1}-01-01`, fin: `${annee - 1}-12-31`, libelle: `Année ${annee - 1}` },
-    { debut: ilYaUnAn, fin: jour, libelle: '12 derniers mois' },
-    { debut: premier?.d ?? `${annee}-01-01`, fin: jour, libelle: 'Depuis le début' },
+    { debut: `${annee}-01-01`, fin: jour, libelle: tr`Année ${annee}` },
+    { debut: `${annee - 1}-01-01`, fin: `${annee - 1}-12-31`, libelle: tr`Année ${annee - 1}` },
+    { debut: ilYaUnAn, fin: jour, libelle: tr`12 derniers mois` },
+    { debut: premier?.d ?? `${annee}-01-01`, fin: jour, libelle: tr`Depuis le début` },
   ];
 }
 
@@ -274,7 +276,7 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
         chambre,
         locataire: occupant.nom,
         nature: 'Loyer impayé',
-        detail: `Retard de ${s.loyer.joursRetard} jour(s)`,
+        detail: tr`Retard de ${s.loyer.joursRetard} jour(s)`,
         montant: s.loyer.enRetard,
       });
     }
@@ -284,7 +286,7 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
         chambre: st?.logement_reference ?? chambre,
         locataire: st?.locataire_nom ?? occupant?.nom ?? '',
         nature: s.electricite.etat === 'deficit' ? 'Électricité consommée non payée' : 'Crédit d’électricité épuisé',
-        detail: `${String(Math.round(s.electricite.stock * 10) / 10).replace('.', ',')} kWh`,
+        detail: `${formatIndex(Math.round(s.electricite.stock * 10) / 10)} kWh`,
         montant: s.electricite.montantDu,
       });
     }

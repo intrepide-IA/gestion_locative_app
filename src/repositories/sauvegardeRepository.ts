@@ -9,6 +9,7 @@ import { PARAMETRES_NON_COPIES } from '../db/maisons';
 import type { SqlDatabase, SqlValue } from '../db/types';
 import { FIGER_MODELES_SIGNES, SCHEMA_VERSION } from '../db/schema';
 import { ErreurMetier } from '../domain/erreurs';
+import { tr } from '../i18n';
 
 export const FORMAT_SAUVEGARDE = 'onile-sauvegarde';
 export const VERSION_FORMAT = 1;
@@ -80,27 +81,27 @@ const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 /** Vérifie la structure d'une sauvegarde lue dans un fichier ; lève une ErreurMetier explicite sinon. */
 export async function validerSauvegarde(db: SqlDatabase, brut: unknown): Promise<{ sauvegarde: Sauvegarde; resume: ResumeSauvegarde }> {
-  if (!estObjet(brut) || brut.format !== FORMAT_SAUVEGARDE) throw new ErreurMetier('Ce fichier n’est pas une sauvegarde Onílé.');
-  if (brut.version !== VERSION_FORMAT) throw new ErreurMetier('Version de sauvegarde non prise en charge.');
+  if (!estObjet(brut) || brut.format !== FORMAT_SAUVEGARDE) throw new ErreurMetier(tr`Ce fichier n’est pas une sauvegarde Onílé.`);
+  if (brut.version !== VERSION_FORMAT) throw new ErreurMetier(tr`Version de sauvegarde non prise en charge.`);
   // Une sauvegarde d'une version antérieure reste restaurable : les tables apparues depuis sont vides.
   if (typeof brut.schema !== 'number' || brut.schema < 1 || brut.schema > SCHEMA_VERSION) {
-    throw new ErreurMetier(`Sauvegarde créée avec une autre version de l’application (données v${String(brut.schema)}, application v${SCHEMA_VERSION}).`);
+    throw new ErreurMetier(tr`Sauvegarde créée avec une autre version de l’application (données v${String(brut.schema)}, application v${SCHEMA_VERSION}).`);
   }
-  if (typeof brut.exportee_le !== 'string' || !estObjet(brut.tables)) throw new ErreurMetier('Sauvegarde incomplète.');
+  if (typeof brut.exportee_le !== 'string' || !estObjet(brut.tables)) throw new ErreurMetier(tr`Sauvegarde incomplète.`);
   for (const nom of Object.keys(brut.tables)) {
-    if (!(TABLES_SAUVEGARDEES as readonly string[]).includes(nom)) throw new ErreurMetier(`Table inconnue dans la sauvegarde : ${nom}.`);
+    if (!(TABLES_SAUVEGARDEES as readonly string[]).includes(nom)) throw new ErreurMetier(tr`Table inconnue dans la sauvegarde : ${nom}.`);
   }
   for (const t of TABLES_SAUVEGARDEES) {
     if (brut.tables[t] === undefined && (brut.schema as number) < SCHEMA_VERSION) brut.tables[t] = [];
     const lignes = brut.tables[t];
-    if (!Array.isArray(lignes)) throw new ErreurMetier(`Table manquante dans la sauvegarde : ${t}.`);
+    if (!Array.isArray(lignes)) throw new ErreurMetier(tr`Table manquante dans la sauvegarde : ${t}.`);
     const autorisees = new Set(await colonnes(db, t));
     for (const ligne of lignes) {
-      if (!estObjet(ligne)) throw new ErreurMetier(`Ligne invalide dans ${t}.`);
+      if (!estObjet(ligne)) throw new ErreurMetier(tr`Ligne invalide dans ${t}.`);
       for (const [col, valeur] of Object.entries(ligne)) {
-        if (!autorisees.has(col)) throw new ErreurMetier(`Colonne inconnue dans ${t} : ${col}.`);
+        if (!autorisees.has(col)) throw new ErreurMetier(tr`Colonne inconnue dans ${t} : ${col}.`);
         if (valeur !== null && typeof valeur !== 'string' && typeof valeur !== 'number') {
-          throw new ErreurMetier(`Valeur invalide dans ${t}.${col}.`);
+          throw new ErreurMetier(tr`Valeur invalide dans ${t}.${col}.`);
         }
       }
     }
@@ -146,7 +147,7 @@ export async function restaurerSauvegarde(db: SqlDatabase, brut: unknown): Promi
     // Avant la v11, un contrat signé ne gardait pas son modèle : on le fige comme le fait la migration.
     if (sauvegarde.schema < 11) await tx.run(FIGER_MODELES_SIGNES);
     const incoherences = await tx.all('PRAGMA foreign_key_check');
-    if (incoherences.length) throw new ErreurMetier('Sauvegarde incohérente (références manquantes) : restauration annulée.');
+    if (incoherences.length) throw new ErreurMetier(tr`Sauvegarde incohérente (références manquantes) : restauration annulée.`);
   });
   return resume;
 }

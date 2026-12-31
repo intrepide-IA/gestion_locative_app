@@ -10,6 +10,7 @@ import * as Sharing from 'expo-sharing';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 import type { Zone } from '../domain/photo';
+import { tr } from '../i18n';
 
 export { zonePhoto, type Zone } from '../domain/photo';
 
@@ -26,7 +27,7 @@ export async function reduireImage(uri: string, options: OptionsImage): Promise<
     format: options.format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG,
     base64: true,
   });
-  if (!reduite.base64) throw new Error('Image illisible.');
+  if (!reduite.base64) throw new Error(tr`Image illisible.`);
   return `data:image/${options.format};base64,${reduite.base64}`;
 }
 
@@ -43,14 +44,14 @@ export async function recadrerImage(uri: string, zone: Zone, options: OptionsIma
     [{ crop: { originX: zone.x, originY: zone.y, width: zone.largeur, height: zone.hauteur } }, { resize: { width: Math.min(options.largeur, zone.largeur) } }],
     { compress: 0.8, format: options.format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG, base64: true }
   );
-  if (!r.base64) throw new Error('Image illisible.');
+  if (!r.base64) throw new Error(tr`Image illisible.`);
   return `data:image/${options.format};base64,${r.base64}`;
 }
 
 /** Partage (ou enregistre) une image seule : WhatsApp, Drive, Galerie… */
 export async function partagerImage(image: string, nomFichier: string): Promise<void> {
   const m = image.match(/^data:(image\/(png|jpeg));base64,(.+)$/);
-  if (!m) throw new Error('Image invalide.');
+  if (!m) throw new Error(tr`Image invalide.`);
   if (Platform.OS === 'web') {
     const a = document.createElement('a');
     a.href = image;
@@ -60,8 +61,8 @@ export async function partagerImage(image: string, nomFichier: string): Promise<
   }
   const chemin = `${FileSystem.cacheDirectory}${nomFichier.replace(/[^\w.-]+/g, '-')}-${Date.now()}.${m[2] === 'png' ? 'png' : 'jpg'}`;
   await FileSystem.writeAsStringAsync(chemin, m[3], { encoding: FileSystem.EncodingType.Base64 });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Le partage n’est pas disponible sur cet appareil.');
-  await Sharing.shareAsync(chemin, { mimeType: m[1], dialogTitle: 'Enregistrer ou partager la photo' });
+  if (!(await Sharing.isAvailableAsync())) throw new Error(tr`Le partage n’est pas disponible sur cet appareil.`);
+  await Sharing.shareAsync(chemin, { mimeType: m[1], dialogTitle: tr`Enregistrer ou partager la photo` });
 }
 
 /**
@@ -75,7 +76,7 @@ export async function preparerPhotoCompteur(uri: string, zone: Zone | null): Pro
     format: SaveFormat.JPEG,
   });
   const preuve = await manipulateAsync(nette.uri, [{ resize: { width: 640 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
-  if (!preuve.base64) throw new Error('Image illisible.');
+  if (!preuve.base64) throw new Error(tr`Image illisible.`);
   return { fichier: nette.uri, preuve: `data:image/jpeg;base64,${preuve.base64}` };
 }
 
@@ -92,7 +93,7 @@ export async function cadrerPourLecture(uri: string, zone: Zone | null): Promise
 /** Petite photo « data: » gardée avec le relevé comme preuve. */
 export async function preuveCompteur(fichier: string): Promise<string> {
   const r = await manipulateAsync(fichier, [{ resize: { width: 640 } }], { compress: 0.6, format: SaveFormat.JPEG, base64: true });
-  if (!r.base64) throw new Error('Image illisible.');
+  if (!r.base64) throw new Error(tr`Image illisible.`);
   return `data:image/jpeg;base64,${r.base64}`;
 }
 

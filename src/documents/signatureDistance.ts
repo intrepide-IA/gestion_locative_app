@@ -34,16 +34,19 @@ export async function preparerEnvoi(db: SqlDatabase, contratId: number) {
   );
   return {
     document: {
-      html: htmlContrat({ ...d, bail }, entree ? sectionEtatDesLieux({ ...edl, entree, sortie: null }) : ''),
+      html: htmlContrat({ ...d, bail }, entree ? sectionEtatDesLieux({ ...edl, entree, sortie: null, langue: d.langue }) : ''),
       bailleur: d.bailleur.nom,
       locataire: d.locataire.nom,
       logement: d.logement,
       etatDesLieux: Boolean(entree),
+      langue: d.langue,
     },
     empreinte: JSON.stringify([
       Object.fromEntries(valeurs),
       d.modele,
       entree && [entree.date_etat, entree.elements, entree.observations],
+      // Rien en français : les liens déjà envoyés restent valables.
+      ...(d.langue === 'en' ? ['en'] : []),
     ]),
   };
 }

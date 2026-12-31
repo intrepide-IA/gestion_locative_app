@@ -14,6 +14,7 @@ import { ArrowBigDown, ArrowBigUp, Sparkles } from 'lucide-react-native';
 import { Text } from '../ui/Text';
 import { ecrirePreferences, lirePreferences } from '../../services/preferences';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 export interface EtapeVisite {
   /** Identifiant de la cible (voir <Cible id>). */
@@ -287,7 +288,7 @@ function Calque({
         {etape.nouveau ? (
           <View className="flex-row items-center self-start rounded-full bg-accent/25 px-2.5 py-1 mb-2">
             <Sparkles size={13} color={colors.attention} />
-            <Text className="text-[11px] font-bold text-attention ml-1">NOUVEAU</Text>
+            <Text className="text-[11px] font-bold text-attention ml-1">{tr`NOUVEAU`}</Text>
           </View>
         ) : null}
         <Text className="text-lg font-bold text-ink">{etape.titre}</Text>
@@ -300,16 +301,16 @@ function Calque({
           </Text>
           {!dernier ? (
             <Pressable onPress={onPasser} accessibilityRole="button" hitSlop={8} className="px-2 py-2 mr-1">
-              <Text className="text-muted font-medium">Passer</Text>
+              <Text className="text-muted font-medium">{tr`Passer`}</Text>
             </Pressable>
           ) : null}
           {onPrecedent ? (
             <Pressable onPress={onPrecedent} accessibilityRole="button" hitSlop={8} className="px-3 py-2 mr-1">
-              <Text className="text-primary font-semibold">Précédent</Text>
+              <Text className="text-primary font-semibold">{tr`Précédent`}</Text>
             </Pressable>
           ) : null}
           <Pressable onPress={onSuivant} accessibilityRole="button" className="bg-primary rounded-xl px-4 py-2.5 active:opacity-80">
-            <Text className="text-white font-semibold">{dernier ? 'Compris' : 'Suivant'}</Text>
+            <Text className="text-white font-semibold">{dernier ? tr`Compris` : tr`Suivant`}</Text>
           </Pressable>
         </View>
       </View>

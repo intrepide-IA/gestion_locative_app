@@ -13,6 +13,7 @@
  * - eau : 4 ou 5 chiffres noirs (m³) + 3 ou 4 rouges (litres), souvent séparés par un cadre.
  */
 import type { LigneLue, PageLue } from '../../modules/lecture-texte';
+import { tr } from '../i18n';
 
 export interface LectureIndex {
   /** Ce qui a été lu, mis en forme : « 000362,3 ». */
@@ -278,7 +279,7 @@ export function interpreter(
     virguleVue,
     chiffres,
     avertissement: premierChiffreIgnore
-      ? `Le premier chiffre lu (${chiffres[0]}) semble faux : index retenu ${formatIndexEntier(index)}. Vérifiez sur la photo.`
+      ? tr`Le premier chiffre lu (${chiffres[0]}) semble faux : index retenu ${formatIndexEntier(index)}. Vérifiez sur la photo.`
       : avertissementIndex(index, indexPrecedent),
     premierChiffreIgnore,
     autres: [],
@@ -290,9 +291,9 @@ export function interpreter(
 export function avertissementIndex(index: number, indexPrecedent: number | null): string | null {
   if (indexPrecedent === null) return null;
   const ecart = index - indexPrecedent;
-  if (ecart < 0) return `Index plus petit que le précédent (${formatIndexEntier(indexPrecedent)}) : vérifiez la photo.`;
+  if (ecart < 0) return tr`Index plus petit que le précédent (${formatIndexEntier(indexPrecedent)}) : vérifiez la photo.`;
   if (ecart > Math.max(1000, indexPrecedent))
-    return `Hausse très forte depuis le dernier relevé (+${formatIndexEntier(ecart)}) : vérifiez la lecture.`;
+    return tr`Hausse très forte depuis le dernier relevé (+${formatIndexEntier(ecart)}) : vérifiez la lecture.`;
   return null;
 }
 

@@ -11,28 +11,29 @@ import { corrigerLocataire, supprimerLocataireDefinitivement } from '../../repos
 import type { Contrat, Locataire } from '../../repositories/locataireRepository';
 import { pinService } from '../../security/native';
 import { reinitialiserNotifications } from '../../services/notifications';
+import { tr } from '../../i18n';
 
 /** Vérifie le code PIN ; renvoie un message d'erreur, ou null si le code est bon. */
 async function verifierPin(pin: string): Promise<string | null> {
   const r = await pinService.verify(pin);
   if (r.status === 'ok') return null;
-  if (r.status === 'locked') return 'Trop d’essais : saisie du code bloquée pour un moment.';
-  return 'Code PIN incorrect.';
+  if (r.status === 'locked') return tr`Trop d’essais : saisie du code bloquée pour un moment.`;
+  return tr`Code PIN incorrect.`;
 }
 
 function Confirmation({ motif, setMotif, pin, setPin }: { motif: string; setMotif: (v: string) => void; pin: string; setPin: (v: string) => void }) {
   return (
     <View className="gap-3 bg-accent/10 rounded-2xl p-4">
-      <Champ libelle="Motif" obligatoire value={motif} onChangeText={setMotif} placeholder="Ex. erreur de saisie à l’entrée" multiline />
+      <Champ libelle={tr`Motif`} obligatoire value={motif} onChangeText={setMotif} placeholder={tr`Ex. erreur de saisie à l’entrée`} multiline />
       <ChampMotDePasse
-        libelle="Votre code PIN"
+        libelle={tr`Votre code PIN`}
         obligatoire
         value={pin}
         onChangeText={(v) => setPin(v.replace(/\D/g, ''))}
         keyboardType="number-pad"
         maxLength={6}
       />
-      <Text className="text-muted text-xs">Le motif est inscrit au journal des modifications (Paramètres), avec la date et l’heure.</Text>
+      <Text className="text-muted text-xs">{tr`Le motif est inscrit au journal des modifications (Paramètres), avec la date et l’heure.`}</Text>
     </View>
   );
 }
@@ -63,8 +64,8 @@ export function FormCorrection({ locataire, contrat, onEnregistre }: { locataire
     setErreur('');
     const montants = [v.loyer, v.toilettes, v.caution, v.cautionElec, v.cautionEau, v.jour, v.prixKwh].map(lireMontant);
     const releve = Number(v.releve.replace(',', '.'));
-    if (montants.some((m) => m === null) || !Number.isFinite(releve)) return setErreur('Vérifiez les montants (chiffres uniquement).');
-    if (motif.trim().length < 3) return setErreur('Indiquez le motif de la correction.');
+    if (montants.some((m) => m === null) || !Number.isFinite(releve)) return setErreur(tr`Vérifiez les montants (chiffres uniquement).`);
+    if (motif.trim().length < 3) return setErreur(tr`Indiquez le motif de la correction.`);
     setEnCours(true);
     try {
       const erreurPin = await verifierPin(pin);
@@ -89,7 +90,7 @@ export function FormCorrection({ locataire, contrat, onEnregistre }: { locataire
       );
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Correction impossible.'));
+      setErreur(messageErreur(error, tr`Correction impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -105,24 +106,24 @@ export function FormCorrection({ locataire, contrat, onEnregistre }: { locataire
   return (
     <>
       <Text className="text-muted">
-        Pour corriger une erreur de saisie. Les mois déjà payés ne changent pas ; les autres sont recalculés avec les nouvelles conditions.
+        {tr`Pour corriger une erreur de saisie. Les mois déjà payés ne changent pas ; les autres sont recalculés avec les nouvelles conditions.`}
       </Text>
-      <Champ libelle="Nom complet" obligatoire {...champ('nom')} />
-      {deux(<Champ libelle="Téléphone (WhatsApp)" keyboardType="phone-pad" {...champ('telephone')} />, <Champ libelle="Pièce d’identité" {...champ('piece')} />)}
-      <ChampDate libelle="Date d’entrée" valeur={dateDebut} onChange={setDateDebut} />
-      {deux(<Champ libelle="Loyer" keyboardType="number-pad" {...champ('loyer')} />, <Champ libelle="Toilettes" keyboardType="number-pad" {...champ('toilettes')} />)}
-      {deux(<Champ libelle="Caution loyer" keyboardType="number-pad" {...champ('caution')} />, <Champ libelle="Échéance (jour)" keyboardType="number-pad" {...champ('jour')} />)}
+      <Champ libelle={tr`Nom complet`} obligatoire {...champ('nom')} />
+      {deux(<Champ libelle={tr`Téléphone (WhatsApp)`} keyboardType="phone-pad" {...champ('telephone')} />, <Champ libelle={tr`Pièce d’identité`} {...champ('piece')} />)}
+      <ChampDate libelle={tr`Date d’entrée`} valeur={dateDebut} onChange={setDateDebut} />
+      {deux(<Champ libelle={tr`Loyer`} keyboardType="number-pad" {...champ('loyer')} />, <Champ libelle={tr`Toilettes`} keyboardType="number-pad" {...champ('toilettes')} />)}
+      {deux(<Champ libelle={tr`Caution loyer`} keyboardType="number-pad" {...champ('caution')} />, <Champ libelle={tr`Échéance (jour)`} keyboardType="number-pad" {...champ('jour')} />)}
       {deux(
-        <Champ libelle="Caution électricité" keyboardType="number-pad" {...champ('cautionElec')} />,
-        <Champ libelle="Caution eau" keyboardType="number-pad" {...champ('cautionEau')} />
+        <Champ libelle={tr`Caution électricité`} keyboardType="number-pad" {...champ('cautionElec')} />,
+        <Champ libelle={tr`Caution eau`} keyboardType="number-pad" {...champ('cautionEau')} />
       )}
       {deux(
-        <Champ libelle="Prix du kWh" keyboardType="number-pad" {...champ('prixKwh')} />,
-        <Champ libelle="Relevé initial" keyboardType="decimal-pad" {...champ('releve')} />
+        <Champ libelle={tr`Prix du kWh`} keyboardType="number-pad" {...champ('prixKwh')} />,
+        <Champ libelle={tr`Relevé initial`} keyboardType="decimal-pad" {...champ('releve')} />
       )}
       <Confirmation motif={motif} setMotif={setMotif} pin={pin} setPin={setPin} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer la correction" onPress={enregistrer} chargement={enCours} desactive={pin.length < 4} />
+      <Bouton titre={tr`Enregistrer la correction`} onPress={enregistrer} chargement={enCours} desactive={pin.length < 4} />
     </>
   );
 }
@@ -138,7 +139,7 @@ export function FormSuppression({ locataire, onSupprime }: { locataire: Locatair
 
   const supprimer = async () => {
     setErreur('');
-    if (motif.trim().length < 3) return setErreur('Indiquez le motif de la suppression.');
+    if (motif.trim().length < 3) return setErreur(tr`Indiquez le motif de la suppression.`);
     setEnCours(true);
     try {
       const erreurPin = await verifierPin(pin);
@@ -147,7 +148,7 @@ export function FormSuppression({ locataire, onSupprime }: { locataire: Locatair
       await reinitialiserNotifications();
       onSupprime();
     } catch (error) {
-      setErreur(messageErreur(error, 'Suppression impossible.'));
+      setErreur(messageErreur(error, tr`Suppression impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -156,19 +157,18 @@ export function FormSuppression({ locataire, onSupprime }: { locataire: Locatair
   return (
     <>
       <View className="rounded-2xl p-4 bg-danger/10">
-        <Text className="text-danger font-bold">Action définitive</Text>
+        <Text className="text-danger font-bold">{tr`Action définitive`}</Text>
         <Text className="text-ink text-sm mt-1">
-          {locataire.nom_complet}, ses contrats, loyers, paiements, reçus, factures, électricité, contrat de bail et états des lieux seront
-          effacés, ainsi que les montants correspondants en trésorerie. Seule une ligne du journal en gardera la trace.
+          {tr`${locataire.nom_complet}, ses contrats, loyers, paiements, reçus, factures, électricité, contrat de bail et états des lieux seront effacés, ainsi que les montants correspondants en trésorerie. Seule une ligne du journal en gardera la trace.`}
         </Text>
         <Text className="text-muted text-xs mt-2">
-          Pour un locataire simplement parti, utilisez plutôt « Enregistrer le départ » : son historique reste consultable.
+          {tr`Pour un locataire simplement parti, utilisez plutôt « Enregistrer le départ » : son historique reste consultable.`}
         </Text>
       </View>
-      <Champ libelle={`Recopiez le nom : ${locataire.nom_complet}`} value={nom} onChangeText={setNom} autoCapitalize="words" />
+      <Champ libelle={tr`Recopiez le nom : ${locataire.nom_complet}`} value={nom} onChangeText={setNom} autoCapitalize="words" />
       <Confirmation motif={motif} setMotif={setMotif} pin={pin} setPin={setPin} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Supprimer définitivement" variante="danger" onPress={supprimer} chargement={enCours} desactive={!nomOk || pin.length < 4} />
+      <Bouton titre={tr`Supprimer définitivement`} variante="danger" onPress={supprimer} chargement={enCours} desactive={!nomOk || pin.length < 4} />
     </>
   );
 }

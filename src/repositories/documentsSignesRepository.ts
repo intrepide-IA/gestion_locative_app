@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier } from '../domain/erreurs';
+import { tr } from '../i18n';
 
 /** Contrat ou état des lieux signé sur papier, hors de l'application, puis réimporté. */
 export type TypeSigne = 'contrat' | 'entree' | 'sortie';
@@ -32,7 +33,7 @@ export async function getDocumentSigne(db: SqlDatabase, contratId: number, type:
 
 export async function lireContenuSigne(db: SqlDatabase, contratId: number, type: TypeSigne) {
   const l = await db.get<{ format: 'photos' | 'pdf'; contenu: string }>('SELECT format, contenu FROM documents_signes WHERE contrat_id = ? AND type = ?', [contratId, type]);
-  if (!l) throw new ErreurMetier('Ce document signé n’existe plus.');
+  if (!l) throw new ErreurMetier(tr`Ce document signé n’existe plus.`);
   return { format: l.format, fichiers: JSON.parse(l.contenu) as string[] };
 }
 
@@ -44,13 +45,13 @@ export async function enregistrerDocumentSigne(
   signeLe: string
 ): Promise<void> {
   const pdf = fichiers.length === 1 && PDF.test(fichiers[0]);
-  if (!fichiers.length || (!pdf && !fichiers.every((f) => PHOTO.test(f)))) throw new ErreurMetier('Choisissez des photos ou un fichier PDF.');
-  if (fichiers.length > PAGES_SIGNEES_MAX) throw new ErreurMetier(`${PAGES_SIGNEES_MAX} pages au maximum.`);
+  if (!fichiers.length || (!pdf && !fichiers.every((f) => PHOTO.test(f)))) throw new ErreurMetier(tr`Choisissez des photos ou un fichier PDF.`);
+  if (fichiers.length > PAGES_SIGNEES_MAX) throw new ErreurMetier(tr`${PAGES_SIGNEES_MAX} pages au maximum.`);
   const contenu = JSON.stringify(fichiers);
-  if (contenu.length > TAILLE_MAX) throw new ErreurMetier('Document trop lourd (3 Mo au maximum). Importez moins de pages ou un PDF plus léger.');
+  if (contenu.length > TAILLE_MAX) throw new ErreurMetier(tr`Document trop lourd (3 Mo au maximum). Importez moins de pages ou un PDF plus léger.`);
   const autres = await db.get<{ total: number | null }>('SELECT SUM(length(contenu)) AS total FROM documents_signes WHERE NOT (contrat_id = ? AND type = ?)', [contratId, type]);
   if ((autres?.total ?? 0) + contenu.length > TOTAL_MAX)
-    throw new ErreurMetier('Plus assez de place pour les documents papier de cette maison. Supprimez-en un ancien après l’avoir enregistré ailleurs.');
+    throw new ErreurMetier(tr`Plus assez de place pour les documents papier de cette maison. Supprimez-en un ancien après l’avoir enregistré ailleurs.`);
   await db.run(
     `INSERT INTO documents_signes (contrat_id, type, signe_le, format, pages, contenu, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (contrat_id, type) DO UPDATE SET signe_le = excluded.signe_le, format = excluded.format, pages = excluded.pages,

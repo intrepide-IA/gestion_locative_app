@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { getDatabase, maisons } from '../db/client';
 import { aujourdhui } from '../domain/format';
 import { synchroniserRappels, type Planificateur } from '../repositories/rappelsRepository';
+import { tr } from '../i18n';
 
 const CANAL = 'rappels';
 
@@ -19,7 +20,7 @@ Notifications.setNotificationHandler({
 let canalPret: Promise<unknown> | null = null;
 const preparerCanal = () =>
   (canalPret ??= Notifications.setNotificationChannelAsync(CANAL, {
-    name: 'Rappels de loyers et alertes',
+    name: tr`Rappels de loyers et alertes`,
     importance: Notifications.AndroidImportance.HIGH,
   }));
 
@@ -63,7 +64,7 @@ export function synchroniserNotifications(): Promise<void> {
         await synchroniserRappels(await maisons.basePour(maison), plan, new Date(), aujourdhui());
       }
     } catch (error) {
-      console.warn('Synchronisation des rappels impossible', error);
+      console.warn(tr`Synchronisation des rappels impossible`, error);
     } finally {
       enCours = null;
     }
@@ -91,7 +92,7 @@ export async function annulerRappelsDeLaMaison(): Promise<void> {
 export async function envoyerNotificationTest(): Promise<'programmee' | 'refusee'> {
   if (!(await demanderPermissionNotifications())) return 'refusee';
   await Notifications.scheduleNotificationAsync({
-    content: { title: 'Onílé : test réussi', body: 'Les rappels de loyers et d’électricité s’afficheront comme ceci.' },
+    content: { title: tr`Onílé : test réussi`, body: tr`Les rappels de loyers et d’électricité s’afficheront comme ceci.` },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 10, channelId: CANAL },
   });
   return 'programmee';

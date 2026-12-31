@@ -1,5 +1,6 @@
 /** Signature tracée (au doigt dans l'application, ou sur la page web du locataire) et réponse reçue à distance. */
 import { ErreurMetier } from './erreurs';
+import { tr } from '../i18n';
 
 export type Point = { x: number; y: number };
 
@@ -51,6 +52,6 @@ export function lireReponseSignature(json: string): ReponseSignature {
     traits.length > 0 &&
     traits.length <= 500 &&
     traits.every((t) => Array.isArray(t) && t.length > 0 && t.length <= 20_000 && t.every((p) => borne(p?.x, largeur) && borne(p?.y, hauteur)));
-  if (!valide || typeof r.piece !== 'string' || !PIECE.test(r.piece)) throw new ErreurMetier('Signature reçue illisible.');
+  if (!valide || typeof r.piece !== 'string' || !PIECE.test(r.piece)) throw new ErreurMetier(tr`Signature reçue illisible.`);
   return { signature: signatureEnImage(traits as Point[][], largeur as number, hauteur as number), piece: r.piece };
 }

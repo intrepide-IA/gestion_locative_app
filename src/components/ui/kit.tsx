@@ -9,6 +9,7 @@ import { Text } from './Text';
 import { Cible } from '../visite/Visite';
 import { FONT_FAMILY } from '../../theme/fonts';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /* ---------- Boutons ---------- */
 
@@ -237,7 +238,7 @@ export function ChampMotDePasse({ libelle, erreur, aide, obligatoire, ...props }
         <Pressable
           onPress={() => setVisible((v) => !v)}
           accessibilityRole="button"
-          accessibilityLabel={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+          accessibilityLabel={visible ? tr`Masquer le mot de passe` : tr`Afficher le mot de passe`}
           hitSlop={8}
           className="w-10 h-10 items-center justify-center"
         >
@@ -351,7 +352,7 @@ export function Choix<T extends string | number>({
 }
 
 /** Lien « Retour » en haut des écrans ouverts par-dessus les onglets. */
-export function BoutonRetour({ onPress, libelle = 'Retour' }: { onPress: () => void; libelle?: string }) {
+export function BoutonRetour({ onPress, libelle = tr`Retour` }: { onPress: () => void; libelle?: string }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" hitSlop={10} className="flex-row items-center self-start px-4 pt-3">
       <ChevronLeft size={20} color={colors.primary} />
@@ -377,9 +378,9 @@ export function EtatErreur({ message, onReessayer }: { message: string; onReessa
   return (
     <View className="items-center px-8 py-12">
       <AlertCircle size={36} color={colors.danger} />
-      <Text className="text-lg font-semibold text-ink text-center mt-3">Chargement impossible</Text>
+      <Text className="text-lg font-semibold text-ink text-center mt-3">{tr`Chargement impossible`}</Text>
       <Text className="text-muted text-center mt-1 mb-5">{message}</Text>
-      <Bouton titre="Réessayer" variante="secondaire" onPress={onReessayer} />
+      <Bouton titre={tr`Réessayer`} variante="secondaire" onPress={onReessayer} />
     </View>
   );
 }

@@ -3,6 +3,8 @@
  * Logique pure, sans module natif : le stockage, le hachage et l'horloge sont injectés (testables sous Node).
  */
 
+import { tr } from '../i18n';
+
 export const PIN_MIN_LENGTH = 4;
 export const PIN_MAX_LENGTH = 6;
 /** Échecs autorisés avant le premier blocage. */
@@ -60,9 +62,9 @@ export function validateNewPin(pin: string): PinFormatError | null {
 }
 
 export const PIN_FORMAT_MESSAGES: Record<PinFormatError, string> = {
-  longueur: `Le code doit contenir de ${PIN_MIN_LENGTH} à ${PIN_MAX_LENGTH} chiffres.`,
-  chiffres: 'Le code ne doit contenir que des chiffres.',
-  trop_simple: 'Code trop simple (suite ou chiffres identiques) : choisissez-en un autre.',
+  longueur: tr`Le code doit contenir de ${PIN_MIN_LENGTH} à ${PIN_MAX_LENGTH} chiffres.`,
+  chiffres: tr`Le code ne doit contenir que des chiffres.`,
+  trop_simple: tr`Code trop simple (suite ou chiffres identiques) : choisissez-en un autre.`,
 };
 
 /** Durée de blocage après `failures` échecs consécutifs : 0 avant le 5e, puis les paliers, plafonnés à 3 h. */
@@ -137,7 +139,7 @@ export function createPinService(deps: PinDependencies) {
      * un nouveau code remplace l'ancien. Refusé tant que la récupération n'est pas ouverte.
      */
     async replaceForgottenPin(newPin: string): Promise<void> {
-      if (!(await this.recoveryAvailable())) throw new Error('La récupération n’est pas encore possible.');
+      if (!(await this.recoveryAvailable())) throw new Error(tr`La récupération n’est pas encore possible.`);
       await savePin(newPin);
     },
 
@@ -148,7 +150,7 @@ export function createPinService(deps: PinDependencies) {
 
     /** Premier lancement uniquement : refuse d'écraser un PIN existant. */
     async createPin(pin: string): Promise<void> {
-      if (await readRecord()) throw new Error('Un code PIN existe déjà.');
+      if (await readRecord()) throw new Error(tr`Un code PIN existe déjà.`);
       await savePin(pin);
     },
 

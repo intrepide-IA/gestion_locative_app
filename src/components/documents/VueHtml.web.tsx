@@ -1,4 +1,5 @@
 import { createElement, useCallback, useState } from 'react';
+import { tr } from '../../i18n';
 
 /** Aperçu web : le document dans un cadre isolé (sans scripts), à sa vraie largeur, réduit à l'écran comme sur le téléphone. */
 export function VueHtml({ html }: { html: string }) {
@@ -13,7 +14,7 @@ export function VueHtml({ html }: { html: string }) {
     { ref: mesurer, style: { flex: 1, height: '100%', overflow: 'hidden', background: '#ffffff' } },
     taille &&
       createElement('iframe', {
-        title: 'Aperçu du document',
+        title: tr`Aperçu du document`,
         srcDoc: html,
         sandbox: '',
         style: {

@@ -1,4 +1,6 @@
 /** Comparaison de numéros de version « 1.0.11 » (chiffre par chiffre, pas en texte). */
+import { tr } from '../i18n';
+
 export function versionPlusRecente(candidate: string, actuelle: string): boolean {
   const a = candidate.split('.').map((n) => Number.parseInt(n, 10) || 0);
   const b = actuelle.split('.').map((n) => Number.parseInt(n, 10) || 0);
@@ -16,5 +18,5 @@ export function texteMiseAJour(notes: string | null): string {
     .filter(Boolean)
     .join(' · ');
   const resume = propres.length > 280 ? `${propres.slice(0, 277)}…` : propres;
-  return `${resume ? `Nouveautés : ${resume}` : 'Corrections et améliorations.'}\nTouchez pour mettre à jour.`;
+  return tr`${resume ? tr`Nouveautés : ${resume}` : tr`Corrections et améliorations.`}\nTouchez pour mettre à jour.`;
 }

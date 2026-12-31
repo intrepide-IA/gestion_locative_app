@@ -1,3 +1,5 @@
+import { tr } from '../i18n';
+
 /** Erreur métier : son message est destiné à l'utilisateur et peut être affiché tel quel. */
 export class ErreurMetier extends Error {
   constructor(message: string) {
@@ -6,24 +8,24 @@ export class ErreurMetier extends Error {
   }
 }
 
-export function messageErreur(error: unknown, defaut = 'Une erreur est survenue.'): string {
+export function messageErreur(error: unknown, defaut = tr`Une erreur est survenue.`): string {
   if (error instanceof ErreurMetier) return error.message;
   if (error instanceof Error && /UNIQUE constraint failed: logements\.reference/.test(error.message)) {
-    return 'Un logement porte déjà cette référence.';
+    return tr`Un logement porte déjà cette référence.`;
   }
   return defaut;
 }
 
 export function exigerMontant(valeur: number, libelle: string, { strictementPositif = false } = {}): number {
   if (!Number.isInteger(valeur) || valeur < 0 || (strictementPositif && valeur === 0)) {
-    throw new ErreurMetier(`${libelle} : montant invalide.`);
+    throw new ErreurMetier(tr`${libelle} : montant invalide.`);
   }
   return valeur;
 }
 
 export function exigerDate(valeur: string, libelle: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valeur) || Number.isNaN(Date.parse(valeur))) {
-    throw new ErreurMetier(`${libelle} : date invalide.`);
+    throw new ErreurMetier(tr`${libelle} : date invalide.`);
   }
   return valeur;
 }

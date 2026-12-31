@@ -5,14 +5,17 @@
 import { formatDate } from '../domain/format';
 import { ELEMENTS_ETAT, type EtatDesLieux, type Note } from '../repositories/etatDesLieuxRepository';
 import type { DonneesEtatDesLieux } from './etatDesLieux';
+import { avecLangue, langueCourante, tr } from '../i18n';
 import { cellule, classeurXlsx, lettreColonne } from './tableur';
 
 const LARGEURS = [29, 8, 8, 9, 8, 8, 9, 24];
 const NOTES: Note[] = ['bon', 'moyen', 'mauvais'];
 const LIGNES_LIBRES = 4;
-const LE = 'le ..... / ..... / ..........';
 
-export function etatDesLieuxXlsx(d: DonneesEtatDesLieux | null): Uint8Array {
+/** Grille vide (null) : dans la langue de l'application. */
+export const etatDesLieuxXlsx = (d: DonneesEtatDesLieux | null): Uint8Array => avecLangue(d ? d.langue : langueCourante(), () => rediger(d));
+
+function rediger(d: DonneesEtatDesLieux | null): Uint8Array {
   const rangs: string[] = [];
   const fusions: string[] = [];
   let r = 0;
@@ -27,21 +30,21 @@ export function etatDesLieuxXlsx(d: DonneesEtatDesLieux | null): Uint8Array {
   };
   const jour = (e: EtatDesLieux | null | undefined) => (e ? formatDate(e.date_etat) : '');
 
-  ligne(28, [[0, 7, 'FICHE D’ÉTAT DES LIEUX (ENTRÉE / SORTIE)', 13]]);
-  ligne(20, [[0, 0, 'Adresse de la maison', 8], [1, 7, d?.adresse ?? '', 9]]);
-  ligne(20, [[0, 0, 'Logement', 8], [1, 7, d?.logement ?? '', 9]]);
-  ligne(20, [[0, 0, 'Propriétaire ou agence', 8], [1, 7, d?.proprietaire ?? '', 9]]);
-  ligne(20, [[0, 0, 'Locataire', 8], [1, 7, d?.locataire ?? '', 9]]);
+  ligne(28, [[0, 7, tr`FICHE D’ÉTAT DES LIEUX (ENTRÉE / SORTIE)`, 13]]);
+  ligne(20, [[0, 0, tr`Adresse de la maison`, 8], [1, 7, d?.adresse ?? '', 9]]);
+  ligne(20, [[0, 0, tr`Logement`, 8], [1, 7, d?.logement ?? '', 9]]);
+  ligne(20, [[0, 0, tr`Propriétaire ou agence`, 8], [1, 7, d?.proprietaire ?? '', 9]]);
+  ligne(20, [[0, 0, tr`Locataire`, 8], [1, 7, d?.locataire ?? '', 9]]);
   ligne(20, [
-    [0, 0, 'Date d’entrée', 8],
+    [0, 0, tr`Date d’entrée`, 8],
     [1, 3, jour(d?.entree) || (d ? formatDate(d.dateEntree) : ''), 9],
-    [4, 6, 'Date de sortie', 8],
+    [4, 6, tr`Date de sortie`, 8],
     [7, 7, jour(d?.sortie), 9],
   ]);
   ligne(8, []);
-  ligne(17, [[0, 0, 'Élément', 10], [1, 3, 'ENTRÉE', 10], [4, 6, 'SORTIE', 10], [7, 7, 'Remarques', 10]]);
+  ligne(17, [[0, 0, tr`Élément`, 10], [1, 3, tr`ENTRÉE`, 10], [4, 6, tr`SORTIE`, 10], [7, 7, tr`Remarques`, 10]]);
   const entete = r;
-  ligne(17, [[0, 0, '', 10], ...[1, 4].flatMap((c) => ['Bon', 'Moyen', 'Mauvais'].map((t, i): [number, number, string, number] => [c + i, c + i, t, 10])), [7, 7, '', 10]]);
+  ligne(17, [[0, 0, '', 10], ...[1, 4].flatMap((c) => ['Bon', 'Moyen', 'Mauvais'].map((t, i): [number, number, string, number] => [c + i, c + i, tr(t), 10])), [7, 7, '', 10]]);
   fusions.push(`A${entete}:A${r}`, `H${entete}:H${r}`);
 
   const releves = [d?.entree, d?.sortie];
@@ -54,16 +57,16 @@ export function etatDesLieuxXlsx(d: DonneesEtatDesLieux | null): Uint8Array {
         return [c, c, nom && e?.elements.find((l) => l.element === nom)?.etat === n ? 'X' : '', 11];
       })
     );
-    ligne(18, [[0, 0, nom, 12], ...croix, [7, 7, '', 12]]);
+    ligne(18, [[0, 0, tr(nom), 12], ...croix, [7, 7, '', 12]]);
   }
   const fin = r;
 
   ligne(8, []);
-  (['entrée', 'sortie'] as const).forEach((quand, k) => {
+  [tr`entrée`, tr`sortie`].forEach((quand, k) => {
     const e = releves[k];
-    ligne(24, [[0, 0, k ? 'Observations à la sortie' : 'Observations à l’entrée', 8], [1, 7, e?.observations ?? '', 14]]);
-    const date = jour(e) ? `le ${jour(e)}` : LE;
-    ligne(16, [[0, 3, `Propriétaire, ${quand}, ${date}`, 8], [4, 7, `Locataire, ${quand}, ${date}`, 8]]);
+    ligne(24, [[0, 0, k ? tr`Observations à la sortie` : tr`Observations à l’entrée`, 8], [1, 7, e?.observations ?? '', 14]]);
+    const date = jour(e) ? tr`le ${jour(e)}` : tr`le ..... / ..... / ..........`;
+    ligne(16, [[0, 3, tr`Propriétaire, ${quand}, ${date}`, 8], [4, 7, tr`Locataire, ${quand}, ${date}`, 8]]);
     ligne(58, [[0, 3, '', 14], [4, 7, '', 14]]);
   });
 
@@ -79,5 +82,5 @@ export function etatDesLieuxXlsx(d: DonneesEtatDesLieux | null): Uint8Array {
 <pageMargins left="0.4" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
 <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>
 </worksheet>`;
-  return classeurXlsx([{ nom: 'État des lieux', xml: feuille }], 'Fiche d’état des lieux');
+  return classeurXlsx([{ nom: tr`État des lieux`, xml: feuille }], tr`Fiche d’état des lieux`);
 }

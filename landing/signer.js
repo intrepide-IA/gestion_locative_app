@@ -9,8 +9,8 @@
   function afficherMessage(titre, texte, reessayer) {
     $('contenu').hidden = true;
     $('message').hidden = false;
-    $('m-titre').textContent = titre;
-    $('m-texte').textContent = texte;
+    $('m-titre').textContent = tr(titre);
+    $('m-texte').textContent = tr(texte);
     $('m-bouton').hidden = !reessayer;
     scrollTo(0, 0);
   }
@@ -51,13 +51,14 @@
     return afficherMessage('Connexion impossible', 'Vérifiez votre connexion Internet, puis réessayez.', true);
   }
 
-  $('resume').textContent = `${doc.bailleur} vous propose de signer le contrat du logement ${doc.logement}. Cela prend quelques minutes.`;
-  $('annexe').textContent = doc.etatDesLieux ? 'L’état des lieux d’entrée est à la fin du document.' : '';
+  langue.choisir(doc.langue === 'en' ? 'en' : 'fr');
+  $('resume').textContent = tr`${doc.bailleur} vous propose de signer le contrat du logement ${doc.logement}. Cela prend quelques minutes.`;
+  $('annexe').textContent = doc.etatDesLieux ? tr('L’état des lieux d’entrée est à la fin du document.') : '';
   $('annexe').hidden = !doc.etatDesLieux;
   $('nom').textContent = doc.locataire;
-  $('t-accord').textContent = doc.etatDesLieux
+  $('t-accord').textContent = tr(doc.etatDesLieux
     ? 'J’ai lu le contrat et l’état des lieux d’entrée. Ma signature vaut pour les deux.'
-    : 'J’ai lu le contrat et j’en accepte les conditions.';
+    : 'J’ai lu le contrat et j’en accepte les conditions.');
   $('message').hidden = true;
   $('contenu').hidden = false;
   $('titre').focus({ preventScroll: true });
@@ -77,13 +78,13 @@
   cadre.srcdoc = doc.html;
   $('deplier').onclick = () => {
     const replie = $('feuille').classList.toggle('repliee');
-    $('deplier').textContent = replie ? 'Afficher tout le contrat' : 'Réduire le contrat';
+    $('deplier').textContent = tr(replie ? 'Afficher tout le contrat' : 'Réduire le contrat');
     if (replie) $('feuille').scrollIntoView({ block: 'start' });
   };
 
   let piece = null;
   const erreur = (zone, texte) => {
-    $(zone).textContent = texte;
+    $(zone).textContent = tr(texte);
     $(zone).hidden = !texte;
   };
   $('piece').onchange = async (e) => {
@@ -107,7 +108,7 @@
       piece = toile.toDataURL('image/jpeg', 0.8);
       $('apercu').src = piece;
       $('apercu').hidden = false;
-      $('choisir').textContent = 'Changer la photo';
+      $('choisir').textContent = tr('Changer la photo');
     } catch {
       erreur('e-piece', 'Cette photo ne peut pas être lue. Essayez avec une autre.');
     } finally {
@@ -161,7 +162,7 @@
       return;
     }
     $('envoyer').disabled = true;
-    $('envoyer').textContent = 'Envoi en cours…';
+    $('envoyer').textContent = tr('Envoi en cours…');
     try {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const clair = new TextEncoder().encode(JSON.stringify({ signature: { traits, largeur: 360, hauteur: 180 }, piece }));
@@ -175,12 +176,12 @@
       if (FINS[r.status]) return afficherMessage(...FINS[r.status]);
       if (r.status === 413) throw new Error('La photo est trop lourde. Choisissez-en une autre.');
       if (!r.ok) throw new Error('L’envoi a échoué. Réessayez dans un instant.');
-      afficherMessage('Contrat signé', `Merci. ${doc.bailleur} reçoit votre signature et vous enverra votre exemplaire du contrat. Vous pouvez fermer cette page.`);
+      afficherMessage('Contrat signé', tr`Merci. ${doc.bailleur} reçoit votre signature et vous enverra votre exemplaire du contrat. Vous pouvez fermer cette page.`);
     } catch (x) {
       erreur('e-envoi', x.name === 'Error' ? x.message : 'Pas de connexion Internet. Vos informations sont toujours là : réessayez.');
     } finally {
       $('envoyer').disabled = false;
-      $('envoyer').textContent = 'Signer et envoyer';
+      $('envoyer').textContent = tr('Signer et envoyer');
     }
   };
 })();

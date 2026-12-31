@@ -8,6 +8,7 @@ import { preparerExemple } from '../../documents';
 import { messageErreur } from '../../domain/erreurs';
 import { definirModeles, type ModeleElectricite, type ModeleRecu } from '../../repositories/proprietaireRepository';
 import { reglerProfil } from './reglerProfil';
+import { tr } from '../../i18n';
 
 /** Choix du modèle de reçu de loyer et du modèle de reçu de compteur, avec un exemple de chacun. */
 export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { recu: ModeleRecu; electricite: ModeleElectricite; onEnregistre: () => void }) {
@@ -21,7 +22,7 @@ export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { re
       await reglerProfil((db) => definirModeles(db, recu, electricite));
       onEnregistre();
     } catch (error) {
-      informer('Enregistrement impossible', messageErreur(error, 'Réessayez dans un instant.'));
+      informer(tr`Enregistrement impossible`, messageErreur(error, tr`Réessayez dans un instant.`));
     } finally {
       setEnvoi(false);
     }
@@ -29,27 +30,27 @@ export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { re
   return (
     <View className="gap-3">
       <Choix<ModeleRecu>
-        libelle="Reçu de loyer"
+        libelle={tr`Reçu de loyer`}
         valeur={recu}
         onChange={setRecu}
         options={[
-          { valeur: 'onile', libelle: 'Onílé', detail: 'Page complète, avec tableau' },
-          { valeur: 'quittance', libelle: 'Quittance', detail: 'Une bande, comme en agence' },
-          { valeur: 'carnet', libelle: 'Carnet à souche', detail: 'Le locataire reçoit le reçu ; votre souche s’imprime à côté' },
+          { valeur: 'onile', libelle: tr`Onílé`, detail: tr`Page complète, avec tableau` },
+          { valeur: 'quittance', libelle: tr`Quittance`, detail: tr`Une bande, comme en agence` },
+          { valeur: 'carnet', libelle: tr`Carnet à souche`, detail: tr`Le locataire reçoit le reçu ; votre souche s’imprime à côté` },
         ]}
       />
-      <Bouton titre="Voir un exemple" variante="secondaire" onPress={() => ouvrir(() => preparerExemple('loyer', recu, electricite))} />
+      <Bouton titre={tr`Voir un exemple`} variante="secondaire" onPress={() => ouvrir(() => preparerExemple('loyer', recu, electricite))} />
       <Choix<ModeleElectricite>
-        libelle="Reçu d’électricité et d’eau"
+        libelle={tr`Reçu d’électricité et d’eau`}
         valeur={electricite}
         onChange={setElectricite}
         options={[
-          { valeur: 'simple', libelle: 'Simple', detail: 'Deux grands chiffres, facile à lire' },
-          { valeur: 'complet', libelle: 'Complet', detail: 'Page complète, avec tableau' },
+          { valeur: 'simple', libelle: tr`Simple`, detail: tr`Deux grands chiffres, facile à lire` },
+          { valeur: 'complet', libelle: tr`Complet`, detail: tr`Page complète, avec tableau` },
         ]}
       />
-      <Bouton titre="Voir un exemple" variante="secondaire" onPress={() => ouvrir(() => preparerExemple('compteur', recu, electricite))} />
-      <Bouton titre="Enregistrer" onPress={enregistrer} chargement={envoi} />
+      <Bouton titre={tr`Voir un exemple`} variante="secondaire" onPress={() => ouvrir(() => preparerExemple('compteur', recu, electricite))} />
+      <Bouton titre={tr`Enregistrer`} onPress={enregistrer} chargement={envoi} />
     </View>
   );
 }

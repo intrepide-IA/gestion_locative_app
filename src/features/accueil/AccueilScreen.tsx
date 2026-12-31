@@ -40,6 +40,7 @@ import { invitationCompte, reporterInvitationCompte } from '../../services/synch
 import { colors } from '../../theme/colors';
 import { EntreeLocataireForm } from '../locataires/EntreeLocataireForm';
 import { LogementForm } from '../logements/LogementForm';
+import { tr } from '../../i18n';
 
 interface Synthese {
   prenom: string;
@@ -93,7 +94,7 @@ type Nav = { navigate: (ecran: string, params?: object) => void };
 
 function salutation(): string {
   const h = new Date().getHours();
-  return h < 18 ? 'Bonjour' : 'Bonsoir';
+  return h < 18 ? tr`Bonjour` : tr`Bonsoir`;
 }
 
 /** Avec Internet et sans compte : propose de mettre les données à l'abri. L'application reste utilisable sans. */
@@ -104,13 +105,13 @@ function InvitationCompte({ onOuvrir }: { onOuvrir: () => void }) {
     <Carte className="gap-3">
       <View className="flex-row items-center gap-2">
         <CloudUpload size={20} color={colors.primary} />
-        <Text className="text-ink font-semibold flex-1">Mettez vos données à l’abri</Text>
+        <Text className="text-ink font-semibold flex-1">{tr`Mettez vos données à l’abri`}</Text>
       </View>
       <Text className="text-muted">
-        Vos informations sont seulement sur ce téléphone. Avec un compte, vous les retrouvez si vous le perdez ou le changez.
+        {tr`Vos informations sont seulement sur ce téléphone. Avec un compte, vous les retrouvez si vous le perdez ou le changez.`}
       </Text>
-      <Bouton titre="Se connecter ou créer un compte" onPress={onOuvrir} />
-      <Bouton titre="Plus tard" variante="discret" onPress={() => void reporterInvitationCompte().then(rafraichir)} />
+      <Bouton titre={tr`Se connecter ou créer un compte`} onPress={onOuvrir} />
+      <Bouton titre={tr`Plus tard`} variante="discret" onPress={() => void reporterInvitationCompte().then(rafraichir)} />
     </Carte>
   );
 }
@@ -148,7 +149,7 @@ export function AccueilScreen() {
           </View>
           <Cible id="accueil.notifications">
             <BoutonRond
-              libelle={aTraiter ? `Notifications, ${aTraiter} à traiter` : 'Notifications'}
+              libelle={aTraiter ? tr`Notifications, ${aTraiter} à traiter` : tr`Notifications`}
               onPress={() => navigation.navigate('Notifications')}
               pastille={aTraiter}
             >
@@ -156,7 +157,7 @@ export function AccueilScreen() {
             </BoutonRond>
           </Cible>
           <Cible id="accueil.parametres">
-            <BoutonRond libelle="Paramètres" onPress={() => navigation.navigate('Parametres')}>
+            <BoutonRond libelle={tr`Paramètres`} onPress={() => navigation.navigate('Parametres')}>
               <Settings size={20} color={colors.ink} />
             </BoutonRond>
           </Cible>
@@ -166,18 +167,18 @@ export function AccueilScreen() {
 
         <Cible id="accueil.loyers">
         <Pressable onPress={() => navigation.navigate('Invoices')} accessibilityRole="button" className="bg-primary rounded-3xl p-5 overflow-hidden active:scale-[0.98]">
-          <Text className="text-white/80">Loyers de {formatMois(s.periode.mois, s.periode.annee)}</Text>
+          <Text className="text-white/80">{tr`Loyers de ${formatMois(s.periode.mois, s.periode.annee)}`}</Text>
           <Text className="text-white text-[36px] leading-[42px] font-bold mt-1 tracking-[-0.4px]">{formatFCFA(s.loyers.regle)}</Text>
-          <Text className="text-white/80">encaissés sur {formatFCFA(s.loyers.attendu)} attendus</Text>
+          <Text className="text-white/80">{tr`encaissés sur ${formatFCFA(s.loyers.attendu)} attendus`}</Text>
           <BarreProgression part={part} />
           <View className="flex-row justify-between mt-3">
-            <Text className="text-white/90">Reste à percevoir</Text>
+            <Text className="text-white/90">{tr`Reste à percevoir`}</Text>
             <Text className="text-accent font-bold">{formatFCFA(s.loyers.reste)}</Text>
           </View>
           {s.loyers.enRetard ? (
             <View className="flex-row items-center mt-3 bg-white/10 rounded-xl px-3 py-2">
               <AlertCircle size={16} color={colors.accent} />
-              <Text className="text-white ml-2 font-medium flex-1">{s.loyers.enRetard} échéance(s) en retard</Text>
+              <Text className="text-white ml-2 font-medium flex-1">{tr`${s.loyers.enRetard} échéance(s) en retard`}</Text>
               <ChevronRight size={16} color={colors.white} />
             </View>
           ) : null}
@@ -187,13 +188,13 @@ export function AccueilScreen() {
         <View className="flex-row gap-3">
           <Chiffre
             icone={<House size={18} color={colors.primary} />}
-            libelle={`Occupation · ${s.occupes}/${s.logements}`}
+            libelle={tr`Occupation · ${s.occupes}/${s.logements}`}
             valeur={`${taux} %`}
             onPress={() => navigation.navigate('Properties')}
           />
           <Chiffre
             icone={<Users size={18} color={colors.primary} />}
-            libelle="Locataires actifs"
+            libelle={tr`Locataires actifs`}
             valeur={String(s.locatairesActifs)}
             onPress={() => navigation.navigate('Tenants')}
           />
@@ -201,30 +202,30 @@ export function AccueilScreen() {
 
         <InvitationCompte onOuvrir={() => navigation.navigate('Synchronisation')} />
 
-        <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Actions rapides</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">{tr`Actions rapides`}</Text>
         <Cible id="accueil.actions">
         <View className="flex-row flex-wrap bg-white rounded-2xl py-2">
-          <Raccourci icone={<Wallet size={22} color={colors.primary} />} libelle="Encaisser un loyer" onPress={() => navigation.navigate('Invoices')} />
-          <Raccourci icone={<Receipt size={22} color={colors.primary} />} libelle="Ajouter une dépense" onPress={() => navigation.navigate('Finances')} />
-          <Raccourci icone={<Zap size={22} color={colors.primary} />} libelle="Électricité" onPress={() => navigation.navigate('Electricite')} />
-          <Raccourci icone={<KeyRound size={22} color={colors.primary} />} libelle="Ajouter un logement" onPress={() => setNouveauLogement(true)} />
-          <Raccourci icone={<UserPlus size={22} color={colors.primary} />} libelle="Nouveau locataire" onPress={() => setNouveauLocataire(true)} />
-          <Raccourci icone={<Database size={22} color={colors.primary} />} libelle="Sauvegarde" onPress={() => navigation.navigate('Sauvegarde')} />
+          <Raccourci icone={<Wallet size={22} color={colors.primary} />} libelle={tr`Encaisser un loyer`} onPress={() => navigation.navigate('Invoices')} />
+          <Raccourci icone={<Receipt size={22} color={colors.primary} />} libelle={tr`Ajouter une dépense`} onPress={() => navigation.navigate('Finances')} />
+          <Raccourci icone={<Zap size={22} color={colors.primary} />} libelle={tr`Électricité`} onPress={() => navigation.navigate('Electricite')} />
+          <Raccourci icone={<KeyRound size={22} color={colors.primary} />} libelle={tr`Ajouter un logement`} onPress={() => setNouveauLogement(true)} />
+          <Raccourci icone={<UserPlus size={22} color={colors.primary} />} libelle={tr`Nouveau locataire`} onPress={() => setNouveauLocataire(true)} />
+          <Raccourci icone={<Database size={22} color={colors.primary} />} libelle={tr`Sauvegarde`} onPress={() => navigation.navigate('Sauvegarde')} />
         </View>
         </Cible>
 
         <View className="flex-row items-center justify-between mt-1">
-          <Text className="text-base font-bold text-ink tracking-[-0.2px]">À traiter</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`À traiter`}</Text>
           {s.alertes.length ? (
             <Pressable onPress={() => navigation.navigate('Notifications')} hitSlop={8} accessibilityRole="button">
-              <Text className="text-primary font-medium text-sm">Tout voir ({s.alertes.length})</Text>
+              <Text className="text-primary font-medium text-sm">{tr`Tout voir (${s.alertes.length})`}</Text>
             </Pressable>
           ) : null}
         </View>
         {s.alertes.length === 0 ? (
           <Carte>
-            <Text className="text-ink font-semibold">Tout est à jour</Text>
-            <Text className="text-muted text-sm mt-0.5">Aucun retard ni alerte pour le moment.</Text>
+            <Text className="text-ink font-semibold">{tr`Tout est à jour`}</Text>
+            <Text className="text-muted text-sm mt-0.5">{tr`Aucun retard ni alerte pour le moment.`}</Text>
           </Carte>
         ) : (
           <View className="bg-white rounded-2xl overflow-hidden">

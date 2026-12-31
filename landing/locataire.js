@@ -8,13 +8,13 @@
     scrollTo(0, 0);
   };
   function afficherMessage(titre, texte, reessayer) {
-    $('m-titre').textContent = titre;
-    $('m-texte').textContent = texte;
+    $('m-titre').textContent = tr(titre);
+    $('m-texte').textContent = tr(texte);
     $('m-bouton').hidden = !reessayer;
     montrer('message');
   }
   const erreur = (zone, texte) => {
-    $(zone).textContent = texte;
+    $(zone).textContent = tr(texte);
     $(zone).hidden = !texte;
   };
   $('m-bouton').onclick = () => location.reload();
@@ -112,12 +112,12 @@
   /** Écran du code. `verrou` : à déverrouiller ; sans lui : choisir un nouveau code. Rend le code choisi, ou null si annulé. */
   function ecranVerrou(verrou) {
     return new Promise((fini) => {
-      $('v-titre').textContent = verrou ? 'Votre espace est protégé' : 'Choisissez un code';
+      $('v-titre').textContent = tr(verrou ? 'Votre espace est protégé' : 'Choisissez un code');
       $('v-code').hidden = Boolean(verrou?.telephone);
       $('v-telephone').hidden = !verrou?.telephone;
       $('v-annuler').hidden = Boolean(verrou);
       $('v-oubli').hidden = !verrou;
-      document.querySelector('label[for=code]').textContent = verrou ? 'Votre code à 4 chiffres' : '4 chiffres au choix, même 0000';
+      document.querySelector('label[for=code]').textContent = tr(verrou ? 'Votre code à 4 chiffres' : '4 chiffres au choix, même 0000');
       $('code').value = '';
       erreur('v-erreur', '');
       montrer('verrou');
@@ -140,7 +140,7 @@
   const el = (balise, classe, ...enfants) => {
     const e = document.createElement(balise);
     if (classe) e.className = classe;
-    e.append(...enfants.filter((x) => x !== '' && x !== null));
+    e.append(...enfants.filter((x) => x !== '' && x !== null).map((x) => (typeof x === 'string' ? tr(x) : x)));
     return e;
   };
   const SVG = 'http://www.w3.org/2000/svg';
@@ -152,16 +152,16 @@
     s.firstChild.setAttribute('href', `#i-${nom}`);
     return s;
   };
-  const nombre = (n) => Math.round(n).toLocaleString('fr-FR');
+  const nombre = (n) => Math.round(n).toLocaleString(langue.region());
   const francs = (n) => `${nombre(n)} FCFA`;
   const jourLocal = (iso) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
-  const date = (iso) => jourLocal(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-  const dateCourte = (iso) => jourLocal(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-  const mois = (e) => new Date(e.annee, e.mois - 1, 15).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const date = (iso) => jourLocal(iso).toLocaleDateString(langue.region(), { day: 'numeric', month: 'long', year: 'numeric' });
+  const dateCourte = (iso) => jourLocal(iso).toLocaleDateString(langue.region(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const mois = (e) => new Date(e.annee, e.mois - 1, 15).toLocaleDateString(langue.region(), { month: 'long', year: 'numeric' });
   const majuscule = (t) => t[0].toUpperCase() + t.slice(1);
   /** Nombre de jours d'ici à cette date (négatif : passée). */
   const dans = (iso) => Math.round((jourLocal(iso.slice(0, 10)) - new Date().setHours(12, 0, 0, 0)) / 86400000);
-  const delai = (n) => (n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`);
+  const delai = (n) => (n === 0 ? tr('aujourd’hui') : n === 1 ? tr('demain') : tr`dans ${n} jours`);
 
   /* Onglets */
   const PAGES = ['accueil', 'paiements', 'documents', 'compteurs', 'reglages'];
@@ -205,44 +205,45 @@
     const carte = (classe, signe, titre, montant, ...suite) =>
       el('section', `loyer ${classe}`, el('p', 'haut', icone(signe), titre), el('p', 'montant', ...montant), ...suite);
     const somme = (n) => [`${nombre(n)} `, el('small', '', 'FCFA')];
-    const avance = x.avance > 0 ? el('p', 'bande', `Gardé pour les prochains loyers : ${francs(x.avance)}`) : '';
+    const avance = x.avance > 0 ? el('p', 'bande', tr`Gardé pour les prochains loyers : ${francs(x.avance)}`) : '';
 
     if (retards.length) {
       const reste = retards.reduce((t, e) => t + e.montant - e.regle, 0);
       const regle = retards.reduce((t, e) => t + e.regle, 0);
       return carte('retard', 'alerte', 'Loyer en retard', somme(reste),
-        el('p', '', `À payer depuis le ${date(retards[0].date)}`),
+        el('p', '', tr`À payer depuis le ${date(retards[0].date)}`),
         regle ? jauge(regle / (regle + reste)) : '',
-        regle ? el('p', 'suite', `Déjà payé : ${francs(regle)}`) : '',
-        suivante ? el('p', 'bande', `Ensuite : ${francs(suivante.montant - suivante.regle)} le ${date(suivante.date)}`) : '', avance);
+        regle ? el('p', 'suite', tr`Déjà payé : ${francs(regle)}`) : '',
+        suivante ? el('p', 'bande', tr`Ensuite : ${francs(suivante.montant - suivante.regle)} le ${date(suivante.date)}`) : '', avance);
     }
     if (!suivante) return carte('', 'paye', 'Loyer', [x.echeances.length ? 'Tout est payé' : 'Aucun loyer enregistré'], avance);
     // Loin de l'échéance, le locataire doit d'abord voir qu'il est à jour.
     return carte('', dans(suivante.date) > 7 ? 'paye' : 'calendrier', dans(suivante.date) > 7 ? 'Vous êtes à jour' : 'Loyer à payer', somme(suivante.montant - suivante.regle),
-      el('p', '', `${dans(suivante.date) > 7 ? 'Prochain loyer' : 'À payer'} ${delai(dans(suivante.date))}, le ${date(suivante.date)}`),
+      el('p', '', tr`${tr(dans(suivante.date) > 7 ? 'Prochain loyer' : 'À payer')} ${delai(dans(suivante.date))}, le ${date(suivante.date)}`),
       suivante.regle ? jauge(suivante.regle / suivante.montant) : '',
-      suivante.regle ? el('p', 'suite', `Déjà payé : ${francs(suivante.regle)}`) : '', avance);
+      suivante.regle ? el('p', 'suite', tr`Déjà payé : ${francs(suivante.regle)}`) : '', avance);
   }
 
-  const signeCompteur = (c) => (/eau/i.test(c.nom) ? 'eau' : 'courant');
+  const signeCompteur = (c) => (/eau|water/i.test(c.nom) ? 'eau' : 'courant');
   function carteCompteur(c) {
     const n = c.epuisement ? dans(c.epuisement) : null;
     const etat = n === null ? '' : n < 0 ? 'mauvais' : n <= 13 ? 'partiel' : 'bon';
     return el('section', `compteur ${etat}`,
       el('p', 'haut', el('span', 'pastille', icone(signeCompteur(c))), c.nom),
-      el('p', 'montant', n === null ? `${c.stock.toLocaleString('fr-FR')} ${c.unite}` : n < 0 ? 'Crédit terminé ?' : n === 0 ? 'Dernier jour' : `${n} jour${n > 1 ? 's' : ''}`),
+      el('p', 'montant', n === null ? `${c.stock.toLocaleString(langue.region())} ${c.unite}` : n < 0 ? 'Crédit terminé ?' : n === 0 ? 'Dernier jour' : n > 1 ? tr`${n} jours` : tr`${n} jour`),
       // Jauge pleine : un mois de crédit ou plus.
       n === null ? '' : jauge(n < 0 ? 0.03 : Math.max(0.03, n / 30)),
-      el('p', '', n === null ? 'Crédit restant' : n < 0 ? 'Vérifiez votre compteur.' : `Crédit restant estimé, jusqu’au ${date(c.epuisement)}`),
-      el('p', 'discret', `${n === null ? '' : `${c.stock.toLocaleString('fr-FR')} ${c.unite} au dernier calcul. `}Coupure à l’index ${c.coupure.toLocaleString('fr-FR')}.${c.releveLe ? ` Relevé du ${date(c.releveLe)}.` : ''}`));
+      el('p', '', n === null ? 'Crédit restant' : n < 0 ? 'Vérifiez votre compteur.' : tr`Crédit restant estimé, jusqu’au ${date(c.epuisement)}`),
+      el('p', 'discret', `${n === null ? '' : tr`${c.stock.toLocaleString(langue.region())} ${c.unite} au dernier calcul. `}${tr`Coupure à l’index ${c.coupure.toLocaleString(langue.region())}.`}${c.releveLe ? tr` Relevé du ${date(c.releveLe)}.` : ''}`));
   }
 
   const SORTES = { recu: ['Reçus', 'recu', 'bon'], facture: ['Factures', 'facture', ''], compteur: ['Compteurs', 'courant', 'partiel'], contrat: ['Contrat', 'papier', ''] };
   let filtre = '';
 
   function afficher({ espace: x, publie_le }) {
-    $('titre').textContent = `${new Date().getHours() >= 18 ? 'Bonsoir' : 'Bonjour'}, ${x.nom}`;
-    $('sous-titre').textContent = x.logement || 'Votre logement';
+    langue.choisir(x.langue === 'en' ? 'en' : 'fr');
+    $('titre').textContent = new Date().getHours() >= 18 ? tr`Bonsoir, ${x.nom}` : tr`Bonjour, ${x.nom}`;
+    $('sous-titre').textContent = x.logement || tr('Votre logement');
 
     const dues = x.echeances.filter((e) => e.regle < e.montant);
     $('loyer').replaceChildren(carteLoyer(x, dues));
@@ -252,7 +253,7 @@
     $('avis').replaceChildren(...x.compteurs.filter((c) => c.epuisement && dans(c.epuisement) <= 13).map((c) => {
       const n = dans(c.epuisement);
       const b = el('button', n < 0 ? 'avis grave' : 'avis', icone(signeCompteur(c)),
-        el('span', '', n < 0 ? `${c.nom} : votre crédit est sans doute terminé. Vérifiez votre compteur.` : `${c.nom} : votre crédit peut se terminer ${delai(n)}.`), icone('suite'));
+        el('span', '', n < 0 ? tr`${c.nom} : votre crédit est sans doute terminé. Vérifiez votre compteur.` : tr`${c.nom} : votre crédit peut se terminer ${delai(n)}.`), icone('suite'));
       b.type = 'button';
       b.onclick = () => ouvrirPage('compteurs');
       return b;
@@ -289,7 +290,7 @@
     $('b-payes').hidden = !payees.length;
     liste('a-payer', dues.map((e) => {
       const [signe, etat, mot] = dans(e.date) < 0 ? ['alerte', 'mauvais', 'En retard'] : e.regle > 0 ? ['calendrier', 'partiel', 'Payé en partie'] : ['calendrier', '', 'À venir'];
-      return rang('div', signe, etat, majuscule(mois(e)), `Avant le ${dateCourte(e.date)}`, francs(e.montant - e.regle), mot);
+      return rang('div', signe, etat, majuscule(mois(e)), tr`Avant le ${dateCourte(e.date)}`, francs(e.montant - e.regle), mot);
     }), 4);
     liste('payes', payees.map((e) => rang('div', 'paye', 'bon', majuscule(mois(e)), '', francs(e.montant), 'Payé')), 6);
 
@@ -328,7 +329,7 @@
     liste('derniers', recents.map(ligneDocument), 3);
 
     /* Compteurs : l'onglet n'existe que si le logement en a un. */
-    const nom = x.compteurs.length === 1 ? x.compteurs[0].nom : 'Compteurs';
+    const nom = x.compteurs.length === 1 ? x.compteurs[0].nom : tr('Compteurs');
     $('o-compteurs').hidden = !x.compteurs.length;
     if (x.compteurs.length) $('o-compteurs').replaceChildren(icone(signeCompteur(x.compteurs[0])), el('span', '', nom));
     $('o-compteurs').setAttribute('aria-label', nom);
@@ -336,7 +337,7 @@
     $('compteurs').replaceChildren(...x.compteurs.map(carteCompteur));
     if (!x.compteurs.length && !$('p-compteurs').hidden) ouvrirPage('accueil');
 
-    $('maj').textContent = `Informations envoyées par ${x.bailleur.nom || 'votre propriétaire'} le ${new Date(publie_le).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}.`;
+    $('maj').textContent = tr`Informations envoyées par ${x.bailleur.nom || tr('votre propriétaire')} le ${new Date(publie_le).toLocaleString(langue.region(), { dateStyle: 'long', timeStyle: 'short' })}.`;
   }
 
   /* ---------- Lecture d'un document ---------- */
@@ -375,7 +376,7 @@
   const telephonePossible = await (window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.() ?? Promise.resolve(false)).catch(() => false);
   function afficherReglages() {
     const verrou = lire('onile:verrou');
-    $('mettre-code').lastElementChild.textContent = verrou?.code ? 'Changer mon code' : 'Protéger par un code';
+    $('mettre-code').lastElementChild.textContent = tr(verrou?.code ? 'Changer mon code' : 'Protéger par un code');
     $('l-telephone').hidden = !telephonePossible || Boolean(verrou?.telephone);
     $('enlever-verrou').hidden = !verrou;
   }
@@ -420,7 +421,7 @@
     history.replaceState(null, '', iOS ? `/locataire#${acces.id}.${acces.cle}.j${acces.jeton}` : '/locataire');
     const verrou = lire('onile:verrou');
     if (verrou) await ecranVerrou(verrou);
-    $('m-titre').textContent = 'Ouverture de votre espace';
+    $('m-titre').textContent = tr('Ouverture de votre espace');
     montrer('message');
     afficher(await charger(acces));
   } catch (e) {

@@ -12,6 +12,7 @@ import { appliquerReponse, ecrireLien, effacerSignatureLocataire, lireLiens, pre
 import { getBail } from '../repositories/bauxRepository';
 import { aesExpo } from './sauvegarde';
 import { jetonSession } from './synchronisation';
+import { tr } from '../i18n';
 
 const URL_API = (process.env.EXPO_PUBLIC_API_URL || 'https://onile.geobizbenin.com').replace(/\/$/, '');
 /** Page du site où le locataire lit et signe (landing/signer.html). */
@@ -39,15 +40,15 @@ export async function appeler(methode: string, chemin: string, jeton: string, co
     });
     return { statut: r.status, donnees: (await r.json().catch(() => ({}))) as Record<string, unknown> };
   } catch {
-    throw new ErreurMetier('Pas de réponse du serveur. Vérifiez votre connexion Internet, puis réessayez.');
+    throw new ErreurMetier(tr`Pas de réponse du serveur. Vérifiez votre connexion Internet, puis réessayez.`);
   } finally {
     clearTimeout(minuterie);
   }
 }
 
-export async function exigerJeton(raison = 'La signature du locataire vous reviendra par ce compte.'): Promise<string> {
+export async function exigerJeton(raison = tr`La signature du locataire vous reviendra par ce compte.`): Promise<string> {
   const jeton = await jetonSession();
-  if (!jeton) throw new ErreurMetier(`Connectez-vous d’abord à votre compte : Paramètres, puis Synchronisation. ${raison}`);
+  if (!jeton) throw new ErreurMetier(tr`Connectez-vous d’abord à votre compte : Paramètres, puis Synchronisation. ${raison}`);
   return jeton;
 }
 
@@ -58,7 +59,7 @@ export async function creerLien(contratId: number): Promise<void> {
   const cle = aesExpo.aleatoire(32);
   const scelle = await aesExpo.chiffrer(cle, new TextEncoder().encode(JSON.stringify(document)));
   const { statut, donnees } = await appeler('POST', '/signatures', jeton, { document: { iv: versBase64(scelle.iv), donnees: versBase64(scelle.donnees) } });
-  if (statut !== 201) throw new ErreurMetier(typeof donnees.erreur === 'string' ? donnees.erreur : 'Le lien n’a pas pu être créé. Réessayez dans un instant.');
+  if (statut !== 201) throw new ErreurMetier(typeof donnees.erreur === 'string' ? donnees.erreur : tr`Le lien n’a pas pu être créé. Réessayez dans un instant.`);
   await ecrireLien(db, contratId, {
     id: String(donnees.id),
     cle: enHexa(cle),
@@ -70,7 +71,7 @@ export async function creerLien(contratId: number): Promise<void> {
 
 export async function annulerLien(contratId: number, lien: LienSignature): Promise<void> {
   const { statut } = await appeler('DELETE', `/signatures/${lien.id}`, await exigerJeton());
-  if (statut !== 200 && statut !== 404) throw new ErreurMetier('Le lien n’a pas pu être annulé. Réessayez dans un instant.');
+  if (statut !== 200 && statut !== 404) throw new ErreurMetier(tr`Le lien n’a pas pu être annulé. Réessayez dans un instant.`);
   await ecrireLien(await getDatabase(), contratId, null);
 }
 
@@ -109,10 +110,10 @@ async function recevoir(): Promise<number> {
       // Lien trop ancien (effacé par le serveur) ou créé avec un autre compte.
       await ecrireLien(db, contratId, null);
       traites++;
-      if (!(await getBail(db, contratId)).signature_locataire) informer('Lien de signature effacé', 'Le locataire n’a pas signé à temps. Envoyez-lui un nouveau lien depuis le contrat.');
+      if (!(await getBail(db, contratId)).signature_locataire) informer(tr`Lien de signature effacé`, tr`Le locataire n’a pas signé à temps. Envoyez-lui un nouveau lien depuis le contrat.`);
       continue;
     }
-    if (statut !== 200) throw new ErreurMetier('Le serveur ne répond pas correctement. Réessayez dans un instant.');
+    if (statut !== 200) throw new ErreurMetier(tr`Le serveur ne répond pas correctement. Réessayez dans un instant.`);
     const recu = donnees.reponse as Enveloppe | null;
     if (!recu) continue;
 
@@ -122,16 +123,16 @@ async function recevoir(): Promise<number> {
       const clair = await aesExpo.dechiffrer(depuisHexa(lien.cle), depuisBase64(recu.iv), depuisBase64(recu.donnees));
       reponse = lireReponseSignature(depuisUtf8(clair));
     } catch {
-      informer('Signature illisible', `La réponse de ${locataire} est abîmée. Envoyez un nouveau lien.`);
+      informer(tr`Signature illisible`, tr`La réponse de ${locataire} est abîmée. Envoyez un nouveau lien.`);
     }
     if (reponse) {
       // Une erreur d'enregistrement remonte : la copie du serveur est gardée et on réessaiera.
       const enregistree = await appliquerReponse(db, contratId, lien, reponse, aujourdhui());
       informer(
-        enregistree ? 'Contrat signé à distance' : 'Signature à refaire',
+        enregistree ? tr`Contrat signé à distance` : tr`Signature à refaire`,
         enregistree
-          ? `${locataire} a signé. Sa signature et la photo de sa pièce sont dans le contrat.`
-          : `${locataire} a signé, mais le contrat a changé depuis l’envoi du lien. La photo de la pièce est gardée. Envoyez un nouveau lien pour faire signer le nouveau texte.`
+          ? tr`${locataire} a signé. Sa signature et la photo de sa pièce sont dans le contrat.`
+          : tr`${locataire} a signé, mais le contrat a changé depuis l’envoi du lien. La photo de la pièce est gardée. Envoyez un nouveau lien pour faire signer le nouveau texte.`
       );
     }
     // D'abord enregistré sur le téléphone, ensuite seulement effacé du serveur.

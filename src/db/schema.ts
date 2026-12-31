@@ -497,6 +497,12 @@ CREATE TABLE documents_signes (
 );
 `;
 
+/** Langue dans laquelle ses documents et messages sont rédigés ; celle du contrat est figée à la signature (NULL : français). */
+const V15 = `
+ALTER TABLE locataires ADD COLUMN langue TEXT NOT NULL DEFAULT 'fr' CHECK (langue IN ('fr', 'en'));
+ALTER TABLE baux ADD COLUMN langue TEXT;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -512,6 +518,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 12, description: 'Compte agence, logo, cachet, chèque et reçu d’entrée', sql: V12 },
   { version: 13, description: 'Endroit où se trouve la maison', sql: V13 },
   { version: 14, description: 'Documents signés sur papier', sql: V14 },
+  { version: 15, description: 'Langue du locataire', sql: V15 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

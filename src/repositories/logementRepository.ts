@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerMontant, texteOuNull } from '../domain/erreurs';
+import { tr } from '../i18n';
 
 export type TypeLogement = 'entree_couchee' | 'chambre_salon' | 'autre';
 
@@ -85,23 +86,23 @@ const SELECT_AVEC_OCCUPANT = `
 
 function valider(donnees: DonneesLogement) {
   const reference = donnees.reference.trim();
-  if (!reference) throw new ErreurMetier('La référence du logement est obligatoire.');
-  if (!(donnees.type in LIBELLES_TYPE_LOGEMENT)) throw new ErreurMetier('Type de logement inconnu.');
+  if (!reference) throw new ErreurMetier(tr`La référence du logement est obligatoire.`);
+  if (!(donnees.type in LIBELLES_TYPE_LOGEMENT)) throw new ErreurMetier(tr`Type de logement inconnu.`);
   const libelle = donnees.type === 'autre' ? texteOuNull(donnees.type_libelle) : null;
-  if (libelle && libelle.length > 60) throw new ErreurMetier('Type de logement trop long (60 caractères au plus).');
+  if (libelle && libelle.length > 60) throw new ErreurMetier(tr`Type de logement trop long (60 caractères au plus).`);
   return {
     reference,
     type: donnees.type,
     type_libelle: libelle,
     description: texteOuNull(donnees.description),
-    loyer_indicatif: exigerMontant(donnees.loyer_indicatif, 'Loyer'),
-    toilettes: exigerMontant(donnees.toilettes, 'Toilettes'),
+    loyer_indicatif: exigerMontant(donnees.loyer_indicatif, tr`Loyer`),
+    toilettes: exigerMontant(donnees.toilettes, tr`Toilettes`),
   };
 }
 
 async function exigerReferenceLibre(db: SqlDatabase, reference: string, saufId?: number) {
   const existant = await db.get<{ id: number }>('SELECT id FROM logements WHERE reference = ? COLLATE NOCASE', [reference]);
-  if (existant && existant.id !== saufId) throw new ErreurMetier('Un logement porte déjà cette référence.');
+  if (existant && existant.id !== saufId) throw new ErreurMetier(tr`Un logement porte déjà cette référence.`);
 }
 
 /**
@@ -140,7 +141,7 @@ export async function modifierLogement(db: SqlDatabase, id: number, donnees: Don
     'UPDATE logements SET reference = ?, type = ?, type_libelle = ?, description = ?, loyer_indicatif = ?, toilettes = ? WHERE id = ?',
     [v.reference, v.type, v.type_libelle, v.description, v.loyer_indicatif, v.toilettes, id]
   );
-  if (changes === 0) throw new ErreurMetier('Logement introuvable.');
+  if (changes === 0) throw new ErreurMetier(tr`Logement introuvable.`);
 }
 
 async function aUnContratActif(db: SqlDatabase, id: number) {
@@ -155,10 +156,10 @@ async function aUnContratActif(db: SqlDatabase, id: number) {
 export async function retirerLogement(db: SqlDatabase, id: number): Promise<'supprime' | 'archive'> {
   return db.transaction(async (tx) => {
     if (await aUnContratActif(tx, id)) {
-      throw new ErreurMetier('Ce logement est occupé : terminez d’abord le contrat du locataire.');
+      throw new ErreurMetier(tr`Ce logement est occupé : terminez d’abord le contrat du locataire.`);
     }
     const reserve = await tx.get<{ nom_complet: string }>("SELECT nom_complet FROM reservations WHERE logement_id = ? AND statut = 'en_attente'", [id]);
-    if (reserve) throw new ErreurMetier(`Ce logement est réservé par ${reserve.nom_complet} : annulez d’abord la réservation.`);
+    if (reserve) throw new ErreurMetier(tr`Ce logement est réservé par ${reserve.nom_complet} : annulez d’abord la réservation.`);
     const historique = await tx.get<{ n: number }>(
       'SELECT (SELECT count(*) FROM contrats WHERE logement_id = ?) + (SELECT count(*) FROM reservations WHERE logement_id = ?) AS n',
       [id, id]

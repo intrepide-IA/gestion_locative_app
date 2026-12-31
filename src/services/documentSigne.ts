@@ -6,11 +6,12 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { ErreurMetier } from '../domain/erreurs';
 import { PAGES_SIGNEES_MAX } from '../repositories/documentsSignesRepository';
 import { reduireImage } from './images';
+import { tr } from '../i18n';
 
 const PDF_MAX = 2_900_000;
 
 export async function photosEnPages(uris: string[]): Promise<string[]> {
-  if (uris.length > PAGES_SIGNEES_MAX) throw new ErreurMetier(`${PAGES_SIGNEES_MAX} pages au maximum.`);
+  if (uris.length > PAGES_SIGNEES_MAX) throw new ErreurMetier(tr`${PAGES_SIGNEES_MAX} pages au maximum.`);
   const pages: string[] = [];
   // Une à la fois : quinze photos ouvertes ensemble saturent la mémoire d'un petit téléphone.
   for (const uri of uris) pages.push(await reduireImage(uri, { largeur: 1000, format: 'jpeg' }));
@@ -27,7 +28,7 @@ export async function choisirPdfSigne(): Promise<string[] | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf'], copyToCacheDirectory: true });
   if (r.canceled || !r.assets[0]) return null;
   const { uri, size, file } = r.assets[0];
-  if ((size ?? 0) > PDF_MAX) throw new ErreurMetier('PDF trop lourd (3 Mo au maximum). Photographiez plutôt les pages.');
+  if ((size ?? 0) > PDF_MAX) throw new ErreurMetier(tr`PDF trop lourd (3 Mo au maximum). Photographiez plutôt les pages.`);
   if (Platform.OS === 'web' && file) {
     const octets = new Uint8Array(await file.arrayBuffer());
     let binaire = '';

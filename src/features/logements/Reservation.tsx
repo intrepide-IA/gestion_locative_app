@@ -22,6 +22,7 @@ import type { SqlDatabase } from '../../db/types';
 import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
 import { annulerReservation, reservationEnAttente, reserverLogement, type ReservationDetaillee } from '../../repositories/reservationRepository';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
@@ -35,7 +36,7 @@ interface PropsReservation {
 
 export function ReservationForm({ logement, onFermer, onEnregistre }: PropsReservation) {
   return (
-    <Feuille ouverte={logement !== null} onFermer={onFermer} titre={logement ? `Réserver ${logement.reference}` : 'Réserver'}>
+    <Feuille ouverte={logement !== null} onFermer={onFermer} titre={logement ? tr`Réserver ${logement.reference}` : tr`Réserver`}>
       {logement ? <FormulaireReservation logement={logement} onEnregistre={onEnregistre} onTerminer={onFermer} /> : null}
     </Feuille>
   );
@@ -67,8 +68,8 @@ function FormulaireReservation({
 
   const enregistrer = async () => {
     const e: Record<string, string> = {};
-    if (!nom.trim()) e.nom = 'Indiquez le nom de la personne.';
-    if (!m) e.montant = 'Montant en FCFA, chiffres uniquement.';
+    if (!nom.trim()) e.nom = tr`Indiquez le nom de la personne.`;
+    if (!m) e.montant = tr`Montant en FCFA, chiffres uniquement.`;
     setErreurs(e);
     if (Object.keys(e).length) return;
     setEnCours(true);
@@ -88,7 +89,7 @@ function FormulaireReservation({
       setResultat(r);
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -99,25 +100,25 @@ function FormulaireReservation({
       <>
         <View className="items-center py-2">
           <CheckCircle2 size={56} color={colors.secondary} />
-          <Text className="text-xl font-bold text-ink mt-2">Chambre réservée</Text>
-          <Text className="text-muted">Reçu {resultat.numero}</Text>
+          <Text className="text-xl font-bold text-ink mt-2">{tr`Chambre réservée`}</Text>
+          <Text className="text-muted">{tr`Reçu ${resultat.numero}`}</Text>
         </View>
         <Carte>
-          <LigneInfo libelle="Logement" valeur={logement.reference} />
-          <LigneInfo libelle="Réservé par" valeur={nom.trim()} />
-          <LigneInfo libelle="Montant reçu" valeur={formatFCFA(m ?? 0)} />
-          <LigneInfo libelle="Date d’entrée" valeur="À fixer" />
+          <LigneInfo libelle={tr`Logement`} valeur={logement.reference} />
+          <LigneInfo libelle={tr`Réservé par`} valeur={nom.trim()} />
+          <LigneInfo libelle={tr`Montant reçu`} valeur={formatFCFA(m ?? 0)} />
+          <LigneInfo libelle={tr`Date d’entrée`} valeur={tr`À fixer`} />
         </Carte>
         <Text className="text-muted text-sm">
-          Aucun loyer n’est compté avant l’entrée. Quand la chambre est prête, ouvrez-la et touchez « Faire entrer » : ce versement devient la caution.
+          {tr`Aucun loyer n’est compté avant l’entrée. Quand la chambre est prête, ouvrez-la et touchez « Faire entrer » : ce versement devient la caution.`}
         </Text>
         <Bouton
-          titre="Voir et partager le reçu"
+          titre={tr`Voir et partager le reçu`}
           variante="action"
           icone={<Share2 size={18} color={colors.ink} />}
           onPress={() => ouvrirApercu(() => preparerRecuReservation(resultat.id))}
         />
-        <Bouton titre="Terminer" variante="secondaire" onPress={onTerminer} />
+        <Bouton titre={tr`Terminer`} variante="secondaire" onPress={onTerminer} />
       </>
     );
   }
@@ -126,30 +127,29 @@ function FormulaireReservation({
     <>
       <View className="bg-primary/10 rounded-xl px-4 py-3">
         <Text className="text-ink text-sm">
-          La personne paie maintenant pour retenir la chambre ; elle entrera quand la chambre sera prête. Pas de date d’entrée à donner : aucun
-          loyer n’est compté d’ici là.
+          {tr`La personne paie maintenant pour retenir la chambre ; elle entrera quand la chambre sera prête. Pas de date d’entrée à donner : aucun loyer n’est compté d’ici là.`}
         </Text>
       </View>
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Personne</Text>
-      <Champ libelle="Nom complet" obligatoire value={nom} onChangeText={setNom} erreur={erreurs.nom} placeholder="Ex. Koffi Mensah" />
-      <Champ libelle="Téléphone (WhatsApp)" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" placeholder="01 XX XX XX XX" />
-      <Champ libelle="Pièce d’identité" value={piece} onChangeText={setPiece} placeholder="N° CNI ou passeport (facultatif)" />
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">Versement</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">{tr`Personne`}</Text>
+      <Champ libelle={tr`Nom complet`} obligatoire value={nom} onChangeText={setNom} erreur={erreurs.nom} placeholder={tr`Ex. Koffi Mensah`} />
+      <Champ libelle={tr`Téléphone (WhatsApp)`} value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" placeholder={tr`01 XX XX XX XX`} />
+      <Champ libelle={tr`Pièce d’identité`} value={piece} onChangeText={setPiece} placeholder={tr`N° CNI ou passeport (facultatif)`} />
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">{tr`Versement`}</Text>
       <Champ
-        libelle="Montant reçu (FCFA)"
+        libelle={tr`Montant reçu (FCFA)`}
         obligatoire
         value={montant}
         onChangeText={setMontant}
         keyboardType="number-pad"
         erreur={erreurs.montant}
-        aide={logement.loyerMensuel > 0 ? `Proposé : 3 mois de loyer (${formatFCFA(logement.loyerMensuel)} / mois).` : undefined}
+        aide={logement.loyerMensuel > 0 ? tr`Proposé : 3 mois de loyer (${formatFCFA(logement.loyerMensuel)} / mois).` : undefined}
       />
-      <Choix libelle="Mode de paiement" options={MODES} valeur={mode} onChange={setMode} />
-      <ChampDate libelle="Date du versement" valeur={date} onChange={setDate} />
-      <Champ libelle="Référence" value={reference} onChangeText={setReference} placeholder="N° de transaction Mobile Money (facultatif)" />
-      <Champ libelle="Note" value={notes} onChangeText={setNotes} placeholder="Ex. travaux de peinture en cours (facultatif)" multiline />
+      <Choix libelle={tr`Mode de paiement`} options={MODES} valeur={mode} onChange={setMode} />
+      <ChampDate libelle={tr`Date du versement`} valeur={date} onChange={setDate} />
+      <Champ libelle={tr`Référence`} value={reference} onChangeText={setReference} placeholder={tr`N° de transaction Mobile Money (facultatif)`} />
+      <Champ libelle={tr`Note`} value={notes} onChangeText={setNotes} placeholder={tr`Ex. travaux de peinture en cours (facultatif)`} multiline />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer la réservation" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer la réservation`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
@@ -173,28 +173,28 @@ export function ReservationEnCours({
     <>
       <Carte>
         <View className="flex-row items-center justify-between mb-1">
-          <Text className="text-base font-bold text-ink tracking-[-0.2px]">Réservation</Text>
-          <Badge libelle="En attente d’entrée" ton="info" />
+          <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Réservation`}</Text>
+          <Badge libelle={tr`En attente d’entrée`} ton="info" />
         </View>
         <Text className="text-base font-semibold text-ink">{r.nom_complet}</Text>
         {r.telephone ? <Text className="text-muted">{r.telephone}</Text> : null}
         <View className="mt-2">
-          <LigneInfo libelle="Versé le" valeur={formatDate(r.date_versement)} />
-          <LigneInfo libelle="Montant" valeur={formatFCFA(r.montant)} />
-          <LigneInfo libelle="Moyen" valeur={LIBELLES_MODE[r.mode]} />
-          <LigneInfo libelle="Reçu" valeur={r.numero} />
+          <LigneInfo libelle={tr`Versé le`} valeur={formatDate(r.date_versement)} />
+          <LigneInfo libelle={tr`Montant`} valeur={formatFCFA(r.montant)} />
+          <LigneInfo libelle={tr`Moyen de paiement`} valeur={LIBELLES_MODE[r.mode]} />
+          <LigneInfo libelle={tr`Reçu`} valeur={r.numero} />
         </View>
         {r.notes ? <Text className="text-muted pt-2">{r.notes}</Text> : null}
       </Carte>
       <BoutonsContact telephone={r.telephone} />
-      <Bouton titre={`Faire entrer ${r.nom_complet}`} icone={<LogIn size={18} color={colors.white} />} onPress={() => onEntrer(r)} />
+      <Bouton titre={tr`Faire entrer ${r.nom_complet}`} icone={<LogIn size={18} color={colors.white} />} onPress={() => onEntrer(r)} />
       <Bouton
-        titre="Voir et partager le reçu"
+        titre={tr`Voir et partager le reçu`}
         variante="secondaire"
         icone={<Share2 size={18} color={colors.primary} />}
         onPress={() => ouvrirApercu(() => preparerRecuReservation(r.id))}
       />
-      <Bouton titre="Annuler la réservation" variante="danger" icone={<XCircle size={18} color={colors.danger} />} onPress={() => onAnnuler(r)} />
+      <Bouton titre={tr`Annuler la réservation`} variante="danger" icone={<XCircle size={18} color={colors.danger} />} onPress={() => onAnnuler(r)} />
     </>
   );
 }
@@ -211,7 +211,7 @@ export function AnnulationReservationForm({
   onAnnulee: () => void;
 }) {
   return (
-    <Feuille ouverte={reservation !== null} onFermer={onFermer} titre="Annuler la réservation">
+    <Feuille ouverte={reservation !== null} onFermer={onFermer} titre={tr`Annuler la réservation`}>
       {reservation ? <FormulaireAnnulation r={reservation} onAnnulee={onAnnulee} /> : null}
     </Feuille>
   );
@@ -228,9 +228,9 @@ function FormulaireAnnulation({ r, onAnnulee }: { r: ReservationDetaillee; onAnn
   const montantRendu = rendu.trim() === '' ? 0 : lireMontant(rendu);
 
   const valider = async () => {
-    if (!motif.trim()) return setErreur('Indiquez le motif de l’annulation.');
+    if (!motif.trim()) return setErreur(tr`Indiquez le motif de l’annulation.`);
     if (cas === 'desistement' && (montantRendu === null || montantRendu > r.montant)) {
-      return setErreur(`Somme rendue : de 0 à ${formatFCFA(r.montant)}.`);
+      return setErreur(tr`Somme rendue : de 0 à ${formatFCFA(r.montant)}.`);
     }
     setEnCours(true);
     setErreur('');
@@ -244,7 +244,7 @@ function FormulaireAnnulation({ r, onAnnulee }: { r: ReservationDetaillee; onAnn
       });
       onAnnulee();
     } catch (error) {
-      setErreur(messageErreur(error, 'Annulation impossible.'));
+      setErreur(messageErreur(error, tr`Annulation impossible.`));
       setEnCours(false);
     }
   };
@@ -252,43 +252,43 @@ function FormulaireAnnulation({ r, onAnnulee }: { r: ReservationDetaillee; onAnn
   return (
     <>
       <Carte>
-        <LigneInfo libelle="Réservé par" valeur={r.nom_complet} />
-        <LigneInfo libelle="Logement" valeur={r.logement_reference} />
-        <LigneInfo libelle="Versé" valeur={`${formatFCFA(r.montant)} le ${formatDate(r.date_versement)}`} />
+        <LigneInfo libelle={tr`Réservé par`} valeur={r.nom_complet} />
+        <LigneInfo libelle={tr`Logement`} valeur={r.logement_reference} />
+        <LigneInfo libelle={tr`Versé`} valeur={tr`${formatFCFA(r.montant)} le ${formatDate(r.date_versement)}`} />
       </Carte>
       <Choix
-        libelle="Pourquoi annuler ?"
+        libelle={tr`Pourquoi annuler ?`}
         options={[
-          { valeur: 'desistement' as const, libelle: 'La personne renonce', detail: 'Vous rendez tout, une partie ou rien' },
-          { valeur: 'erreur' as const, libelle: 'Erreur de saisie', detail: 'Le versement est retiré des finances' },
+          { valeur: 'desistement' as const, libelle: tr`La personne renonce`, detail: tr`Vous rendez tout, une partie ou rien` },
+          { valeur: 'erreur' as const, libelle: tr`Erreur de saisie`, detail: tr`Le versement est retiré des finances` },
         ]}
         valeur={cas}
         onChange={setCas}
       />
-      <Champ libelle="Motif" obligatoire value={motif} onChangeText={setMotif} placeholder={cas === 'erreur' ? 'Ex. mauvais montant saisi' : 'Ex. a trouvé une autre chambre'} />
+      <Champ libelle={tr`Motif`} obligatoire value={motif} onChangeText={setMotif} placeholder={cas === 'erreur' ? tr`Ex. mauvais montant saisi` : tr`Ex. a trouvé une autre chambre`} />
       {cas === 'desistement' ? (
         <>
           <Champ
-            libelle="Somme rendue (FCFA)"
+            libelle={tr`Somme rendue (FCFA)`}
             value={rendu}
             onChangeText={setRendu}
             keyboardType="number-pad"
-            aide="0 si vous gardez tout. Ce qui n’est pas rendu reste dans vos recettes."
+            aide={tr`0 si vous gardez tout. Ce qui n’est pas rendu reste dans vos recettes.`}
           />
           {montantRendu ? (
             <>
-              <Choix libelle="Rendue par" options={MODES} valeur={mode} onChange={setMode} />
-              <ChampDate libelle="Date du remboursement" valeur={date} onChange={setDate} />
+              <Choix libelle={tr`Rendue par`} options={MODES} valeur={mode} onChange={setMode} />
+              <ChampDate libelle={tr`Date du remboursement`} valeur={date} onChange={setDate} />
             </>
           ) : null}
         </>
       ) : null}
       <View className="flex-row items-center gap-2">
         <CalendarClock size={16} color={colors.muted} />
-        <Text className="text-muted text-xs flex-1">La chambre redevient libre. Le reçu reste dans l’historique, marqué « annulé ».</Text>
+        <Text className="text-muted text-xs flex-1">{tr`La chambre redevient libre. Le reçu reste dans l’historique, marqué « annulé ».`}</Text>
       </View>
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Annuler la réservation" variante="danger" onPress={valider} chargement={enCours} />
+      <Bouton titre={tr`Annuler la réservation`} variante="danger" onPress={valider} chargement={enCours} />
     </>
   );
 }

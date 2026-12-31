@@ -13,6 +13,7 @@ import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { LIBELLES_MODE, type ModePaiement } from './loyerRepository';
 import { prochainNumero } from './numerotation';
+import { tr } from '../i18n';
 
 export type StatutReservation = 'en_attente' | 'convertie' | 'annulee';
 
@@ -106,26 +107,26 @@ export async function reserverLogement(
   maintenant = new Date().toISOString()
 ): Promise<{ id: number; numero: string }> {
   const nom = r.nom_complet.trim().replace(/\s+/g, ' ');
-  if (!nom) throw new ErreurMetier('Indiquez le nom de la personne qui réserve.');
-  const montant = exigerMontant(r.montant, 'Montant versé', { strictementPositif: true });
-  const date = exigerDate(r.dateVersement, 'Date du versement');
-  if (!(r.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+  if (!nom) throw new ErreurMetier(tr`Indiquez le nom de la personne qui réserve.`);
+  const montant = exigerMontant(r.montant, tr`Montant versé`, { strictementPositif: true });
+  const date = exigerDate(r.dateVersement, tr`Date du versement`);
+  if (!(r.mode in LIBELLES_MODE)) throw new ErreurMetier(tr`Mode de paiement inconnu.`);
 
   return db.transaction(async (tx) => {
     const logement = await tx.get<{ reference: string; archive: number; usage: string }>(
       'SELECT reference, archive, usage FROM logements WHERE id = ?',
       [r.logementId]
     );
-    if (!logement || logement.usage !== 'location') throw new ErreurMetier('Logement introuvable.');
-    if (logement.archive) throw new ErreurMetier('Ce logement est archivé.');
+    if (!logement || logement.usage !== 'location') throw new ErreurMetier(tr`Logement introuvable.`);
+    if (logement.archive) throw new ErreurMetier(tr`Ce logement est archivé.`);
     const occupe = await tx.get<{ n: number }>("SELECT count(*) AS n FROM contrats WHERE logement_id = ? AND statut = 'actif'", [r.logementId]);
-    if ((occupe?.n ?? 0) > 0) throw new ErreurMetier('Ce logement est occupé : il ne peut pas être réservé.');
+    if ((occupe?.n ?? 0) > 0) throw new ErreurMetier(tr`Ce logement est occupé : il ne peut pas être réservé.`);
     const deja = await tx.get<{ nom_complet: string }>("SELECT nom_complet FROM reservations WHERE logement_id = ? AND statut = 'en_attente'", [r.logementId]);
-    if (deja) throw new ErreurMetier(`Ce logement est déjà réservé par ${deja.nom_complet}.`);
+    if (deja) throw new ErreurMetier(tr`Ce logement est déjà réservé par ${deja.nom_complet}.`);
 
     const numero = await prochainNumero(tx, 'REC', Number(date.slice(0, 4)));
     const categorie = await tx.get<{ id: number }>("SELECT id FROM categories_financieres WHERE code = 'reservation'");
-    if (!categorie) throw new ErreurMetier('Catégorie « Réservations de logement » introuvable.');
+    if (!categorie) throw new ErreurMetier(tr`Catégorie « Réservations de logement » introuvable.`);
     const { lastInsertRowId: mouvementId } = await tx.run(
       `INSERT INTO mouvements_financiers (reference, date_operation, sens, montant, categorie_id, mode, description, beneficiaire, logement_id, statut, cree_le)
        VALUES (?, ?, 'entree', ?, ?, ?, ?, ?, ?, 'valide', ?)`,
@@ -161,12 +162,12 @@ export async function modifierCoordonneesReservation(
   c: { nom_complet: string; telephone?: string | null; piece_identite?: string | null; notes?: string | null }
 ): Promise<void> {
   const nom = c.nom_complet.trim().replace(/\s+/g, ' ');
-  if (!nom) throw new ErreurMetier('Indiquez le nom de la personne qui réserve.');
+  if (!nom) throw new ErreurMetier(tr`Indiquez le nom de la personne qui réserve.`);
   const { changes } = await db.run(
     "UPDATE reservations SET nom_complet = ?, telephone = ?, piece_identite = ?, notes = ? WHERE id = ? AND statut = 'en_attente'",
     [nom, texteOuNull(c.telephone), texteOuNull(c.piece_identite), texteOuNull(c.notes), id]
   );
-  if (changes === 0) throw new ErreurMetier('Cette réservation n’est plus en attente.');
+  if (changes === 0) throw new ErreurMetier(tr`Cette réservation n’est plus en attente.`);
 }
 
 /** Annule une réservation en attente (désistement ou erreur de saisie). Rien n'est supprimé. */
@@ -177,24 +178,24 @@ export async function annulerReservation(
   maintenant = new Date().toISOString()
 ): Promise<void> {
   const motif = a.motif.trim();
-  if (!motif) throw new ErreurMetier('Indiquez le motif de l’annulation.');
-  const rembourse = a.cas === 'desistement' ? exigerMontant(a.montantRembourse ?? 0, 'Somme rendue') : 0;
+  if (!motif) throw new ErreurMetier(tr`Indiquez le motif de l’annulation.`);
+  const rembourse = a.cas === 'desistement' ? exigerMontant(a.montantRembourse ?? 0, tr`Somme rendue`) : 0;
   await db.transaction(async (tx) => {
     const r = await tx.get<Reservation>('SELECT * FROM reservations WHERE id = ?', [id]);
-    if (!r) throw new ErreurMetier('Réservation introuvable.');
-    if (r.statut !== 'en_attente') throw new ErreurMetier('Cette réservation n’est plus en attente.');
-    if (rembourse > r.montant) throw new ErreurMetier(`La somme rendue dépasse le versement (${r.montant} FCFA).`);
+    if (!r) throw new ErreurMetier(tr`Réservation introuvable.`);
+    if (r.statut !== 'en_attente') throw new ErreurMetier(tr`Cette réservation n’est plus en attente.`);
+    if (rembourse > r.montant) throw new ErreurMetier(tr`La somme rendue dépasse le versement (${r.montant} FCFA).`);
 
     let remboursementId: number | null = null;
     if (a.cas === 'erreur') {
       await tx.run("UPDATE mouvements_financiers SET statut = 'annule', motif_annulation = ? WHERE id = ?", [`Réservation ${r.numero} : ${motif}`, r.mouvement_id]);
     } else if (rembourse > 0) {
-      const date = exigerDate(a.dateRemboursement ?? maintenant.slice(0, 10), 'Date du remboursement');
-      if (date < r.date_versement) throw new ErreurMetier('Le remboursement ne peut pas précéder le versement.');
+      const date = exigerDate(a.dateRemboursement ?? maintenant.slice(0, 10), tr`Date du remboursement`);
+      if (date < r.date_versement) throw new ErreurMetier(tr`Le remboursement ne peut pas précéder le versement.`);
       const mode = a.modeRemboursement ?? r.mode;
-      if (!(mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+      if (!(mode in LIBELLES_MODE)) throw new ErreurMetier(tr`Mode de paiement inconnu.`);
       const categorie = await tx.get<{ id: number }>("SELECT id FROM categories_financieres WHERE code = 'remboursement_reservation'");
-      if (!categorie) throw new ErreurMetier('Catégorie « Remboursements de réservation » introuvable.');
+      if (!categorie) throw new ErreurMetier(tr`Catégorie « Remboursements de réservation » introuvable.`);
       const reference = await prochainNumero(tx, 'DEP', Number(date.slice(0, 4)));
       const res = await tx.run(
         `INSERT INTO mouvements_financiers (reference, date_operation, sens, montant, categorie_id, mode, description, beneficiaire, logement_id, statut, cree_le)
@@ -223,9 +224,9 @@ export async function rattacherReservationAuContrat(
   maintenant: string
 ): Promise<Reservation> {
   const r = await tx.get<Reservation>('SELECT * FROM reservations WHERE id = ?', [reservationId]);
-  if (!r) throw new ErreurMetier('Réservation introuvable.');
-  if (r.statut !== 'en_attente') throw new ErreurMetier('Cette réservation n’est plus en attente.');
-  if (r.logement_id !== logementId) throw new ErreurMetier('Cette réservation concerne un autre logement.');
+  if (!r) throw new ErreurMetier(tr`Réservation introuvable.`);
+  if (r.statut !== 'en_attente') throw new ErreurMetier(tr`Cette réservation n’est plus en attente.`);
+  if (r.logement_id !== logementId) throw new ErreurMetier(tr`Cette réservation concerne un autre logement.`);
   const categorie = await tx.get<{ id: number }>("SELECT id FROM categories_financieres WHERE code = 'caution'");
   await tx.run("UPDATE mouvements_financiers SET categorie_id = ?, origine_type = 'caution', origine_id = ? WHERE id = ?", [
     categorie!.id,

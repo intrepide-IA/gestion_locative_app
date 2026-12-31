@@ -1,5 +1,6 @@
 import { Image, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { tr } from '../../i18n';
 
 /** Affiche une image « data: » de signature (SVG dessiné dans l'app, ou PNG / JPEG importé). */
 export function ApercuSignature({ image, hauteur = 90 }: { image: string; hauteur?: number }) {
@@ -9,7 +10,7 @@ export function ApercuSignature({ image, hauteur = 90 }: { image: string; hauteu
       {svg ? (
         <SvgXml xml={atob(svg[1])} width="100%" height={hauteur} />
       ) : (
-        <Image source={{ uri: image }} style={{ width: '100%', height: hauteur }} resizeMode="contain" accessibilityLabel="Signature" />
+        <Image source={{ uri: image }} style={{ width: '100%', height: hauteur }} resizeMode="contain" accessibilityLabel={tr`Signature`} />
       )}
     </View>
   );

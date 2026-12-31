@@ -11,6 +11,7 @@ import { terminerContrat } from './locataireRepository';
 import { LIBELLES_MODE, type ModePaiement } from './loyerRepository';
 import { prochainNumero } from './numerotation';
 import { lireParametreNombre } from './parametresRepository';
+import { tr } from '../i18n';
 
 export interface SituationElectricite {
   compteur: Compteur;
@@ -68,7 +69,7 @@ export interface Releve {
 
 /** Requête de situation d'un compteur. `compteur` vient d'une liste fermée : il n'est jamais saisi. */
 function selectSituation(compteur: Compteur): string {
-  if (!estCompteur(compteur)) throw new ErreurMetier('Compteur inconnu.');
+  if (!estCompteur(compteur)) throw new ErreurMetier(tr`Compteur inconnu.`);
   const eau = compteur === 'eau';
   return `
   SELECT '${compteur}' AS compteur, c.id AS contrat_id, c.locataire_id, t.nom_complet AS locataire_nom, t.telephone AS locataire_telephone,
@@ -160,11 +161,11 @@ export async function acheterElectricite(
   achat: { contratId: number; montantRecu: number; mode: ModePaiement; date: string; compteur?: Compteur },
   maintenant = new Date().toISOString()
 ): Promise<ResultatAchat> {
-  const montant = exigerMontant(achat.montantRecu, 'Montant', { strictementPositif: true });
-  const date = exigerDate(achat.date, 'Date');
-  if (!(achat.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+  const montant = exigerMontant(achat.montantRecu, tr`Montant`, { strictementPositif: true });
+  const date = exigerDate(achat.date, tr`Date`);
+  if (!(achat.mode in LIBELLES_MODE)) throw new ErreurMetier(tr`Mode de paiement inconnu.`);
   const compteur = achat.compteur ?? 'electricite';
-  if (!estCompteur(compteur)) throw new ErreurMetier('Compteur inconnu.');
+  if (!estCompteur(compteur)) throw new ErreurMetier(tr`Compteur inconnu.`);
   const d = COMPTEURS[compteur];
 
   return db.transaction(async (tx) => {
@@ -172,12 +173,12 @@ export async function acheterElectricite(
       `SELECT ${compteur === 'eau' ? 'prix_m3' : 'prix_kwh'} AS prix, locataire_id, statut FROM contrats WHERE id = ?`,
       [achat.contratId]
     );
-    if (!contrat) throw new ErreurMetier('Contrat introuvable.');
-    if (contrat.statut !== 'actif') throw new ErreurMetier('Ce contrat est terminé.');
-    if (!contrat.prix) throw new ErreurMetier('Ce contrat n’a pas de compteur d’eau : indiquez d’abord le prix du m³.');
+    if (!contrat) throw new ErreurMetier(tr`Contrat introuvable.`);
+    if (contrat.statut !== 'actif') throw new ErreurMetier(tr`Ce contrat est terminé.`);
+    if (!contrat.prix) throw new ErreurMetier(tr`Ce contrat n’a pas de compteur d’eau : indiquez d’abord le prix du m³.`);
     const calcul = calculerAchat(montant, contrat.prix);
     if (calcul.kwh <= 0) {
-      throw new ErreurMetier(`Montant insuffisant : il faut au moins ${Math.ceil(contrat.prix / 10)} FCFA pour 0,1 ${d.unite}.`);
+      throw new ErreurMetier(tr`Montant insuffisant : il faut au moins ${Math.ceil(contrat.prix / 10)} FCFA pour 0,1 ${d.unite}.`);
     }
 
     // Index lu au dernier relevé (enregistré juste avant la vente s'il a été saisi) et crédit restant.
@@ -197,7 +198,7 @@ export async function acheterElectricite(
       [factureNumero, compteur, contrat.locataire_id, achatId, calcul.montantFacture, maintenant]
     );
     const categorie = await tx.get<{ id: number }>('SELECT id FROM categories_financieres WHERE code = ?', [d.categorie]);
-    if (!categorie) throw new ErreurMetier('Catégorie de trésorerie introuvable.');
+    if (!categorie) throw new ErreurMetier(tr`Catégorie de trésorerie introuvable.`);
     await tx.run(
       `INSERT INTO mouvements_financiers (date_operation, sens, montant, categorie_id, mode, description, origine_type, origine_id, statut, cree_le)
        VALUES (?, 'entree', ?, ?, ?, ?, 'achat_electricite', ?, 'valide', ?)`,
@@ -210,11 +211,11 @@ export async function acheterElectricite(
 /** Annule une vente saisie par erreur : stock, facture et trésorerie sont corrigés, la trace reste. */
 export async function annulerAchat(db: SqlDatabase, achatId: number, motif: string, maintenant = new Date().toISOString()): Promise<void> {
   const raison = motif.trim();
-  if (!raison) throw new ErreurMetier('Indiquez le motif de l’annulation.');
+  if (!raison) throw new ErreurMetier(tr`Indiquez le motif de l’annulation.`);
   await db.transaction(async (tx) => {
     const a = await tx.get<{ annule_le: string | null }>('SELECT annule_le FROM achats_electricite WHERE id = ?', [achatId]);
-    if (!a) throw new ErreurMetier('Achat introuvable.');
-    if (a.annule_le) throw new ErreurMetier('Cet achat est déjà annulé.');
+    if (!a) throw new ErreurMetier(tr`Achat introuvable.`);
+    if (a.annule_le) throw new ErreurMetier(tr`Cet achat est déjà annulé.`);
     await tx.run('UPDATE achats_electricite SET annule_le = ?, motif_annulation = ? WHERE id = ?', [maintenant, raison, achatId]);
     await tx.run("UPDATE factures SET statut = 'annulee', motif_annulation = ? WHERE achat_electricite_id = ? AND statut = 'emise'", [
       raison,
@@ -248,23 +249,23 @@ export async function enregistrerReleve(
   },
   maintenant = new Date().toISOString()
 ): Promise<{ consommation: number }> {
-  const date = exigerDate(r.date, 'Date du relevé');
+  const date = exigerDate(r.date, tr`Date du relevé`);
   const nouvel = arrondiKwh(r.nouvelIndex);
-  if (!Number.isFinite(nouvel) || nouvel < 0) throw new ErreurMetier('Index du compteur invalide.');
+  if (!Number.isFinite(nouvel) || nouvel < 0) throw new ErreurMetier(tr`Index du compteur invalide.`);
   const motif = texteOuNull(r.motifCorrection);
   const compteur = r.compteur ?? 'electricite';
-  if (!estCompteur(compteur)) throw new ErreurMetier('Compteur inconnu.');
+  if (!estCompteur(compteur)) throw new ErreurMetier(tr`Compteur inconnu.`);
   const photo = r.photo ?? null;
   if (photo !== null && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > PHOTO_MAX)) {
-    throw new ErreurMetier('Photo du compteur invalide.');
+    throw new ErreurMetier(tr`Photo du compteur invalide.`);
   }
 
   return db.transaction(async (tx) => {
     const s = await situationElectricite(tx, r.contratId, compteur);
-    if (!s) throw new ErreurMetier('Contrat introuvable.');
+    if (!s) throw new ErreurMetier(tr`Contrat introuvable.`);
     const ancien = arrondiKwh(s.dernier_index);
     if (nouvel < ancien && !motif) {
-      throw new ErreurMetier(`Le nouvel index (${nouvel}) est inférieur au précédent (${ancien}). S’il s’agit d’un changement de compteur, indiquez-le.`);
+      throw new ErreurMetier(tr`Le nouvel index (${nouvel}) est inférieur au précédent (${ancien}). S’il s’agit d’un changement de compteur, indiquez-le.`);
     }
     const base = nouvel < ancien ? nouvel : ancien;
     // Différence brute stockée : la contrainte SQL vérifie consommation = nouvel − ancien au bit près.
@@ -300,12 +301,12 @@ export async function creerClientElectricite(
   maintenant: () => string = () => new Date().toISOString()
 ): Promise<{ locataireId: number; contratId: number }> {
   const nom = client.nom_complet.trim();
-  if (!nom) throw new ErreurMetier('Le nom du client est obligatoire.');
-  const date = exigerDate(client.date_debut, 'Date de début');
-  const prix = exigerMontant(client.prix_kwh, 'Prix du kWh', { strictementPositif: true });
-  const caution = exigerMontant(client.caution_electricite ?? 0, 'Caution électricité');
+  if (!nom) throw new ErreurMetier(tr`Le nom du client est obligatoire.`);
+  const date = exigerDate(client.date_debut, tr`Date de début`);
+  const prix = exigerMontant(client.prix_kwh, tr`Prix du kWh`, { strictementPositif: true });
+  const caution = exigerMontant(client.caution_electricite ?? 0, tr`Caution électricité`);
   const releve = arrondiKwh(client.releve_initial);
-  if (!Number.isFinite(releve) || releve < 0) throw new ErreurMetier('Index initial du compteur invalide.');
+  if (!Number.isFinite(releve) || releve < 0) throw new ErreurMetier(tr`Index initial du compteur invalide.`);
 
   return db.transaction(async (tx) => {
     const now = maintenant();
@@ -347,13 +348,13 @@ export async function arreterClientElectricite(
   contratId: number,
   date: string
 ): Promise<{ retenue: number; rendue: number; resteDu: number }> {
-  const jour = exigerDate(date, 'Date');
+  const jour = exigerDate(date, tr`Date`);
   const c = await db.get<{ type: string; statut: string; logement_id: number; caution_electricite: number }>(
     'SELECT type, statut, logement_id, caution_electricite FROM contrats WHERE id = ?',
     [contratId]
   );
-  if (!c || c.type !== 'electricite') throw new ErreurMetier('Client introuvable.');
-  if (c.statut !== 'actif') throw new ErreurMetier('Ce suivi est déjà arrêté.');
+  if (!c || c.type !== 'electricite') throw new ErreurMetier(tr`Client introuvable.`);
+  if (c.statut !== 'actif') throw new ErreurMetier(tr`Ce suivi est déjà arrêté.`);
   const s = await situationElectricite(db, contratId);
   const deficit = s && s.stock < 0 ? Math.round(-s.stock * s.prix_kwh) : 0;
   const retenue = Math.min(c.caution_electricite, deficit);

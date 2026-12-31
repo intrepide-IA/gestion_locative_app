@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '../db/types';
+import { tr } from '../i18n';
 
 export type TypeCompte = 'proprietaire' | 'agence';
 export type ModeleRecu = 'onile' | 'quittance' | 'carnet';
@@ -48,7 +49,7 @@ export async function enregistrerProprietaire(
   maintenant: () => string = () => new Date().toISOString()
 ): Promise<Proprietaire> {
   const nom = profil.nom.trim();
-  if (!nom) throw new Error('Le nom du propriétaire est obligatoire.');
+  if (!nom) throw new Error(tr`Le nom du propriétaire est obligatoire.`);
   const actuel = await getProprietaire(db);
   const garder = (valeur: string | null | undefined, ancien: string | null | undefined) => (valeur === undefined ? (ancien ?? null) : nettoyer(valeur));
   await db.run(
@@ -74,7 +75,7 @@ export type ImageProfil = keyof typeof COLONNES_IMAGE;
 
 /** Enregistre (image « data: » PNG, JPEG ou SVG) ou retire (null) la signature, le logo ou le cachet. */
 export async function definirImage(db: SqlDatabase, laquelle: ImageProfil, image: string | null): Promise<void> {
-  if (image !== null && !/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new Error('Image invalide.');
+  if (image !== null && !/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new Error(tr`Image invalide.`);
   await db.run(`UPDATE proprietaire SET ${COLONNES_IMAGE[laquelle]} = ? WHERE id = 1`, [image]);
 }
 

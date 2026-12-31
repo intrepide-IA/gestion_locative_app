@@ -6,6 +6,7 @@ import { migrate } from './migrate';
 import { creerGestionMaisons } from './maisons';
 import { serialize } from './serialized';
 import type { SqlDatabase, SqlValue } from './types';
+import { tr } from '../i18n';
 
 /** Base chiffrée (SQLCipher). L'ancienne base « GestiLocDB » de la première application n'est ni lue ni effacée. */
 export const DATABASE_NAME = 'onile-securise.db';
@@ -14,7 +15,7 @@ const PLAINTEXT_DATABASE_NAME = 'onile.db';
 const PLAINTEXT_CHECKED_KEY = 'onile.db.plaintext-checked.v1';
 
 const assertKey = (key: string) => {
-  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Clé de chiffrement invalide.');
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error(tr`Clé de chiffrement invalide.`);
 };
 
 const databasePath = (name: string) =>

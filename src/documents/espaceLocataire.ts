@@ -8,6 +8,7 @@ import type { SqlDatabase } from '../db/types';
 import { COMPTEURS, type Compteur } from '../domain/compteurs';
 import type { LigneEcheancier } from '../domain/echeances';
 import { formatMois } from '../domain/format';
+import { avecLangue, tr, type Langue } from '../i18n';
 import { getBail } from '../repositories/bauxRepository';
 import { achatsDuContrat, situationElectricite } from '../repositories/electriciteRepository';
 import { contratsDuLocataire, getLocataire } from '../repositories/locataireRepository';
@@ -36,6 +37,8 @@ export interface DocumentPublie {
 }
 
 export interface ContenuLocataire {
+  /** Langue de la page et des documents ; absente = français. */
+  langue?: Langue;
   nom: string;
   logement: string;
   bailleur: { nom: string; telephone: string | null };
@@ -90,6 +93,7 @@ export async function contenuLocataire(
     lireLiens(db),
   ]);
   const contrat = contrats[0];
+  const dans = (rediger: () => string) => avecLangue(locataire.langue, rediger);
   const documents: DocumentPublie[] = [];
   const compteurs: ContenuLocataire['compteurs'] = [];
   let signer: string | null = null;
@@ -102,7 +106,7 @@ export async function contenuLocataire(
       const entree = await donneesRecuEntree(db, contrat.id, maison);
       const montant = totalEntree(entree);
       if (montant > 0) {
-        documents.push({ type: 'recu', titre: `Reçu d’entrée ${recu_entree}`, date: entree.date, montant, html: htmlRecuEntree(entree) });
+        documents.push({ type: 'recu', titre: dans(() => tr`Reçu d’entrée ${recu_entree}`), date: entree.date, montant, html: htmlRecuEntree(entree) });
         recusRemplaces = entree.recusRemplaces;
       }
     }
@@ -111,30 +115,31 @@ export async function contenuLocataire(
     const papier = await getDocumentSigne(db, contrat.id, 'contrat');
     if (papier?.format === 'photos' && papier.taille <= PAPIER_MAX) {
       const { fichiers } = await lireContenuSigne(db, contrat.id, 'contrat');
-      documents.push({ type: 'contrat', titre: 'Contrat de location', date: papier.signe_le, montant: null, html: htmlPages(fichiers, 'Contrat de location') });
+      documents.push({ type: 'contrat', titre: dans(() => tr`Contrat de location`), date: papier.signe_le, montant: null, html: htmlPages(fichiers, dans(() => tr`Contrat de location`)) });
     } else if (bail.signature_locataire) {
-      documents.push({ type: 'contrat', titre: 'Contrat de location', date: bail.signe_le, montant: null, html: (await preparerEnvoi(db, contrat.id)).document.html });
+      documents.push({ type: 'contrat', titre: dans(() => tr`Contrat de location`), date: bail.signe_le, montant: null, html: (await preparerEnvoi(db, contrat.id)).document.html });
     } else if (contrat.statut === 'actif' && !papier) {
       const lien = liens.find((l) => l.contratId === contrat.id)?.lien;
       if (lien && lien.expire_le.slice(0, 10) >= jour) signer = adresseSignature(lien);
     }
     for (const compteur of Object.keys(COMPTEURS) as Compteur[]) {
-      const { nom, unite } = COMPTEURS[compteur];
+      const { unite } = COMPTEURS[compteur];
+      const nom = dans(() => COMPTEURS[compteur].nom);
       const achats = (await achatsDuContrat(db, contrat.id, compteur)).filter((a) => a.facture_numero && !a.annule_le);
       const s = contrat.statut === 'actif' ? await situationElectricite(db, contrat.id, compteur) : null;
       if (s && (achats.length || s.dernier_releve_le)) {
         compteurs.push({ nom, unite, stock: s.stock, coupure: s.index_coupure, epuisement: s.epuisement_estime, releveLe: s.dernier_releve_le });
       }
       for (const a of achats.slice(0, DOCUMENTS_MAX)) {
-        documents.push({ type: 'compteur', titre: `${nom} : ${a.kwh} ${unite}`, date: a.date_achat, montant: a.montant_facture, html: htmlFactureElectricite(await donneesFactureElectricite(db, a.id, maison)) });
+        documents.push({ type: 'compteur', titre: dans(() => tr`${nom} : ${a.kwh} ${unite}`), date: a.date_achat, montant: a.montant_facture, html: htmlFactureElectricite(await donneesFactureElectricite(db, a.id, maison)) });
       }
     }
   }
   for (const p of paiements.filter((x) => x.recu_numero && !x.annule_le && !recusRemplaces.includes(x.recu_numero)).slice(0, DOCUMENTS_MAX)) {
-    documents.push({ type: 'recu', titre: `Reçu ${p.recu_numero}`, date: p.date_paiement, montant: p.montant, html: htmlRecu(await donneesRecu(db, p.id, maison)) });
+    documents.push({ type: 'recu', titre: dans(() => tr`Reçu ${p.recu_numero}`), date: p.date_paiement, montant: p.montant, html: htmlRecu(await donneesRecu(db, p.id, maison)) });
   }
   for (const e of echeances.filter((x) => x.facture_numero).slice(0, DOCUMENTS_MAX)) {
-    documents.push({ type: 'facture', titre: `Loyer ${formatMois(e.mois, e.annee)}`, date: e.date_echeance, montant: e.montant_du, html: htmlFacture(await donneesFacture(db, e.facture_numero!, maison)) });
+    documents.push({ type: 'facture', titre: dans(() => tr`Loyer ${formatMois(e.mois, e.annee)}`), date: e.date_echeance, montant: e.montant_du, html: htmlFacture(await donneesFacture(db, e.facture_numero!, maison)) });
   }
 
   // La signature du bailleur est dans chaque document : une seule copie est envoyée.
@@ -147,6 +152,7 @@ export async function contenuLocataire(
   }
 
   return {
+    ...(locataire.langue === 'en' ? { langue: locataire.langue } : {}),
     nom: locataire.nom_complet,
     logement: contrat?.logement_reference ?? '',
     bailleur: { nom: proprietaire?.nom ?? '', telephone: proprietaire?.telephone ?? null },

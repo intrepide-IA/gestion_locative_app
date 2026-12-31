@@ -8,6 +8,7 @@ import { formatDate } from '../domain/format';
 import { degradations, getEtatDesLieux, LIBELLES_NOTE, type EtatDesLieux, type Note } from '../repositories/etatDesLieuxRepository';
 import { colors } from '../theme/colors';
 import { echapper, imageSignature, SYMBOLE } from './gabarits';
+import { avecLangue, langueCourante, lireLangue, tr, type Langue } from '../i18n';
 
 export interface DonneesEtatDesLieux {
   adresse: string | null;
@@ -17,16 +18,17 @@ export interface DonneesEtatDesLieux {
   dateEntree: string;
   entree: EtatDesLieux | null;
   sortie: EtatDesLieux | null;
+  langue?: Langue;
 }
 
 export async function donneesEtatDesLieux(db: SqlDatabase, contratId: number, jour: string): Promise<DonneesEtatDesLieux> {
-  const c = await db.get<{ date_debut: string; nom_complet: string; reference: string; adresse: string | null; proprietaire: string | null }>(
-    `SELECT c.date_debut, t.nom_complet, l.reference, COALESCE(b.adresse_logement, p.adresse) AS adresse, p.nom AS proprietaire
+  const c = await db.get<{ date_debut: string; nom_complet: string; reference: string; adresse: string | null; proprietaire: string | null; langue: string }>(
+    `SELECT c.date_debut, t.nom_complet, t.langue, l.reference, COALESCE(b.adresse_logement, p.adresse) AS adresse, p.nom AS proprietaire
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
      LEFT JOIN baux b ON b.contrat_id = c.id LEFT JOIN proprietaire p ON p.id = 1 WHERE c.id = ?`,
     [contratId]
   );
-  if (!c) throw new ErreurMetier('Contrat introuvable.');
+  if (!c) throw new ErreurMetier(tr`Contrat introuvable.`);
   const [entree, sortie] = await Promise.all([getEtatDesLieux(db, contratId, 'entree', jour), getEtatDesLieux(db, contratId, 'sortie', jour)]);
   return {
     adresse: c.adresse,
@@ -36,6 +38,7 @@ export async function donneesEtatDesLieux(db: SqlDatabase, contratId: number, jo
     dateEntree: c.date_debut,
     entree: entree.enregistre ? entree : null,
     sortie: sortie.enregistre ? sortie : null,
+    langue: lireLangue(c.langue),
   };
 }
 
@@ -44,23 +47,24 @@ const case_ = (coche: boolean) => `<span class="case${coche ? ' cochee' : ''}">$
 
 function signatures(titre: string, e: EtatDesLieux, d: DonneesEtatDesLieux): string {
   return `<div class="sig-bloc"><h3>${echapper(titre)} — ${formatDate(e.date_etat)}</h3>
-  ${e.observations ? `<p><b>Observations :</b> ${echapper(e.observations)}</p>` : ''}
+  ${e.observations ? `<p><b>${tr`Observations :`}</b> ${echapper(e.observations)}</p>` : ''}
   <div class="signatures">
-    <div>Signature du propriétaire<div class="cadre">${imageSignature(e.signature_bailleur, 60)}</div>${echapper(d.proprietaire)}</div>
-    <div>Signature du locataire<div class="cadre">${imageSignature(e.signature_locataire, 60)}</div>${echapper(d.locataire)}</div>
+    <div>${tr`Signature du propriétaire`}<div class="cadre">${imageSignature(e.signature_bailleur, 60)}</div>${echapper(d.proprietaire)}</div>
+    <div>${tr`Signature du locataire`}<div class="cadre">${imageSignature(e.signature_locataire, 60)}</div>${echapper(d.locataire)}</div>
   </div></div>`;
 }
 
-export function htmlEtatDesLieux(d: DonneesEtatDesLieux): string {
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>État des lieux — ${echapper(d.locataire)}</title>
+export const htmlEtatDesLieux = (d: DonneesEtatDesLieux): string =>
+  avecLangue(d.langue, () => `<!doctype html><html lang="${langueCourante()}"><head><meta charset="utf-8"><title>${tr`État des lieux — ${echapper(d.locataire)}`}</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: 'Times New Roman', Georgia, serif; color: #111; margin: 0; padding: 30px 36px; font-size: 12.5px; }
-</style></head><body>${sectionEtatDesLieux(d)}</body></html>`;
-}
+</style></head><body>${sectionEtatDesLieux(d)}</body></html>`);
 
 /** Fiche seule (styles limités à .edl), pour l'annexer à un autre document comme le contrat de bail. */
-export function sectionEtatDesLieux(d: DonneesEtatDesLieux): string {
+export const sectionEtatDesLieux = (d: DonneesEtatDesLieux): string => avecLangue(d.langue, () => rediger(d));
+
+function rediger(d: DonneesEtatDesLieux): string {
   const noms: string[] = [];
   for (const l of [...(d.entree?.elements ?? []), ...(d.sortie?.elements ?? [])]) if (!noms.includes(l.element)) noms.push(l.element);
   const note = (e: EtatDesLieux | null, element: string) => e?.elements.find((l) => l.element === element)?.etat ?? null;
@@ -70,7 +74,7 @@ export function sectionEtatDesLieux(d: DonneesEtatDesLieux): string {
     .map((n) => {
       const a = note(d.entree, n);
       const s = note(d.sortie, n);
-      return `<tr${abime.has(n) ? ' class="abime"' : ''}><td class="el">${echapper(n)}</td>${NOTES.map((x) => `<td>${case_(a === x)}</td>`).join('')}${NOTES.map(
+      return `<tr${abime.has(n) ? ' class="abime"' : ''}><td class="el">${echapper(tr(n))}</td>${NOTES.map((x) => `<td>${case_(a === x)}</td>`).join('')}${NOTES.map(
         (x) => `<td>${case_(s === x)}</td>`
       ).join('')}</tr>`;
     })
@@ -95,29 +99,29 @@ export function sectionEtatDesLieux(d: DonneesEtatDesLieux): string {
   .edl .degradations { margin-top: 14px; padding: 8px 12px; border: 1px solid #f5b5b5; background: #fff6f6; border-radius: 6px; }
   .edl .pied { margin-top: 20px; font-family: Arial, sans-serif; font-size: 10px; color: ${colors.muted}; text-align: center; }
 </style><div class="edl">
-<div class="entete">${SYMBOLE.replace(/width="44" height="44"/, 'width="22" height="22"')} Établi avec Onílé</div>
-<h1>FICHE D’ÉTAT DES LIEUX (ENTRÉE / SORTIE)</h1>
+<div class="entete">${SYMBOLE.replace(/width="44" height="44"/, 'width="22" height="22"')} ${tr`Établi avec Onílé`}</div>
+<h1>${tr`FICHE D’ÉTAT DES LIEUX (ENTRÉE / SORTIE)`}</h1>
 <div class="infos">
-  <p>Adresse du logement : <b>${echapper(d.adresse ?? '')}</b> — <b>${echapper(d.logement)}</b></p>
-  <p>Nom du locataire : <b>${echapper(d.locataire)}</b></p>
-  <p>Nom du propriétaire : <b>${echapper(d.proprietaire)}</b></p>
-  <p>Date d’entrée : <b>${formatDate(d.entree?.date_etat ?? d.dateEntree)}</b> &nbsp;&nbsp; Date de sortie : <b>${
+  <p>${tr`Adresse du logement :`} <b>${echapper(d.adresse ?? '')}</b> — <b>${echapper(d.logement)}</b></p>
+  <p>${tr`Nom du locataire :`} <b>${echapper(d.locataire)}</b></p>
+  <p>${tr`Nom du propriétaire :`} <b>${echapper(d.proprietaire)}</b></p>
+  <p>${tr`Date d’entrée :`} <b>${formatDate(d.entree?.date_etat ?? d.dateEntree)}</b> &nbsp;&nbsp; ${tr`Date de sortie :`} <b>${
     d.sortie ? formatDate(d.sortie.date_etat) : '……………………'
   }</b></p>
 </div>
 <table>
-  <thead><tr><th>Élément</th>${NOTES.map((n) => `<th>Entrée ${LIBELLES_NOTE[n]}</th>`).join('')}${NOTES.map((n) => `<th>Sortie ${LIBELLES_NOTE[n]}</th>`).join('')}</tr></thead>
+  <thead><tr><th>${tr`Élément`}</th>${NOTES.map((n) => `<th>${tr`Entrée ${tr(LIBELLES_NOTE[n])}`}</th>`).join('')}${NOTES.map((n) => `<th>${tr`Sortie ${tr(LIBELLES_NOTE[n])}`}</th>`).join('')}</tr></thead>
   <tbody>${lignes}</tbody>
 </table>
 ${
   pertes.length
-    ? `<div class="degradations"><b>Dégradations constatées à la sortie :</b> ${pertes
-        .map((p) => `${echapper(p.element)} (${LIBELLES_NOTE[p.avant].toLowerCase()} → ${LIBELLES_NOTE[p.apres].toLowerCase()})`)
+    ? `<div class="degradations"><b>${tr`Dégradations constatées à la sortie :`}</b> ${pertes
+        .map((p) => `${echapper(tr(p.element))} (${tr(LIBELLES_NOTE[p.avant]).toLowerCase()} → ${tr(LIBELLES_NOTE[p.apres]).toLowerCase()})`)
         .join(', ')}</div>`
     : ''
 }
-${d.entree ? signatures('État des lieux d’entrée', d.entree, d) : ''}
-${d.sortie ? signatures('État des lieux de sortie', d.sortie, d) : ''}
-<div class="pied">État des lieux établi avec Onílé — Gérer aujourd’hui, habiter demain.</div>
+${d.entree ? signatures(tr`État des lieux d’entrée`, d.entree, d) : ''}
+${d.sortie ? signatures(tr`État des lieux de sortie`, d.sortie, d) : ''}
+<div class="pied">${tr`État des lieux établi avec Onílé — Gérer aujourd’hui, habiter demain.`}</div>
 </div>`;
 }

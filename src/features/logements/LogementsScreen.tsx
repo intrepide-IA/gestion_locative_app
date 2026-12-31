@@ -47,6 +47,7 @@ import { PaiementForm } from '../loyers/PaiementForm';
 import { LogementForm } from './LogementForm';
 import { AnnulationReservationForm, ReservationEnCours, ReservationForm } from './Reservation';
 import type { ReservationDetaillee } from '../../repositories/reservationRepository';
+import { tr } from '../../i18n';
 
 type Filtre = 'tous' | 'occupes' | 'libres' | 'reserves' | 'retard' | 'attention';
 
@@ -104,9 +105,9 @@ export function LogementsScreen() {
 
   const retirer = async (l: LogementAvecOccupant) => {
     const ok = await confirmer(
-      'Retirer ce logement ?',
-      'S’il a un historique (anciens contrats), il sera archivé et son historique conservé. Sinon il sera supprimé.',
-      'Retirer',
+      tr`Retirer ce logement ?`,
+      tr`S’il a un historique (anciens contrats), il sera archivé et son historique conservé. Sinon il sera supprimé.`,
+      tr`Retirer`,
       true
     );
     if (!ok) return;
@@ -114,9 +115,9 @@ export function LogementsScreen() {
       const resultat = await retirerLogement(await getDatabase(), l.id);
       setSelection(null);
       rafraichir();
-      informer('Logement retiré', resultat === 'archive' ? 'Le logement est archivé, son historique est conservé.' : 'Le logement a été supprimé.');
+      informer(tr`Logement retiré`, resultat === 'archive' ? tr`Le logement est archivé, son historique est conservé.` : tr`Le logement a été supprimé.`);
     } catch (error) {
-      informer('Impossible de retirer', messageErreur(error));
+      informer(tr`Impossible de retirer`, messageErreur(error));
     }
   };
 
@@ -124,25 +125,25 @@ export function LogementsScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       <EnTete
         outils={<OutilsEnTete cible="logements.outils" />}
-        titre="Logements"
+        titre={tr`Logements`}
         sousTitre={
           logements.length
-            ? `${logements.length} logement(s) · ${occupes} occupé(s) · ${libres} libre(s)${reserves ? ` · ${reserves} réservé(s)` : ''}${enRetard ? ` · ${enRetard} en retard` : ''}`
+            ? tr`${logements.length} logement(s) · ${occupes} occupé(s) · ${libres} libre(s)${reserves ? tr` · ${reserves} réservé(s)` : ''}${enRetard ? tr` · ${enRetard} en retard` : ''}`
             : undefined
         }
       />
       {logements.length > 0 ? (
         <>
-          <BarreRecherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un logement ou un locataire…" />
+          <BarreRecherche valeur={recherche} onChange={setRecherche} placeholder={tr`Rechercher un logement ou un locataire…`} />
           <Cible id="logements.filtres">
           <Filtres
             options={[
-              { valeur: 'tous', libelle: `Tous (${logements.length})` },
-              { valeur: 'occupes', libelle: `Occupés (${occupes})` },
-              { valeur: 'libres', libelle: `Libres (${libres})` },
-              ...(reserves ? [{ valeur: 'reserves' as Filtre, libelle: `Réservés (${reserves})` }] : []),
-              { valeur: 'retard', libelle: `En retard (${enRetard})` },
-              { valeur: 'attention', libelle: `À surveiller (${aSurveiller})` },
+              { valeur: 'tous', libelle: tr`Tous (${logements.length})` },
+              { valeur: 'occupes', libelle: tr`Occupés (${occupes})` },
+              { valeur: 'libres', libelle: tr`Libres (${libres})` },
+              ...(reserves ? [{ valeur: 'reserves' as Filtre, libelle: tr`Réservés (${reserves})` }] : []),
+              { valeur: 'retard', libelle: tr`En retard (${enRetard})` },
+              { valeur: 'attention', libelle: tr`À surveiller (${aSurveiller})` },
             ]}
             valeur={filtre}
             onChange={setFiltre}
@@ -164,12 +165,12 @@ export function LogementsScreen() {
             logements.length === 0 ? (
               <EtatVide
                 icone={<House size={30} color={colors.primary} />}
-                titre="Aucun logement"
-                message="Ajoutez les chambres et appartements de votre maison pour commencer."
-                action={<Bouton titre="Ajouter un logement" onPress={() => setCreation(true)} />}
+                titre={tr`Aucun logement`}
+                message={tr`Ajoutez les chambres et appartements de votre maison pour commencer.`}
+                action={<Bouton titre={tr`Ajouter un logement`} onPress={() => setCreation(true)} />}
               />
             ) : (
-              <Text className="text-muted text-center py-10">Aucun logement ne correspond.</Text>
+              <Text className="text-muted text-center py-10">{tr`Aucun logement ne correspond.`}</Text>
             )
           }
           renderItem={({ item }) => (
@@ -184,7 +185,7 @@ export function LogementsScreen() {
         />
       )}
 
-      {logements.length > 0 ? <BoutonFlottant cible="logements.ajouter" libelle="Ajouter un logement" onPress={() => setCreation(true)} /> : null}
+      {logements.length > 0 ? <BoutonFlottant cible="logements.ajouter" libelle={tr`Ajouter un logement`} onPress={() => setCreation(true)} /> : null}
 
       <LogementForm
         ouverte={creation || edition !== null}
@@ -276,7 +277,7 @@ export function LogementsScreen() {
         onAnnulee={() => {
           setAnnulation(null);
           rafraichir();
-          informer('Réservation annulée', 'La chambre est de nouveau libre.');
+          informer(tr`Réservation annulée`, tr`La chambre est de nouveau libre.`);
         }}
       />
     </SafeAreaView>
@@ -311,11 +312,11 @@ function CarteLogement({
           <View className="flex-1 ml-3">
             <Text className="text-base font-semibold text-ink">{logement.reference}</Text>
             <Text className="text-sm text-muted" numberOfLines={1}>
-              {occupe ? logement.locataire_nom : reserve ? `Réservé par ${logement.reservation_nom}` : libelleType(logement)}
+              {occupe ? logement.locataire_nom : reserve ? tr`Réservé par ${logement.reservation_nom}` : libelleType(logement)}
             </Text>
           </View>
           <View className="items-end">
-            <Badge libelle={occupe ? 'Occupé' : reserve ? 'Réservé' : 'Libre'} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />
+            <Badge libelle={occupe ? tr`Occupé` : reserve ? tr`Réservé` : tr`Libre`} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />
             <Text className="text-sm font-semibold text-ink mt-1.5">{formatFCFA(loyer)}</Text>
           </View>
         </View>
@@ -326,12 +327,12 @@ function CarteLogement({
         <Pressable
           onPress={onLocataire}
           accessibilityRole="button"
-          accessibilityLabel={`Fiche de ${logement.locataire_nom ?? 'locataire'}`}
+          accessibilityLabel={tr`Fiche de ${logement.locataire_nom ?? 'locataire'}`}
           className="flex-row items-center px-4 py-2.5 border-t border-border active:bg-background"
         >
           <UserRound size={16} color={colors.primary} />
           <Text className="flex-1 ml-2 text-sm text-primary font-medium" numberOfLines={1}>
-            Fiche de {logement.locataire_nom}
+            {tr`Fiche de ${logement.locataire_nom}`}
           </Text>
           <ChevronRight size={16} color={colors.primary} />
         </Pressable>
@@ -370,13 +371,13 @@ function DetailLogement({
   return (
     <>
       <Carte>
-        <LigneInfo libelle="Type" valeur={libelleType(logement)} />
+        <LigneInfo libelle={tr`Type`} valeur={libelleType(logement)} />
         <LigneInfo
-          libelle="Statut"
-          valeur={<Badge libelle={occupe ? 'Occupé' : reserve ? 'Réservé' : 'Libre'} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />}
+          libelle={tr`Statut`}
+          valeur={<Badge libelle={occupe ? tr`Occupé` : reserve ? tr`Réservé` : tr`Libre`} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />}
         />
-        <LigneInfo libelle="Loyer proposé" valeur={formatFCFA(logement.loyer_indicatif)} />
-        <LigneInfo libelle="Toilettes" valeur={formatFCFA(logement.toilettes)} />
+        <LigneInfo libelle={tr`Loyer proposé`} valeur={formatFCFA(logement.loyer_indicatif)} />
+        <LigneInfo libelle={tr`Toilettes`} valeur={formatFCFA(logement.toilettes)} />
         {logement.description ? <Text className="text-muted pt-3">{logement.description}</Text> : null}
       </Carte>
       {occupe ? (
@@ -385,18 +386,18 @@ function DetailLogement({
         <ReservationEnCours logementId={logement.id} onEntrer={onEntrerReservation} onAnnuler={onAnnulerReservation} />
       ) : (
         <>
-          <Bouton titre="Attribuer à un locataire" icone={<UserPlus size={18} color={colors.white} />} onPress={onAttribuer} />
+          <Bouton titre={tr`Attribuer à un locataire`} icone={<UserPlus size={18} color={colors.white} />} onPress={onAttribuer} />
           <Bouton
-            titre="Réserver la chambre"
+            titre={tr`Réserver la chambre`}
             variante="secondaire"
             icone={<BookmarkPlus size={18} color={colors.primary} />}
             onPress={onReserver}
           />
         </>
       )}
-      <Bouton titre="Modifier le logement" variante="secondaire" icone={<Pencil size={18} color={colors.primary} />} onPress={onModifier} />
+      <Bouton titre={tr`Modifier le logement`} variante="secondaire" icone={<Pencil size={18} color={colors.primary} />} onPress={onModifier} />
       {!occupe && !reserve ? (
-        <Bouton titre="Retirer ce logement" variante="danger" icone={<Trash2 size={18} color={colors.danger} />} onPress={onRetirer} />
+        <Bouton titre={tr`Retirer ce logement`} variante="danger" icone={<Trash2 size={18} color={colors.danger} />} onPress={onRetirer} />
       ) : null}
     </>
   );
@@ -434,32 +435,32 @@ function Occupant({
       <Carte onPress={() => onFiche(locataireId)}>
         <View className="flex-row items-center">
           <View className="flex-1">
-            <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Locataire</Text>
+            <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Locataire`}</Text>
             <Text className="text-base font-semibold text-ink">{nom}</Text>
             {logement.locataire_telephone ? <Text className="text-muted">{logement.locataire_telephone}</Text> : null}
           </View>
           <ChevronRight size={20} color={colors.muted} />
         </View>
         <View className="mt-2">
-          <LigneInfo libelle="Loyer du contrat" valeur={`${formatFCFA((logement.loyer_contrat ?? 0) + (logement.toilettes_contrat ?? 0))} / mois`} />
+          <LigneInfo libelle={tr`Loyer du contrat`} valeur={tr`${formatFCFA((logement.loyer_contrat ?? 0) + (logement.toilettes_contrat ?? 0))} / mois`} />
           {chargement && !donnees ? (
             <Chargement />
           ) : donnees ? (
             <>
               <LigneInfo
-                libelle="Reste à payer"
+                libelle={tr`Reste à payer`}
                 valeur={
                   <Text className={`font-bold ${donnees.situation.dette > 0 ? 'text-danger' : 'text-primary'}`}>{formatFCFA(donnees.situation.dette)}</Text>
                 }
               />
-              {donnees.situation.credit > 0 ? <LigneInfo libelle="Gardé pour la suite" valeur={formatFCFA(donnees.situation.credit)} /> : null}
+              {donnees.situation.credit > 0 ? <LigneInfo libelle={tr`Gardé pour la suite`} valeur={formatFCFA(donnees.situation.credit)} /> : null}
               <LigneInfo
-                libelle="Payé jusqu’à"
-                valeur={donnees.payeJusqua ? formatMois(donnees.payeJusqua.mois, donnees.payeJusqua.annee) : 'Aucun mois'}
+                libelle={tr`Payé jusqu’à`}
+                valeur={donnees.payeJusqua ? formatMois(donnees.payeJusqua.mois, donnees.payeJusqua.annee) : tr`Aucun mois`}
               />
               {donnees.prochain ? (
                 <LigneInfo
-                  libelle={donnees.prochain.enRetard ? 'En retard depuis' : 'Prochain paiement'}
+                  libelle={donnees.prochain.enRetard ? tr`En retard depuis` : tr`Prochain paiement`}
                   valeur={`${formatDate(donnees.prochain.date)} · ${formatFCFA(donnees.prochain.montant)}`}
                 />
               ) : null}
@@ -471,10 +472,10 @@ function Occupant({
       <Cible id="chambre.contact">
         <BoutonsContact telephone={logement.locataire_telephone} />
       </Cible>
-      <Bouton titre="Voir la fiche du locataire" icone={<UserRound size={18} color={colors.white} />} onPress={() => onFiche(locataireId)} />
+      <Bouton titre={tr`Voir la fiche du locataire`} icone={<UserRound size={18} color={colors.white} />} onPress={() => onFiche(locataireId)} />
       <Cible id="chambre.encaisser">
       <Bouton
-        titre="Encaisser un paiement"
+        titre={tr`Encaisser un paiement`}
         variante="secondaire"
         icone={<Wallet size={18} color={colors.primary} />}
         onPress={() => onEncaisser({ id: locataireId, nom, du: donnees?.situation.dette ?? 0 })}
@@ -482,7 +483,7 @@ function Occupant({
       </Cible>
       <Cible id="chambre.electricite">
         <Bouton
-          titre="Électricité de la chambre"
+          titre={tr`Électricité de la chambre`}
           variante="secondaire"
           icone={<Zap size={18} color={colors.primary} />}
           onPress={() => onElectricite(logement.contrat_id!)}

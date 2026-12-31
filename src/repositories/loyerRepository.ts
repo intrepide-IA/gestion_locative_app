@@ -17,6 +17,7 @@ import {
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { formatFCFA } from '../domain/format';
 import { prochainNumero } from './numerotation';
+import { tr } from '../i18n';
 
 export type ModePaiement = 'especes' | 'mobile_money' | 'virement' | 'cheque' | 'autre';
 
@@ -199,7 +200,7 @@ async function creerMoisAVenir(tx: SqlDatabase, locataireId: number, l: LigneEch
     "SELECT id, loyer FROM contrats WHERE locataire_id = ? AND statut = 'actif' AND type = 'bail'",
     [locataireId]
   );
-  if (!c) throw new ErreurMetier('Contrat introuvable.');
+  if (!c) throw new ErreurMetier(tr`Contrat introuvable.`);
   const { lastInsertRowId } = await tx.run(
     `INSERT INTO echeances (contrat_id, annee, mois, loyer, toilettes, montant_du, date_echeance, cree_le)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -416,9 +417,9 @@ export async function enregistrerPaiement(
   p: NouveauPaiement,
   maintenant = new Date().toISOString()
 ): Promise<ResultatPaiement> {
-  const montant = exigerMontant(p.montant, 'Montant', { strictementPositif: true });
-  const date = exigerDate(p.datePaiement, 'Date du paiement');
-  if (!(p.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+  const montant = exigerMontant(p.montant, tr`Montant`, { strictementPositif: true });
+  const date = exigerDate(p.datePaiement, tr`Date du paiement`);
+  if (!(p.mode in LIBELLES_MODE)) throw new ErreurMetier(tr`Mode de paiement inconnu.`);
 
   return db.transaction((tx) => enregistrerPaiementDans(tx, p, date, montant, maintenant, { tresorerie: true }));
 }
@@ -433,7 +434,7 @@ export async function enregistrerPaiementDans(
   options: { tresorerie: boolean }
 ): Promise<ResultatPaiement> {
   const locataire = await tx.get<{ id: number }>('SELECT id FROM locataires WHERE id = ?', [p.locataireId]);
-  if (!locataire) throw new ErreurMetier('Locataire introuvable.');
+  if (!locataire) throw new ErreurMetier(tr`Locataire introuvable.`);
   if (p.mois) await preparerMoisChoisi(tx, p.locataireId, p.mois, montant, maintenant);
 
   const { lastInsertRowId: paiementId } = await tx.run(
@@ -471,9 +472,9 @@ export async function enregistrerPaiementDans(
 async function preparerMoisChoisi(tx: SqlDatabase, locataireId: number, choisi: MoisLoyer, montant: number, maintenant: string): Promise<void> {
   const { lignes } = await echeancierDuLocataire(tx, locataireId, maintenant.slice(0, 10), 1);
   const ligne = lignes.find((l) => l.annee === choisi.annee && l.mois === choisi.mois && l.regle < l.montant);
-  if (!ligne) throw new ErreurMetier('Ce mois est déjà payé ou ne peut pas encore être choisi.');
+  if (!ligne) throw new ErreurMetier(tr`Ce mois est déjà payé ou ne peut pas encore être choisi.`);
   if (!ligne.futur) return;
-  if (montant < ligne.montant) throw new ErreurMetier(`Pour un mois à venir, le montant doit couvrir le mois entier (${formatFCFA(ligne.montant)}).`);
+  if (montant < ligne.montant) throw new ErreurMetier(tr`Pour un mois à venir, le montant doit couvrir le mois entier (${formatFCFA(ligne.montant)}).`);
   await creerMoisAVenir(tx, locataireId, ligne, maintenant);
 }
 
@@ -488,14 +489,14 @@ export async function annulerPaiement(
   maintenant = new Date().toISOString()
 ): Promise<void> {
   const raison = motif.trim();
-  if (!raison) throw new ErreurMetier('Indiquez le motif de l’annulation.');
+  if (!raison) throw new ErreurMetier(tr`Indiquez le motif de l’annulation.`);
   await db.transaction(async (tx) => {
     const p = await tx.get<{ locataire_id: number; annule_le: string | null }>(
       'SELECT locataire_id, annule_le FROM paiements WHERE id = ?',
       [paiementId]
     );
-    if (!p) throw new ErreurMetier('Paiement introuvable.');
-    if (p.annule_le) throw new ErreurMetier('Ce paiement est déjà annulé.');
+    if (!p) throw new ErreurMetier(tr`Paiement introuvable.`);
+    if (p.annule_le) throw new ErreurMetier(tr`Ce paiement est déjà annulé.`);
     await tx.run('UPDATE paiements SET annule_le = ?, motif_annulation = ? WHERE id = ?', [
       maintenant,
       raison,
@@ -534,7 +535,7 @@ export async function emettreFactureLoyer(
       'SELECT e.montant_du, e.annee, c.locataire_id FROM echeances e JOIN contrats c ON c.id = e.contrat_id WHERE e.id = ?',
       [echeanceId]
     );
-    if (!e) throw new ErreurMetier('Échéance introuvable.');
+    if (!e) throw new ErreurMetier(tr`Échéance introuvable.`);
     const numero = await prochainNumero(tx, 'FAC', e.annee);
     await tx.run(
       "INSERT INTO factures (numero, type, locataire_id, echeance_id, montant, statut, cree_le) VALUES (?, 'loyer', ?, ?, ?, 'emise', ?)",
@@ -547,12 +548,12 @@ export async function emettreFactureLoyer(
 /** Annule une facture : elle reste dans l'historique et son numéro n'est jamais réattribué. */
 export async function annulerFacture(db: SqlDatabase, numero: string, motif: string): Promise<void> {
   const raison = motif.trim();
-  if (!raison) throw new ErreurMetier('Indiquez le motif de l’annulation.');
+  if (!raison) throw new ErreurMetier(tr`Indiquez le motif de l’annulation.`);
   const { changes } = await db.run(
     "UPDATE factures SET statut = 'annulee', motif_annulation = ? WHERE numero = ? AND statut = 'emise'",
     [raison, numero]
   );
-  if (changes === 0) throw new ErreurMetier('Facture introuvable ou déjà annulée.');
+  if (changes === 0) throw new ErreurMetier(tr`Facture introuvable ou déjà annulée.`);
 }
 
 /** Échéancier du locataire : échéances créées + 12 mois à venir (couverts ou non par son avance). */

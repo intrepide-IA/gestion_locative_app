@@ -22,6 +22,13 @@ describe('numéro WhatsApp', () => {
     expect(numeroWhatsApp('+33 6 12 34 56 78')).toBe('33612345678');
   });
 
+  test('numéro du Nigeria, avec ou sans indicatif', () => {
+    for (const saisi of ['0803 123 4567', '+234 803 123 4567', '+234 (0)803 123 4567', '2348031234567', '002348031234567']) {
+      expect(numeroWhatsApp(saisi)).toBe('2348031234567');
+    }
+    expect(numeroLisible('2348031234567')).toBe('+234 803 123 4567');
+  });
+
   test('numéro vide ou trop court : null', () => {
     expect(numeroWhatsApp('')).toBeNull();
     expect(numeroWhatsApp(null)).toBeNull();

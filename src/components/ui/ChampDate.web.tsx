@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Text } from './Text';
 import { FONT_FAMILY } from '../../theme/fonts';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Aperçu web : champ date HTML natif (même valeur AAAA-MM-JJ que sur Android). */
 export function ChampDate({
@@ -33,7 +34,7 @@ export function ChampDate({
           fontSize: 16,
           color: colors.ink,
           background: colors.white,
-          border: `1px solid ${erreur ? colors.danger : colors.border}`,
+          border: tr`1px solid ${erreur ? colors.danger : colors.border}`,
           borderRadius: 12,
           padding: '12px 16px',
         },

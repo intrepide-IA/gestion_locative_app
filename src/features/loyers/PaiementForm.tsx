@@ -17,6 +17,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { creerMouvement, listerCategories, type Categorie } from '../../repositories/financesRepository';
 import { echeancierDuLocataire, enregistrerPaiement, LIBELLES_MODE, type ModePaiement, type ResultatPaiement } from '../../repositories/loyerRepository';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
@@ -43,7 +44,7 @@ interface Props {
 
 export function PaiementForm({ ouverte, onFermer, locataire, montantSuggere, onEnregistre }: Props) {
   return (
-    <Feuille ouverte={ouverte} onFermer={onFermer} titre="Encaisser un paiement">
+    <Feuille ouverte={ouverte} onFermer={onFermer} titre={tr`Encaisser un paiement`}>
       {locataire ? (
         <Formulaire locataire={locataire} montantSuggere={montantSuggere} onEnregistre={onEnregistre} onTerminer={onFermer} />
       ) : null}
@@ -98,9 +99,9 @@ function Formulaire({
   const [moisEnregistre, setMoisEnregistre] = useState<string | null>(null);
 
   const enregistrerFrais = async () => {
-    if (!m) return setErreur('Indiquez le montant reçu en FCFA (chiffres uniquement).');
-    if (!categorieId) return setErreur('Choisissez la nature des frais.');
-    if (!libelle.trim()) return setErreur('Précisez l’objet des frais (ex. réparation du robinet).');
+    if (!m) return setErreur(tr`Indiquez le montant reçu en FCFA (chiffres uniquement).`);
+    if (!categorieId) return setErreur(tr`Choisissez la nature des frais.`);
+    if (!libelle.trim()) return setErreur(tr`Précisez l’objet des frais (ex. réparation du robinet).`);
     setEnCours(true);
     setErreur('');
     try {
@@ -116,7 +117,7 @@ function Formulaire({
       setFraisEnregistres(true);
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -125,7 +126,7 @@ function Formulaire({
   const enregistrer = async () => {
     if (objet === 'frais') return enregistrerFrais();
     if (!m) {
-      setErreur('Indiquez le montant reçu en FCFA (chiffres uniquement).');
+      setErreur(tr`Indiquez le montant reçu en FCFA (chiffres uniquement).`);
       return;
     }
     setEnCours(true);
@@ -144,7 +145,7 @@ function Formulaire({
       setResultat(r);
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -157,12 +158,12 @@ function Formulaire({
       <>
         <View className="items-center py-2">
           <CheckCircle2 size={56} color={colors.secondary} />
-          <Text className="text-xl font-bold text-ink mt-2">Frais encaissés</Text>
+          <Text className="text-xl font-bold text-ink mt-2">{tr`Frais encaissés`}</Text>
           <Text className="text-muted text-center">
-            {formatFCFA(m ?? 0)} · {libelle.trim()} : ajouté aux recettes (Finances). Le loyer n’est pas concerné.
+            {tr`${formatFCFA(m ?? 0)} · ${libelle.trim()} : ajouté aux recettes (Finances). Le loyer n’est pas concerné.`}
           </Text>
         </View>
-        <Bouton titre="Terminer" variante="secondaire" onPress={onTerminer} />
+        <Bouton titre={tr`Terminer`} variante="secondaire" onPress={onTerminer} />
       </>
     );
   }
@@ -172,19 +173,19 @@ function Formulaire({
       <>
         <View className="items-center py-2">
           <CheckCircle2 size={56} color={colors.secondary} />
-          <Text className="text-xl font-bold text-ink mt-2">Paiement enregistré</Text>
-          <Text className="text-muted">Reçu {resultat.recuNumero}</Text>
+          <Text className="text-xl font-bold text-ink mt-2">{tr`Paiement enregistré`}</Text>
+          <Text className="text-muted">{tr`Reçu ${resultat.recuNumero}`}</Text>
         </View>
         <Carte>
-          <LigneInfo libelle="Locataire" valeur={locataire.nom} />
-          <LigneInfo libelle="Montant reçu" valeur={formatFCFA(lireMontant(montant) ?? 0)} />
-          <LigneInfo libelle="Reste à payer" valeur={formatFCFA(resultat.dette)} />
-          {resultat.credit > 0 ? <LigneInfo libelle="Gardé pour la suite" valeur={formatFCFA(resultat.credit)} /> : null}
-          {moisEnregistre ? <LigneInfo libelle="Mois choisi" valeur={moisEnregistre} /> : null}
-          {couvreEnregistre ? <LigneInfo libelle="Loyer payé jusqu’à" valeur={formatMois(couvreEnregistre.mois, couvreEnregistre.annee)} /> : null}
+          <LigneInfo libelle={tr`Locataire`} valeur={locataire.nom} />
+          <LigneInfo libelle={tr`Montant reçu`} valeur={formatFCFA(lireMontant(montant) ?? 0)} />
+          <LigneInfo libelle={tr`Reste à payer`} valeur={formatFCFA(resultat.dette)} />
+          {resultat.credit > 0 ? <LigneInfo libelle={tr`Gardé pour la suite`} valeur={formatFCFA(resultat.credit)} /> : null}
+          {moisEnregistre ? <LigneInfo libelle={tr`Mois choisi`} valeur={moisEnregistre} /> : null}
+          {couvreEnregistre ? <LigneInfo libelle={tr`Loyer payé jusqu’à`} valeur={formatMois(couvreEnregistre.mois, couvreEnregistre.annee)} /> : null}
         </Carte>
-        <Bouton titre="Voir et partager le reçu" variante="action" icone={<Share2 size={18} color={colors.ink} />} onPress={partager} />
-        <Bouton titre="Terminer" variante="secondaire" onPress={onTerminer} />
+        <Bouton titre={tr`Voir et partager le reçu`} variante="action" icone={<Share2 size={18} color={colors.ink} />} onPress={partager} />
+        <Bouton titre={tr`Terminer`} variante="secondaire" onPress={onTerminer} />
       </>
     );
   }
@@ -192,15 +193,15 @@ function Formulaire({
   return (
     <>
       <Carte>
-        <Text className="text-muted">Locataire</Text>
+        <Text className="text-muted">{tr`Locataire`}</Text>
         <Text className="text-lg font-semibold text-ink">{locataire.nom}</Text>
-        {du > 0 ? <Text className="text-muted mt-1">Reste à payer : {formatFCFA(du)}</Text> : null}
+        {du > 0 ? <Text className="text-muted mt-1">{tr`Reste à payer : ${formatFCFA(du)}`}</Text> : null}
       </Carte>
       <Choix
-        libelle="Ce paiement concerne"
+        libelle={tr`Ce paiement concerne`}
         options={[
-          { valeur: 'loyer' as Objet, libelle: 'Le loyer' },
-          { valeur: 'frais' as Objet, libelle: 'D’autres frais' },
+          { valeur: 'loyer' as Objet, libelle: tr`Le loyer` },
+          { valeur: 'frais' as Objet, libelle: tr`D’autres frais` },
         ]}
         valeur={objet}
         onChange={(o) => {
@@ -210,7 +211,7 @@ function Formulaire({
       />
       {objet === 'loyer' && aRegler.length > 1 ? (
         <Choix
-          libelle="Mois à payer"
+          libelle={tr`Mois à payer`}
           options={aRegler.map((l) => ({ valeur: cleMois(l), libelle: formatMois(l.mois, l.annee) }))}
           valeur={choisi ? cleMois(choisi) : cleMois(aRegler[0])}
           onChange={(cle) => {
@@ -221,46 +222,46 @@ function Formulaire({
           }}
         />
       ) : null}
-      <Champ libelle="Montant reçu (FCFA)" obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" />
+      <Champ libelle={tr`Montant reçu (FCFA)`} obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" />
       {objet === 'loyer' && m && ctx.echeancier ? (
         <View className="bg-primary/10 rounded-xl px-4 py-3">
           {choisi ? (
             <Text className="text-ink text-sm">
-              Ce paiement règle <Text className="font-bold text-primary">{formatMois(choisi.mois, choisi.annee)}</Text>
-              {m < choisi.montant - choisi.regle ? ' en partie' : ''}.{' '}
-              {m > choisi.montant - choisi.regle ? 'Le surplus règle les mois les plus anciens.' : 'Les mois plus anciens restent à payer.'}
+              {tr`Ce paiement règle `}<Text className="font-bold text-primary">{formatMois(choisi.mois, choisi.annee)}</Text>
+              {m < choisi.montant - choisi.regle ? tr` en partie` : ''}.{' '}
+              {m > choisi.montant - choisi.regle ? tr`Le surplus règle les mois les plus anciens.` : tr`Les mois plus anciens restent à payer.`}
             </Text>
           ) : couvre ? (
             <Text className="text-ink text-sm">
-              Après ce paiement, le loyer est réglé jusqu’à <Text className="font-bold text-primary">{formatMois(couvre.mois, couvre.annee)}</Text>
-              {m > montantSuggere ? ', mois suivants compris.' : '.'}
+              {tr`Après ce paiement, le loyer est réglé jusqu’à `}<Text className="font-bold text-primary">{formatMois(couvre.mois, couvre.annee)}</Text>
+              {m > montantSuggere ? tr`, mois suivants compris.` : '.'}
             </Text>
           ) : (
-            <Text className="text-ink text-sm">Ce montant ne règle pas encore entièrement le premier mois dû : il sera enregistré en paiement partiel.</Text>
+            <Text className="text-ink text-sm">{tr`Ce montant ne règle pas encore entièrement le premier mois dû : il sera enregistré en paiement partiel.`}</Text>
           )}
         </View>
       ) : null}
       {objet === 'frais' ? (
         <>
           <Choix
-            libelle="Nature des frais"
+            libelle={tr`Nature des frais`}
             options={ctx.categories.map((c) => ({ valeur: c.id, libelle: c.nom }))}
             valeur={categorieId}
             onChange={setCategorieId}
           />
-          <Champ libelle="Objet" obligatoire value={libelle} onChangeText={setLibelle} placeholder="Ex. remplacement du robinet, facture d’eau" />
+          <Champ libelle={tr`Objet`} obligatoire value={libelle} onChangeText={setLibelle} placeholder={tr`Ex. remplacement du robinet, facture d’eau`} />
         </>
       ) : null}
-      <Choix libelle="Mode de paiement" options={MODES} valeur={mode} onChange={setMode} />
-      <ChampDate libelle="Date du paiement" valeur={date} onChange={setDate} />
-      <Champ libelle="Référence" value={reference} onChangeText={setReference} placeholder={mode === 'cheque' ? 'N° du chèque et banque' : 'N° de transaction Mobile Money (facultatif)'} />
+      <Choix libelle={tr`Mode de paiement`} options={MODES} valeur={mode} onChange={setMode} />
+      <ChampDate libelle={tr`Date du paiement`} valeur={date} onChange={setDate} />
+      <Champ libelle={tr`Référence`} value={reference} onChangeText={setReference} placeholder={mode === 'cheque' ? tr`N° du chèque et banque` : tr`N° de transaction Mobile Money (facultatif)`} />
       {objet === 'loyer' ? (
         <Text className="text-muted text-xs">
-          Sans autre choix, le paiement règle le mois le plus ancien. Le surplus règle les autres mois dus, puis les mois suivants.
+          {tr`Sans autre choix, le paiement règle le mois le plus ancien. Le surplus règle les autres mois dus, puis les mois suivants.`}
         </Text>
       ) : null}
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre={objet === 'loyer' ? 'Enregistrer le paiement du loyer' : 'Enregistrer les frais'} onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={objet === 'loyer' ? tr`Enregistrer le paiement du loyer` : tr`Enregistrer les frais`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }

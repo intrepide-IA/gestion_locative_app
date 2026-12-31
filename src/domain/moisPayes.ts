@@ -1,4 +1,5 @@
 /** Mois réglés par un paiement, tels qu'ils sont écrits sur les reçus et dans les messages. */
+import { langueCourante, tr } from '../i18n';
 import { formatMois } from './format';
 
 export interface LigneLoyer {
@@ -15,13 +16,13 @@ export function partDuMois(montant: number, dejaPaye: number, du: number): NonNu
   return dejaPaye > 0 ? 'solde' : 'entier';
 }
 
-const de = (texte: string) => (/^[aeiouyâéèêô]/i.test(texte) ? `d’${texte}` : `de ${texte}`);
+const de = (texte: string) => langueCourante() === 'en' ? texte : (/^[aeiouyâéèêô]/i.test(texte) ? `d’${texte}` : `de ${texte}`);
 
 export function libelleLigneLoyer(l: LigneLoyer): string {
   const mois = formatMois(l.mois, l.annee);
-  if (l.part === 'acompte') return `Acompte sur ${mois}`;
-  if (l.part === 'solde') return `Solde ${de(mois)}`;
-  return `Loyer ${de(mois)}`;
+  if (l.part === 'acompte') return tr`Acompte sur ${mois}`;
+  if (l.part === 'solde') return tr`Solde ${de(mois)}`;
+  return tr`Loyer ${de(mois)}`;
 }
 
 /** Les mois entiers qui se suivent sont regroupés : « Loyer de novembre 2026 à janvier 2027 (3 mois) ». */
@@ -38,7 +39,7 @@ export function regrouperMois(lignes: LigneLoyer[]): { libelle: string; montant:
   return groupes.map((g) => {
     const fin = g[g.length - 1];
     return {
-      libelle: g.length === 1 ? libelleLigneLoyer(fin) : `${libelleLigneLoyer(g[0])} à ${formatMois(fin.mois, fin.annee)} (${g.length} mois)`,
+      libelle: g.length === 1 ? libelleLigneLoyer(fin) : tr`${libelleLigneLoyer(g[0])} à ${formatMois(fin.mois, fin.annee)} (${g.length} mois)`,
       montant: g.reduce((s, l) => s + (l.montant ?? 0), 0),
     };
   });

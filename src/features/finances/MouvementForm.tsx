@@ -12,6 +12,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { creerMouvement, listerCategories, type Categorie, type Sens } from '../../repositories/financesRepository';
 import { listerLogements, type LogementAvecOccupant } from '../../repositories/logementRepository';
 import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
+import { tr } from '../../i18n';
 
 const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
@@ -22,7 +23,7 @@ const VIDE = { categories: [] as Categorie[], logements: [] as LogementAvecOccup
 
 export function MouvementForm({ sens, onFermer, onEnregistre }: { sens: Sens | null; onFermer: () => void; onEnregistre: () => void }) {
   return (
-    <Feuille ouverte={sens !== null} onFermer={onFermer} titre={sens === 'sortie' ? 'Nouvelle dépense' : 'Nouvelle recette'}>
+    <Feuille ouverte={sens !== null} onFermer={onFermer} titre={sens === 'sortie' ? tr`Nouvelle dépense` : tr`Nouvelle recette`}>
       {sens ? <Chargeur sens={sens} onEnregistre={onEnregistre} /> : null}
     </Feuille>
   );
@@ -66,8 +67,8 @@ function Formulaire({
 
   const enregistrer = async () => {
     const m = lireMontant(montant);
-    if (!categorieId) return setErreur('Choisissez une catégorie.');
-    if (!m) return setErreur('Indiquez le montant en FCFA (chiffres uniquement).');
+    if (!categorieId) return setErreur(tr`Choisissez une catégorie.`);
+    if (!m) return setErreur(tr`Indiquez le montant en FCFA (chiffres uniquement).`);
     setEnCours(true);
     setErreur('');
     try {
@@ -84,42 +85,42 @@ function Formulaire({
       });
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
 
   return (
     <>
-      <Choix libelle="Catégorie" options={categories.map((c) => ({ valeur: c.id, libelle: c.nom }))} valeur={categorieId} onChange={setCategorieId} />
-      <Champ libelle="Montant (FCFA)" obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" />
+      <Choix libelle={tr`Catégorie`} options={categories.map((c) => ({ valeur: c.id, libelle: c.nom }))} valeur={categorieId} onChange={setCategorieId} />
+      <Champ libelle={tr`Montant (FCFA)`} obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" />
       {sens === 'sortie' ? (
         <Choix
-          libelle="État"
+          libelle={tr`État`}
           options={[
-            { valeur: 'payee', libelle: 'Payée' },
-            { valeur: 'prevue', libelle: 'Prévue (pas encore payée)' },
+            { valeur: 'payee', libelle: tr`Payée` },
+            { valeur: 'prevue', libelle: tr`Prévue (pas encore payée)` },
           ]}
           valeur={prevue}
           onChange={setPrevue}
         />
       ) : null}
-      <ChampDate libelle={prevue === 'prevue' ? 'Date prévue' : 'Date'} valeur={date} onChange={setDate} />
-      <Choix libelle="Moyen de paiement" options={MODES} valeur={mode} onChange={setMode} />
-      <Champ libelle="Description" value={description} onChangeText={setDescription} placeholder={sens === 'sortie' ? 'Ex. Réparation robinet' : 'Ex. Location de la cour'} />
+      <ChampDate libelle={prevue === 'prevue' ? tr`Date prévue` : tr`Date`} valeur={date} onChange={setDate} />
+      <Choix libelle={tr`Moyen de paiement`} options={MODES} valeur={mode} onChange={setMode} />
+      <Champ libelle={tr`Description`} value={description} onChangeText={setDescription} placeholder={sens === 'sortie' ? tr`Ex. Réparation robinet` : tr`Ex. Location de la cour`} />
       {sens === 'sortie' ? (
-        <Champ libelle="Fournisseur ou bénéficiaire" value={beneficiaire} onChangeText={setBeneficiaire} placeholder="Facultatif" />
+        <Champ libelle={tr`Fournisseur ou bénéficiaire`} value={beneficiaire} onChangeText={setBeneficiaire} placeholder={tr`Facultatif`} />
       ) : null}
       {logements.length ? (
         <Choix
-          libelle="Logement concerné (facultatif)"
-          options={[{ valeur: 0, libelle: 'Toute la maison' }, ...logements.map((l) => ({ valeur: l.id, libelle: l.reference }))]}
+          libelle={tr`Logement concerné (facultatif)`}
+          options={[{ valeur: 0, libelle: tr`Toute la maison` }, ...logements.map((l) => ({ valeur: l.id, libelle: l.reference }))]}
           valeur={logementId}
           onChange={setLogementId}
         />
       ) : null}
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre={sens === 'sortie' ? 'Enregistrer la dépense' : 'Enregistrer la recette'} onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={sens === 'sortie' ? tr`Enregistrer la dépense` : tr`Enregistrer la recette`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }

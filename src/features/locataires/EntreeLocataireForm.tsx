@@ -17,7 +17,10 @@ import { entrerLocataire, MOIS_AVANCE_MAX } from '../../repositories/locataireRe
 import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
 import { repartirVersement, type ReservationDetaillee } from '../../repositories/reservationRepository';
 import { lireParametreNombre } from '../../repositories/parametresRepository';
+import type { Langue } from '../../i18n';
+import { ChoixLangue } from './ChoixLangue';
 import { ChargesEditeur, lireFrais, type LigneFrais } from './ChargesEditeur';
+import { tr } from '../../i18n';
 
 interface Props {
   ouverte: boolean;
@@ -32,7 +35,7 @@ interface Props {
 /** Entrée d'un locataire : fiche, logement libre et conditions du contrat, enregistrés ensemble. */
 export function EntreeLocataireForm({ ouverte, onFermer, logementId, reservation = null, onEnregistre }: Props) {
   return (
-    <Feuille ouverte={ouverte} onFermer={onFermer} titre={reservation ? `Entrée de ${reservation.nom_complet}` : 'Nouveau locataire'}>
+    <Feuille ouverte={ouverte} onFermer={onFermer} titre={reservation ? tr`Entrée de ${reservation.nom_complet}` : tr`Nouveau locataire`}>
       <Formulaire logementInitial={logementId ?? null} reservation={reservation} onEnregistre={onEnregistre} />
     </Feuille>
   );
@@ -80,10 +83,9 @@ function Formulaire({
   if (ctx.logementsLibres.length === 0) {
     return (
       <View className="py-6">
-        <Text className="text-ink font-semibold text-center">Aucun logement libre</Text>
+        <Text className="text-ink font-semibold text-center">{tr`Aucun logement libre`}</Text>
         <Text className="text-muted text-center mt-1">
-          Ajoutez un logement, ou enregistrez le départ d’un locataire, avant une nouvelle entrée. Une chambre réservée s’ouvre depuis sa
-          réservation.
+          {tr`Ajoutez un logement, ou enregistrez le départ d’un locataire, avant une nouvelle entrée. Une chambre réservée s’ouvre depuis sa réservation.`}
         </Text>
       </View>
     );
@@ -107,6 +109,7 @@ function Champs({
   const [nom, setNom] = useState(reservation?.nom_complet ?? '');
   const [telephone, setTelephone] = useState(reservation?.telephone ?? '');
   const [piece, setPiece] = useState(reservation?.piece_identite ?? '');
+  const [langue, setLangue] = useState<Langue>('fr');
   const [logementId, setLogementId] = useState<number | null>(initial?.id ?? null);
   const [dateEntree, setDateEntree] = useState(aujourdhui());
   const [loyer, setLoyer] = useState(initial ? String(initial.loyer_indicatif) : '');
@@ -160,19 +163,19 @@ function Champs({
     const avance = moisAvance.trim() === '' ? 0 : lireMontant(moisAvance);
     const lecture = lireFrais(frais);
     const e: Record<string, string> = {};
-    if (!nom.trim()) e.nom = 'Indiquez le nom du locataire.';
-    if (logementId === null) e.logement = 'Choisissez le logement.';
-    if (montants.loyer === null) e.loyer = 'Montant en FCFA, chiffres uniquement.';
-    if (montants.toilettes === null) e.toilettes = 'Montant en FCFA, chiffres uniquement.';
-    if (montants.caution === null) e.caution = 'Montant en FCFA, chiffres uniquement.';
-    if (montants.cautionElec === null) e.cautionElec = 'Montant en FCFA, chiffres uniquement.';
-    if (montants.cautionEau === null) e.cautionEau = 'Montant en FCFA, chiffres uniquement.';
-    if (avance === null || avance > MOIS_AVANCE_MAX) e.moisAvance = `Un nombre de mois, ${MOIS_AVANCE_MAX} au plus.`;
-    if (!montants.prixKwh) e.prixKwh = 'Prix en FCFA, supérieur à 0.';
-    if (montants.jour === null || montants.jour < 1 || montants.jour > 28) e.jour = 'Un jour entre 1 et 28.';
-    if (!Number.isFinite(montants.releve) || montants.releve < 0) e.releve = 'Index du compteur invalide.';
-    if (eau === 'compteur' && !montants.prixM3) e.prixM3 = 'Prix en FCFA, supérieur à 0.';
-    if (eau === 'compteur' && (!Number.isFinite(montants.releveEau) || montants.releveEau < 0)) e.releveEau = 'Index du compteur invalide.';
+    if (!nom.trim()) e.nom = tr`Indiquez le nom du locataire.`;
+    if (logementId === null) e.logement = tr`Choisissez le logement.`;
+    if (montants.loyer === null) e.loyer = tr`Montant en FCFA, chiffres uniquement.`;
+    if (montants.toilettes === null) e.toilettes = tr`Montant en FCFA, chiffres uniquement.`;
+    if (montants.caution === null) e.caution = tr`Montant en FCFA, chiffres uniquement.`;
+    if (montants.cautionElec === null) e.cautionElec = tr`Montant en FCFA, chiffres uniquement.`;
+    if (montants.cautionEau === null) e.cautionEau = tr`Montant en FCFA, chiffres uniquement.`;
+    if (avance === null || avance > MOIS_AVANCE_MAX) e.moisAvance = tr`Un nombre de mois, ${MOIS_AVANCE_MAX} au plus.`;
+    if (!montants.prixKwh) e.prixKwh = tr`Prix en FCFA, supérieur à 0.`;
+    if (montants.jour === null || montants.jour < 1 || montants.jour > 28) e.jour = tr`Un jour entre 1 et 28.`;
+    if (!Number.isFinite(montants.releve) || montants.releve < 0) e.releve = tr`Index du compteur invalide.`;
+    if (eau === 'compteur' && !montants.prixM3) e.prixM3 = tr`Prix en FCFA, supérieur à 0.`;
+    if (eau === 'compteur' && (!Number.isFinite(montants.releveEau) || montants.releveEau < 0)) e.releveEau = tr`Index du compteur invalide.`;
     if ('erreur' in lecture) e.frais = lecture.erreur;
     setErreurs(e);
     if (Object.keys(e).length || 'erreur' in lecture) return;
@@ -182,7 +185,7 @@ function Champs({
     try {
       const { locataireId } = await entrerLocataire(
         await getDatabase(),
-        { nom_complet: nom, telephone, piece_identite: piece },
+        { nom_complet: nom, telephone, piece_identite: piece, langue },
         logementId!,
         {
           date_debut: dateEntree,
@@ -203,30 +206,31 @@ function Champs({
       );
       onEnregistre(locataireId);
     } catch (error) {
-      setErreurGenerale(messageErreur(error, 'Enregistrement impossible.'));
+      setErreurGenerale(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
 
   return (
     <>
-      <Text className="text-base font-bold text-ink tracking-[-0.2px]">Locataire</Text>
-      <Champ libelle="Nom complet" obligatoire value={nom} onChangeText={setNom} erreur={erreurs.nom} placeholder="Ex. Awa Houngbo" />
-      <Champ libelle="Téléphone (WhatsApp)" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" placeholder="01 XX XX XX XX" />
-      <Champ libelle="Pièce d’identité" value={piece} onChangeText={setPiece} placeholder="N° CNI ou passeport (facultatif)" />
+      <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Locataire`}</Text>
+      <Champ libelle={tr`Nom complet`} obligatoire value={nom} onChangeText={setNom} erreur={erreurs.nom} placeholder={tr`Ex. Awa Houngbo`} />
+      <Champ libelle={tr`Téléphone (WhatsApp)`} value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" placeholder={tr`01 XX XX XX XX`} />
+      <Champ libelle={tr`Pièce d’identité`} value={piece} onChangeText={setPiece} placeholder={tr`N° CNI ou passeport (facultatif)`} />
+      <ChoixLangue valeur={langue} onChange={setLangue} />
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Logement</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Logement`}</Text>
       <Choix
-        libelle="Logement libre"
+        libelle={tr`Logement libre`}
         options={ctx.logementsLibres.map((l) => ({ valeur: l.id, libelle: l.reference, detail: formatFCFA(l.loyer_indicatif) }))}
         valeur={logementId}
         onChange={choisirLogement}
         erreur={erreurs.logement}
       />
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Contrat</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Contrat`}</Text>
       <ChampDate
-        libelle="Date d’entrée (remise des clés)"
+        libelle={tr`Date d’entrée (remise des clés)`}
         valeur={dateEntree}
         onChange={(d) => {
           setDateEntree(d);
@@ -235,24 +239,24 @@ function Champs({
       />
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Champ libelle="Loyer (FCFA)" obligatoire value={loyer} onChangeText={setLoyer} keyboardType="number-pad" erreur={erreurs.loyer} />
+          <Champ libelle={tr`Loyer (FCFA)`} obligatoire value={loyer} onChangeText={setLoyer} keyboardType="number-pad" erreur={erreurs.loyer} />
         </View>
         <View className="flex-1">
-          <Champ libelle="Toilettes (FCFA)" value={toilettes} onChangeText={setToilettes} keyboardType="number-pad" erreur={erreurs.toilettes} />
+          <Champ libelle={tr`Toilettes (FCFA)`} value={toilettes} onChangeText={setToilettes} keyboardType="number-pad" erreur={erreurs.toilettes} />
         </View>
       </View>
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Champ libelle="Caution loyer (FCFA)" value={caution} onChangeText={setCaution} keyboardType="number-pad" placeholder="0" erreur={erreurs.caution} />
+          <Champ libelle={tr`Caution loyer (FCFA)`} value={caution} onChangeText={setCaution} keyboardType="number-pad" placeholder="0" erreur={erreurs.caution} />
         </View>
         <View className="flex-1">
-          <Champ libelle="Échéance (jour)" value={jour} onChangeText={setJour} keyboardType="number-pad" erreur={erreurs.jour} />
+          <Champ libelle={tr`Échéance (jour)`} value={jour} onChangeText={setJour} keyboardType="number-pad" erreur={erreurs.jour} />
         </View>
       </View>
       <View className="flex-row gap-3">
         <View className="flex-1">
           <Champ
-            libelle="Caution électricité"
+            libelle={tr`Caution électricité`}
             value={cautionElec}
             onChangeText={setCautionElec}
             keyboardType="number-pad"
@@ -261,17 +265,17 @@ function Champs({
           />
         </View>
         <View className="flex-1">
-          <Champ libelle="Caution eau" value={cautionEau} onChangeText={setCautionEau} keyboardType="number-pad" placeholder="0" erreur={erreurs.cautionEau} />
+          <Champ libelle={tr`Caution eau`} value={cautionEau} onChangeText={setCautionEau} keyboardType="number-pad" placeholder="0" erreur={erreurs.cautionEau} />
         </View>
       </View>
-      <Text className="text-muted text-xs -mt-2">Cautions électricité et eau : facultatives, si vous les demandez en plus de la caution de loyer.</Text>
+      <Text className="text-muted text-xs -mt-2">{tr`Cautions électricité et eau : facultatives, si vous les demandez en plus de la caution de loyer.`}</Text>
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Champ libelle="Prix du kWh (FCFA)" value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" erreur={erreurs.prixKwh} />
+          <Champ libelle={tr`Prix du kWh (FCFA)`} value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" erreur={erreurs.prixKwh} />
         </View>
       </View>
       <ChampIndex
-        libelle="Index du compteur d’électricité"
+        libelle={tr`Index du compteur d’électricité`}
         valeur={releve}
         onChange={setReleve}
         compteur="electricite"
@@ -280,25 +284,25 @@ function Champs({
         erreur={erreurs.releve}
       />
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Frais en plus du loyer</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Frais en plus du loyer`}</Text>
       <ChargesEditeur lignes={frais} onChange={setFrais} />
       {erreurs.frais ? <Text className="text-danger text-xs">{erreurs.frais}</Text> : null}
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Eau</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Eau`}</Text>
       <Choix
         libelle=""
         options={[
-          { valeur: 'sans', libelle: 'Sans compteur', detail: 'Rien, ou forfait dans les frais' },
-          { valeur: 'compteur', libelle: 'Au compteur', detail: 'Comme l’électricité' },
+          { valeur: 'sans', libelle: tr`Sans compteur`, detail: tr`Rien, ou forfait dans les frais` },
+          { valeur: 'compteur', libelle: tr`Au compteur`, detail: tr`Comme l’électricité` },
         ]}
         valeur={eau}
         onChange={setEau}
       />
       {eau === 'compteur' ? (
         <>
-          <Champ libelle="Prix du m³ (FCFA)" value={prixM3} onChangeText={setPrixM3} keyboardType="number-pad" erreur={erreurs.prixM3} />
+          <Champ libelle={tr`Prix du m³ (FCFA)`} value={prixM3} onChangeText={setPrixM3} keyboardType="number-pad" erreur={erreurs.prixM3} />
           <ChampIndex
-            libelle="Index du compteur d’eau"
+            libelle={tr`Index du compteur d’eau`}
             valeur={releveEau}
             onChange={setReleveEau}
             compteur="eau"
@@ -308,22 +312,22 @@ function Champs({
           />
         </>
       ) : null}
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Versement à l’entrée</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Versement à l’entrée`}</Text>
       <Champ
-        libelle="Loyers payés d’avance (mois)"
+        libelle={tr`Loyers payés d’avance (mois)`}
         value={moisAvance}
         onChangeText={setMoisAvance}
         keyboardType="number-pad"
         placeholder="0"
         erreur={erreurs.moisAvance}
       />
-      <ChampDate libelle="Date du versement" valeur={dateVersement ?? dateEntree} onChange={setDateVersement} />
-      <Choix libelle="Moyen de paiement" options={MODES} valeur={mode} onChange={setMode} />
+      <ChampDate libelle={tr`Date du versement`} valeur={dateVersement ?? dateEntree} onChange={setDateVersement} />
+      <Choix libelle={tr`Moyen de paiement`} options={MODES} valeur={mode} onChange={setMode} />
       <Champ
-        libelle="Référence"
+        libelle={tr`Référence`}
         value={reference}
         onChangeText={setReference}
-        placeholder={mode === 'cheque' ? 'N° du chèque et banque' : 'N° de transaction (facultatif)'}
+        placeholder={mode === 'cheque' ? tr`N° du chèque et banque` : tr`N° de transaction (facultatif)`}
       />
       {reservation ? (
         <RepriseVersement
@@ -334,7 +338,7 @@ function Champs({
       ) : null}
       <PremierLoyer dateEntree={dateEntree} jour={jour} />
       {erreurGenerale ? <Text className="text-danger text-center">{erreurGenerale}</Text> : null}
-      <Bouton titre="Enregistrer l’entrée" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer l’entrée`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
@@ -351,12 +355,12 @@ function RepriseVersement({ versement, numero, cautions }: { versement: number; 
   return (
     <View className="bg-primary/10 rounded-xl px-4 py-3 gap-1">
       <Text className="text-ink text-sm">
-        Versement de la réservation ({numero}) : <Text className="font-bold">{formatFCFA(versement)}</Text>
+        {tr`Versement de la réservation (${numero}) : `}<Text className="font-bold">{formatFCFA(versement)}</Text>
       </Text>
-      <Text className="text-ink text-sm">• Repris dans les cautions : {formatFCFA(caution)}</Text>
-      {avance > 0 ? <Text className="text-ink text-sm">• Gardé en avance sur les loyers : {formatFCFA(avance)} (un reçu est créé)</Text> : null}
+      <Text className="text-ink text-sm">{tr`• Repris dans les cautions : ${formatFCFA(caution)}`}</Text>
+      {avance > 0 ? <Text className="text-ink text-sm">{tr`• Gardé en avance sur les loyers : ${formatFCFA(avance)} (un reçu est créé)`}</Text> : null}
       {resteCaution > 0 ? (
-        <Text className="text-attention text-sm font-semibold">• Reste à encaisser pour les cautions : {formatFCFA(resteCaution)}</Text>
+        <Text className="text-attention text-sm font-semibold">{tr`• Reste à encaisser pour les cautions : ${formatFCFA(resteCaution)}`}</Text>
       ) : null}
     </View>
   );
@@ -370,8 +374,8 @@ function PremierLoyer({ dateEntree, jour }: { dateEntree: string; jour: string }
   return (
     <View className="bg-primary/10 rounded-xl px-4 py-3">
       <Text className="text-ink text-sm">
-        La caution est versée à l’entrée. Premier loyer dû le{' '}
-        <Text className="font-bold text-primary">{formatDate(dateEcheance(annee, mois, j, dateEntree))}</Text>, puis le {j} de chaque mois.
+        {tr`La caution est versée à l’entrée. Premier loyer dû le${' '}`}
+        <Text className="font-bold text-primary">{formatDate(dateEcheance(annee, mois, j, dateEntree))}</Text>{tr`, puis le ${j} de chaque mois.`}
       </Text>
     </View>
   );

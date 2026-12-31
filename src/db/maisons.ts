@@ -5,6 +5,7 @@
  * d'un fichier et un petit stockage clé → valeur pour la liste des maisons.
  */
 import type { SqlDatabase } from './types';
+import { tr } from '../i18n';
 
 export interface Maison {
   id: string;
@@ -77,16 +78,16 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
     },
     async changer(id: string): Promise<Maison> {
       const m = (await lister()).find((x) => x.id === id);
-      if (!m) throw new Error('Maison introuvable.');
+      if (!m) throw new Error(tr`Maison introuvable.`);
       await p.ecrire(CLE_ACTIVE, id);
       return m;
     },
     /** Nouvelle maison vide, avec le profil, la signature et les réglages de la maison active. */
     async creer(nom: string): Promise<Maison> {
       const propre = nom.trim();
-      if (!propre) throw new Error('Donnez un nom à la maison.');
+      if (!propre) throw new Error(tr`Donnez un nom à la maison.`);
       const liste = await lister();
-      if (liste.some((m) => m.nom.toLowerCase() === propre.toLowerCase())) throw new Error('Une maison porte déjà ce nom.');
+      if (liste.some((m) => m.nom.toLowerCase() === propre.toLowerCase())) throw new Error(tr`Une maison porte déjà ce nom.`);
       const id = `m${Date.now().toString(36)}`;
       const maison: Maison = { id, nom: propre, fichier: `onile-maison-${id}.db` };
       const source = await ouvrir((await active()).fichier);
@@ -124,7 +125,7 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
     },
     async renommer(id: string, nom: string): Promise<void> {
       const propre = nom.trim();
-      if (!propre) throw new Error('Donnez un nom à la maison.');
+      if (!propre) throw new Error(tr`Donnez un nom à la maison.`);
       const liste = await lister();
       await enregistrer(liste.map((m) => (m.id === id ? { ...m, nom: propre } : m)));
     },
@@ -132,9 +133,9 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
     async supprimer(id: string): Promise<void> {
       const liste = await lister();
       const m = liste.find((x) => x.id === id);
-      if (!m) throw new Error('Maison introuvable.');
-      if (liste.length === 1) throw new Error('Impossible de supprimer la seule maison.');
-      if ((await active()).id === id) throw new Error('Ouvrez d’abord une autre maison avant de supprimer celle-ci.');
+      if (!m) throw new Error(tr`Maison introuvable.`);
+      if (liste.length === 1) throw new Error(tr`Impossible de supprimer la seule maison.`);
+      if ((await active()).id === id) throw new Error(tr`Ouvrez d’abord une autre maison avant de supprimer celle-ci.`);
       await enregistrer(liste.filter((x) => x.id !== id));
       if (ouvertes.has(m.fichier)) {
         ouvertes.delete(m.fichier);

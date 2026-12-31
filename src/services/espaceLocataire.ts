@@ -15,9 +15,10 @@ import { genererEcheances } from '../repositories/loyerRepository';
 import { aesExpo } from './sauvegarde';
 import { adresseLien, appeler, depuisHexa, enHexa, exigerJeton } from './signatureDistance';
 import { jetonSession } from './synchronisation';
+import { tr } from '../i18n';
 
 const URL_PAGE = 'https://onile.geobizbenin.com/locataire';
-const RAISON = 'Les locataires reçoivent leurs informations par ce compte.';
+const RAISON = tr`Les locataires reçoivent leurs informations par ce compte.`;
 
 /** Dates envoyées par le serveur : première ouverture du lien et dernière visite. */
 export interface VisitesLocataire {
@@ -49,11 +50,11 @@ export async function inviterLocataire(locataireId: number): Promise<void> {
   const jour = aujourdhui();
   await genererEcheances(db, jour);
   const contenu = await contenuLocataire(db, locataireId, jour, adresseLien, (await maisons.active()).nom);
-  if (!contenu) throw new ErreurMetier('Locataire introuvable.');
+  if (!contenu) throw new ErreurMetier(tr`Locataire introuvable.`);
   const cle = aesExpo.aleatoire(32);
   const { empreinte, enveloppe } = await sceller(cle, contenu);
   const { statut, donnees } = await appeler('POST', '/locataires', jeton, { contenu: enveloppe });
-  if (statut !== 201) throw refus(donnees, 'L’invitation n’a pas pu être créée. Réessayez dans un instant.');
+  if (statut !== 201) throw refus(donnees, tr`L’invitation n’a pas pu être créée. Réessayez dans un instant.`);
   await ecrireAcces(db, locataireId, {
     id: String(donnees.id),
     cle: enHexa(cle),
@@ -68,7 +69,7 @@ export async function couperAcces(locataireId: number): Promise<void> {
   const acces = await accesDe(db, locataireId);
   if (!acces) return;
   const { statut, donnees } = await appeler('DELETE', `/locataires/${acces.id}`, await exigerJeton(RAISON));
-  if (statut !== 200 && statut !== 404) throw refus(donnees, 'L’accès n’a pas pu être coupé. Réessayez dans un instant.');
+  if (statut !== 200 && statut !== 404) throw refus(donnees, tr`L’accès n’a pas pu être coupé. Réessayez dans un instant.`);
   await ecrireAcces(db, locataireId, null);
 }
 
@@ -76,7 +77,7 @@ export async function couperAcces(locataireId: number): Promise<void> {
 export async function visitesLocataire(acces: AccesLocataire): Promise<VisitesLocataire | null> {
   const { statut, donnees } = await appeler('GET', `/locataires/${acces.id}`, await exigerJeton(RAISON));
   if (statut === 404) return null;
-  if (statut !== 200) throw refus(donnees, 'Le serveur ne répond pas correctement. Réessayez dans un instant.');
+  if (statut !== 200) throw refus(donnees, tr`Le serveur ne répond pas correctement. Réessayez dans un instant.`);
   return donnees as unknown as VisitesLocataire;
 }
 
@@ -124,7 +125,7 @@ async function publier(db: SqlDatabase, locataireId: number, acces: AccesLocatai
   // Locataire supprimé ou retiré : son accès est coupé.
   if (!contenu) {
     const { statut } = await appeler('DELETE', `/locataires/${acces.id}`, jeton);
-    if (statut !== 200 && statut !== 404) throw new Error(`Accès non coupé : ${statut}`);
+    if (statut !== 200 && statut !== 404) throw new Error(tr`Accès non coupé : ${statut}`);
     await ecrireAcces(db, locataireId, null);
     return;
   }
@@ -135,5 +136,5 @@ async function publier(db: SqlDatabase, locataireId: number, acces: AccesLocatai
   if ((await accesDe(db, locataireId))?.id !== acces.id) return;
   if (statut === 200) await ecrireAcces(db, locataireId, { ...acces, publie: empreinte });
   // L'accès reste affiché dans la fiche, qui dira qu'il n'existe plus sur ce compte.
-  else if (statut !== 404) throw new Error(`Publication refusée : ${statut}`);
+  else if (statut !== 404) throw new Error(tr`Publication refusée : ${statut}`);
 }

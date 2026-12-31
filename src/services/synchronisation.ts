@@ -21,6 +21,7 @@ import { fetchDiagnostique, internetDisponible, SERVEUR_INJOIGNABLE } from '../d
 import { donneesComparables, exporterSauvegarde } from '../repositories/sauvegardeRepository';
 import { ecrirePreferences, lirePreferences } from './preferences';
 import { chiffrerFichier, preparerRestauration } from './sauvegarde';
+import { tr } from '../i18n';
 
 const URL_SUPABASE = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const CLE_ANON = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -48,7 +49,7 @@ const stockage = {
 
 let client: SupabaseClient | null = null;
 function supabase(): SupabaseClient {
-  if (!synchronisationConfiguree()) throw new ErreurMetier('La synchronisation n’est pas encore configurée dans cette version.');
+  if (!synchronisationConfiguree()) throw new ErreurMetier(tr`La synchronisation n’est pas encore configurée dans cette version.`);
   client ??= createClient(URL_SUPABASE, CLE_ANON, {
     auth: { storage: stockage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
     global: { fetch: fetchDiagnostique((...args) => fetch(...args)) },
@@ -58,18 +59,18 @@ function supabase(): SupabaseClient {
 
 /** Messages Supabase traduits pour l'utilisateur. */
 function traduire(message: string): string {
-  if (/invalid login credentials/i.test(message)) return 'E-mail ou mot de passe incorrect.';
-  if (/already registered|already exists/i.test(message)) return 'Un compte existe déjà avec cet e-mail : connectez-vous.';
-  if (/email not confirmed/i.test(message)) return 'Confirmez d’abord votre e-mail (lien reçu par e-mail), puis connectez-vous.';
-  if (/password should be at least/i.test(message)) return 'Mot de passe trop court (8 caractères au moins).';
-  if (/token has expired|otp.*(expired|invalid)|invalid.*(otp|token)/i.test(message)) return 'Code incorrect ou expiré. Vérifiez-le ou demandez un nouveau code.';
-  if (/rate limit|security purposes|after \d+ seconds|too many/i.test(message)) return 'Trop de demandes d’affilée : patientez une minute avant de réessayer.';
-  if (/different from the old|same password/i.test(message)) return 'Choisissez un mot de passe différent de l’ancien.';
-  if (/weak password|pwned|leaked/i.test(message)) return 'Mot de passe trop facile à deviner : choisissez-en un plus long ou plus original.';
-  if (/signups not allowed|signup.*disabled/i.test(message)) return 'La création de compte est momentanément fermée. Réessayez plus tard.';
+  if (/invalid login credentials/i.test(message)) return tr`E-mail ou mot de passe incorrect.`;
+  if (/already registered|already exists/i.test(message)) return tr`Un compte existe déjà avec cet e-mail : connectez-vous.`;
+  if (/email not confirmed/i.test(message)) return tr`Confirmez d’abord votre e-mail (lien reçu par e-mail), puis connectez-vous.`;
+  if (/password should be at least/i.test(message)) return tr`Mot de passe trop court (8 caractères au moins).`;
+  if (/token has expired|otp.*(expired|invalid)|invalid.*(otp|token)/i.test(message)) return tr`Code incorrect ou expiré. Vérifiez-le ou demandez un nouveau code.`;
+  if (/rate limit|security purposes|after \d+ seconds|too many/i.test(message)) return tr`Trop de demandes d’affilée : patientez une minute avant de réessayer.`;
+  if (/different from the old|same password/i.test(message)) return tr`Choisissez un mot de passe différent de l’ancien.`;
+  if (/weak password|pwned|leaked/i.test(message)) return tr`Mot de passe trop facile à deviner : choisissez-en un plus long ou plus original.`;
+  if (/signups not allowed|signup.*disabled/i.test(message)) return tr`La création de compte est momentanément fermée. Réessayez plus tard.`;
   if (message.includes(SERVEUR_INJOIGNABLE))
-    return 'Le service de synchronisation est momentanément indisponible (votre connexion Internet fonctionne). Vos données restent sur ce téléphone : réessayez plus tard.';
-  if (/network|fetch/i.test(message)) return 'Pas de connexion Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.';
+    return tr`Le service de synchronisation est momentanément indisponible (votre connexion Internet fonctionne). Vos données restent sur ce téléphone : réessayez plus tard.`;
+  if (/network|fetch/i.test(message)) return tr`Pas de connexion Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.`;
   return message;
 }
 
@@ -99,7 +100,7 @@ function exigerEmail(email: string): string {
 
 function exigerCode(saisie: string): string {
   const code = nettoyerCode(saisie);
-  if (!codeValide(code)) throw new ErreurMetier('Saisissez le code à 6 chiffres reçu par e-mail.');
+  if (!codeValide(code)) throw new ErreurMetier(tr`Saisissez le code à 6 chiffres reçu par e-mail.`);
   return code;
 }
 
@@ -127,7 +128,7 @@ export async function renvoyerCodeInscription(email: string): Promise<void> {
 
 export async function connecter(email: string, motDePasse: string): Promise<void> {
   const adresse = exigerEmail(email);
-  if (!motDePasse) throw new ErreurMetier('Indiquez le mot de passe du compte.');
+  if (!motDePasse) throw new ErreurMetier(tr`Indiquez le mot de passe du compte.`);
   const { error } = await supabase().auth.signInWithPassword({ email: adresse, password: motDePasse });
   if (error) throw new ErreurMetier(traduire(error.message));
 }
@@ -279,7 +280,7 @@ export async function recupererSauvegardeCloud(id: string, motDePasseChiffrement
   try {
     brut = JSON.parse(ligne.donnees);
   } catch {
-    throw new ErreurMetier('Sauvegarde illisible.');
+    throw new ErreurMetier(tr`Sauvegarde illisible.`);
   }
   return preparerRestauration(brut, motDePasseChiffrement);
 }

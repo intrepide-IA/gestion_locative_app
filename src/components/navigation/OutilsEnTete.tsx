@@ -10,6 +10,7 @@ import { aujourdhui } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
 import { lireNotificationsLues, listerAlertes, signatureAlerte } from '../../repositories/rappelsRepository';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Pastille de la cloche : alertes à traiter pas encore lues. */
 const lireATraiter = async (db: SqlDatabase) => {
@@ -27,13 +28,13 @@ export function OutilsEnTete({ cible }: { /** Étape de visite guidée. */ cible
   const contenu = (
     <View className="flex-row items-center">
       <BoutonRond
-        libelle={aTraiter ? `Notifications, ${aTraiter} à traiter` : 'Notifications'}
+        libelle={aTraiter ? tr`Notifications, ${aTraiter} à traiter` : tr`Notifications`}
         onPress={() => navigation.navigate('Notifications')}
         pastille={aTraiter}
       >
         <Bell size={19} color={colors.ink} />
       </BoutonRond>
-      <BoutonRond libelle="Paramètres" onPress={() => navigation.navigate('Parametres')}>
+      <BoutonRond libelle={tr`Paramètres`} onPress={() => navigation.navigate('Parametres')}>
         <Settings size={19} color={colors.ink} />
       </BoutonRond>
     </View>

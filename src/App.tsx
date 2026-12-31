@@ -38,10 +38,13 @@ import { EtatDesLieuxScreen } from './features/locataires/EtatDesLieuxScreen';
 import { PinScreen } from './screens/PinScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 
+import { langueEnregistree } from './i18n';
+import { ChoixLangueApp } from './i18n/ChoixLangueApp';
 import { getDatabase } from './db/client';
 import { colors } from './theme/colors';
 import { pinService } from './security/native';
 import { shouldLockOnResume } from './security/autoLock';
+import { tr } from './i18n';
 
 // Aperçu web de développement uniquement (sans effet dans l'application Android).
 installerDemo();
@@ -70,7 +73,7 @@ function MainTabs() {
         name="Dashboard"
         component={AccueilScreen}
         options={{
-          title: 'Accueil',
+          title: tr`Accueil`,
           tabBarIcon: ({ color, size }) => <House size={size} color={color} />,
         }}
       />
@@ -78,7 +81,7 @@ function MainTabs() {
         name="Properties"
         component={LogementsScreen}
         options={{
-          title: 'Logements',
+          title: tr`Logements`,
           tabBarIcon: ({ color, size }) => <Building2 size={size} color={color} />,
         }}
       />
@@ -86,7 +89,7 @@ function MainTabs() {
         name="Tenants"
         component={LocatairesScreen}
         options={{
-          title: 'Locataires',
+          title: tr`Locataires`,
           tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
         }}
       />
@@ -94,7 +97,7 @@ function MainTabs() {
         name="Invoices"
         component={LoyersScreen}
         options={{
-          title: 'Loyers',
+          title: tr`Loyers`,
           tabBarIcon: ({ color, size }) => <Receipt size={size} color={color} />,
         }}
       />
@@ -102,7 +105,7 @@ function MainTabs() {
         name="Finances"
         component={FinancesScreen}
         options={{
-          title: 'Finances',
+          title: tr`Finances`,
           tabBarIcon: ({ color, size }) => <Wallet size={size} color={color} />,
         }}
       />
@@ -191,6 +194,7 @@ const AccueilApresNouveautes = () => (
 );
 
 export default function App() {
+  const [langueChoisie, setLangueChoisie] = useState(langueEnregistree !== null);
   const fontsLoaded = useFontsReady();
   const database = useDatabaseReady();
   const { access, unlock, lock } = useAccess(database.status === 'ready');
@@ -204,7 +208,7 @@ export default function App() {
   if (database.status === 'error') {
     return (
       <View className="flex-1 items-center justify-center bg-background p-8">
-        <Text className="text-lg font-bold text-danger mb-2">Impossible d’ouvrir les données</Text>
+        <Text className="text-lg font-bold text-danger mb-2">{tr`Impossible d’ouvrir les données`}</Text>
         <Text className="text-center text-muted">{database.message}</Text>
       </View>
     );
@@ -217,6 +221,8 @@ export default function App() {
       </View>
     );
   }
+
+  if (!langueChoisie) return <ChoixLangueApp onChoisie={() => setLangueChoisie(true)} />;
 
   return (
     <SafeAreaProvider>

@@ -10,6 +10,7 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import { APP_VERSION, APP_VERSION_CODE } from '../constants';
 import { versionPlusRecente } from '../domain/version';
 import { synchroniserAutomatiquement } from './synchronisation';
+import { tr } from '../i18n';
 
 const URL_API = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');
 const RELEASES = 'https://api.github.com/repos/intrepide-IA/gestion_locative_app/releases/latest';
@@ -75,7 +76,7 @@ export async function telechargerEtInstaller(v: VersionPubliee, onProgression: (
     if (totalBytesExpectedToWrite > 0) onProgression(totalBytesWritten / totalBytesExpectedToWrite);
   });
   const resultat = await tache.downloadAsync();
-  if (!resultat || resultat.status !== 200) throw new Error('Téléchargement interrompu.');
+  if (!resultat || resultat.status !== 200) throw new Error(tr`Téléchargement interrompu.`);
   onProgression(1);
   // Comptage anonyme pour les statistiques (jamais bloquant).
   if (URL_API.startsWith('https://')) void fetch(`${URL_API}/api/telechargement`, {

@@ -23,6 +23,7 @@ import {
 } from '../../repositories/documentsSignesRepository';
 import { choisirPagesSignees, choisirPdfSigne, photosEnPages } from '../../services/documentSigne';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Signer hors de l'application : fichier modifiable (Word ou Excel) à imprimer, puis papier signé à remettre ici. */
 export function SignerPapier({
@@ -53,7 +54,7 @@ export function SignerPapier({
     try {
       await f();
     } catch (error) {
-      informer(titreErreur, messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(titreErreur, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     } finally {
       setEnCours(null);
     }
@@ -70,7 +71,7 @@ export function SignerPapier({
         setChoix(false);
         onChange();
       },
-      'Import impossible'
+      tr`Import impossible`
     );
 
   const voir = () =>
@@ -80,18 +81,18 @@ export function SignerPapier({
         const doc = await ouvrirDocumentSigne(contratId, type);
         if (doc) ouvrirApercu(async () => doc);
       },
-      'Ouverture impossible'
+      tr`Ouverture impossible`
     );
 
   const supprimer = async () => {
-    if (await confirmer('Supprimer le papier signé ?', 'Il sera effacé d’Onílé. Gardez bien l’original.', 'Supprimer', true))
+    if (await confirmer(tr`Supprimer le papier signé ?`, tr`Il sera effacé d’Onílé. Gardez bien l’original.`, tr`Supprimer`, true))
       await action(
         'supprimer',
         async () => {
           await supprimerDocumentSigne(await getDatabase(), contratId, type);
           onChange();
         },
-        'Suppression impossible'
+        tr`Suppression impossible`
       );
   };
 
@@ -99,45 +100,45 @@ export function SignerPapier({
     <>
       <Cible id={contrat ? 'bail.papier' : 'etat.papier'}>
         <Carte>
-          <Text className="font-bold text-ink mb-1">Signer sur papier</Text>
+          <Text className="font-bold text-ink mb-1">{tr`Signer sur papier`}</Text>
           {papier ? (
             <Text className="text-muted text-sm">
-              {`Papier signé le ${formatDate(papier.signe_le)}, ${papier.format === 'pdf' ? 'en PDF' : `${papier.pages} page(s) en photo`}.`}
+              {tr`Papier signé le ${formatDate(papier.signe_le)}, ${papier.format === 'pdf' ? tr`en PDF` : tr`${papier.pages} page(s) en photo`}.`}
             </Text>
           ) : (
             <Text className="text-muted text-sm">
-              {`Exportez le fichier, modifiez-le dans ${contrat ? 'Word' : 'Excel'}, imprimez et signez. Puis remettez ici le papier signé.`}
+              {tr`Exportez le fichier, modifiez-le dans ${contrat ? tr`Word` : tr`Excel`}, imprimez et signez. Puis remettez ici le papier signé.`}
             </Text>
           )}
           <View className="mt-3 gap-3">
             {papier ? (
               <Bouton
-                titre={papier.format === 'pdf' ? 'Ouvrir ou partager le PDF' : 'Voir et partager'}
+                titre={papier.format === 'pdf' ? tr`Ouvrir ou partager le PDF` : tr`Voir et partager`}
                 icone={<Share2 size={18} color={colors.white} />}
                 onPress={() => void voir()}
                 chargement={enCours === 'voir'}
               />
             ) : null}
             <Bouton
-              titre={contrat ? 'Exporter en Word' : 'Exporter en Excel'}
+              titre={contrat ? tr`Exporter en Word` : tr`Exporter en Excel`}
               variante="secondaire"
               icone={<Download size={18} color={colors.primary} />}
-              onPress={() => void action('exporter', () => (contrat ? exporterContratWord(contratId) : exporterEtatDesLieuxExcel(contratId)), 'Export impossible')}
+              onPress={() => void action('exporter', () => (contrat ? exporterContratWord(contratId) : exporterEtatDesLieuxExcel(contratId)), tr`Export impossible`)}
               chargement={enCours === 'exporter'}
               desactive={modifications}
             />
-            {modifications ? <Text className="text-xs text-muted">Enregistrez d’abord vos changements pour les retrouver dans le fichier.</Text> : null}
+            {modifications ? <Text className="text-xs text-muted">{tr`Enregistrez d’abord vos changements pour les retrouver dans le fichier.`}</Text> : null}
             {contrat ? null : (
               <Bouton
-                titre="Grille Excel vide"
+                titre={tr`Grille Excel vide`}
                 variante="secondaire"
                 icone={<FileText size={18} color={colors.primary} />}
-                onPress={() => void action('vide', () => exporterEtatDesLieuxExcel(null), 'Export impossible')}
+                onPress={() => void action('vide', () => exporterEtatDesLieuxExcel(null), tr`Export impossible`)}
                 chargement={enCours === 'vide'}
               />
             )}
             <Bouton
-              titre={papier ? 'Remplacer le papier signé' : 'Importer le papier signé'}
+              titre={papier ? tr`Remplacer le papier signé` : tr`Importer le papier signé`}
               variante="secondaire"
               icone={<FileUp size={18} color={colors.primary} />}
               onPress={() => {
@@ -148,7 +149,7 @@ export function SignerPapier({
             />
             {papier ? (
               <Bouton
-                titre="Supprimer le papier signé"
+                titre={tr`Supprimer le papier signé`}
                 variante="discret"
                 icone={<Trash2 size={18} color={colors.danger} />}
                 onPress={() => void supprimer()}
@@ -159,10 +160,10 @@ export function SignerPapier({
         </Carte>
       </Cible>
 
-      <Feuille ouverte={choix} onFermer={() => setChoix(false)} titre="Importer le papier signé">
-        <ChampDate libelle="Signé le" valeur={date} onChange={setDate} />
+      <Feuille ouverte={choix} onFermer={() => setChoix(false)} titre={tr`Importer le papier signé`}>
+        <ChampDate libelle={tr`Signé le`} valeur={date} onChange={setDate} />
         <Bouton
-          titre="Photographier les pages"
+          titre={tr`Photographier les pages`}
           icone={<Camera size={18} color={colors.white} />}
           onPress={() => {
             setChoix(false);
@@ -172,7 +173,7 @@ export function SignerPapier({
           desactive={enCours !== null}
         />
         <Bouton
-          titre="Choisir des photos"
+          titre={tr`Choisir des photos`}
           variante="secondaire"
           icone={<ImageIcon size={18} color={colors.primary} />}
           onPress={() => void importer('galerie', choisirPagesSignees)}
@@ -180,14 +181,14 @@ export function SignerPapier({
           desactive={enCours !== null}
         />
         <Bouton
-          titre="Choisir un PDF"
+          titre={tr`Choisir un PDF`}
           variante="secondaire"
           icone={<FileText size={18} color={colors.primary} />}
           onPress={() => void importer('pdf', choisirPdfSigne)}
           chargement={enCours === 'pdf'}
           desactive={enCours !== null}
         />
-        <Text className="text-xs text-muted">{`${PAGES_SIGNEES_MAX} pages au maximum. Un fichier Word ou Excel ne porte pas de signature : imprimez-le et signez-le d’abord.`}</Text>
+        <Text className="text-xs text-muted">{tr`${PAGES_SIGNEES_MAX} pages au maximum. Un fichier Word ou Excel ne porte pas de signature : imprimez-le et signez-le d’abord.`}</Text>
       </Feuille>
       <PhotosDocument
         ouverte={camera}

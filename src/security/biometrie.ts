@@ -4,6 +4,7 @@
  */
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+import { tr } from '../i18n';
 
 const CLE_ACTIVEE = 'onile.biometrie.v1';
 const CLE_PROPOSEE = 'onile.biometrie.proposee.v1';
@@ -39,9 +40,9 @@ export async function marquerBiometrieProposee(): Promise<void> {
 export async function authentifierBiometrie(): Promise<boolean> {
   try {
     const r = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Déverrouiller Onílé',
-      promptSubtitle: 'Empreinte ou visage enregistrés sur ce téléphone',
-      cancelLabel: 'Utiliser le code PIN',
+      promptMessage: tr`Déverrouiller Onílé`,
+      promptSubtitle: tr`Empreinte ou visage enregistrés sur ce téléphone`,
+      cancelLabel: tr`Utiliser le code PIN`,
       disableDeviceFallback: true,
     });
     return r.success;
@@ -57,8 +58,8 @@ export async function confirmerProprietaireTelephone(): Promise<ConfirmationTele
   try {
     if ((await LocalAuthentication.getEnrolledLevelAsync()) === LocalAuthentication.SecurityLevel.NONE) return 'aucun_verrou';
     const r = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Confirmez que ce téléphone est le vôtre',
-      promptSubtitle: 'Code, schéma ou empreinte du téléphone',
+      promptMessage: tr`Confirmez que ce téléphone est le vôtre`,
+      promptSubtitle: tr`Code, schéma ou empreinte du téléphone`,
       disableDeviceFallback: false,
     });
     if (r.success) return 'ok';

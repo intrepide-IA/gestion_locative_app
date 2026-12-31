@@ -37,6 +37,7 @@ import {
 } from '../../repositories/electriciteRepository';
 import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 export const formatKwh = (kwh: number) => `${String(kwh).replace('.', ',')} kWh`;
 
@@ -69,7 +70,7 @@ export function ElectriciteDetail({
     onFermer();
   };
   const c = COMPTEURS[compteur];
-  const titres: Record<Vue, string> = { detail: c.nom, vente: `Vendre des ${c.unite}`, releve: 'Relevé du compteur', avis: 'Avertir le locataire' };
+  const titres: Record<Vue, string> = { detail: c.nom, vente: tr`Vendre des ${c.unite}`, releve: tr`Relevé du compteur`, avis: tr`Avertir le locataire` };
   return (
     <Feuille ouverte={contratId !== null} onFermer={fermer} titre={titres[vue]}>
       {contratId !== null ? (
@@ -137,7 +138,7 @@ function Contenu({
       setPhoto({ releveId, image: await photoDuReleve(await getDatabase(), releveId) });
     } catch (error) {
       setPhoto(null);
-      informer('Photo indisponible', messageErreur(error));
+      informer(tr`Photo indisponible`, messageErreur(error));
     }
   };
 
@@ -145,7 +146,7 @@ function Contenu({
   if (!s)
     return (
       <Text className="text-muted text-center py-8">
-        {compteur === 'eau' ? 'L’eau de ce contrat n’est pas suivie au compteur : indiquez le prix du m³ dans les conditions du contrat.' : 'Contrat introuvable.'}
+        {compteur === 'eau' ? tr`L’eau de ce contrat n’est pas suivie au compteur : indiquez le prix du m³ dans les conditions du contrat.` : tr`Contrat introuvable.`}
       </Text>
     );
 
@@ -170,27 +171,27 @@ function Contenu({
   const client = s.type_contrat === 'electricite';
   const arreter = async () => {
     const ok = await confirmer(
-      'Arrêter le suivi de ce client ?',
-      'Son compteur sera archivé et son historique conservé. L’électricité consommée sans crédit est retenue sur sa caution, le reste lui est rendu.',
-      'Arrêter le suivi',
+      tr`Arrêter le suivi de ce client ?`,
+      tr`Son compteur sera archivé et son historique conservé. L’électricité consommée sans crédit est retenue sur sa caution, le reste lui est rendu.`,
+      tr`Arrêter le suivi`,
       true
     );
     if (!ok) return;
     try {
       const r = await arreterClientElectricite(await getDatabase(), s.contrat_id, aujourdhui());
       informer(
-        'Suivi arrêté',
+        tr`Suivi arrêté`,
         [
-          r.retenue ? `Retenu sur la caution : ${formatFCFA(r.retenue)}.` : '',
-          r.rendue ? `À rendre au client : ${formatFCFA(r.rendue)}.` : '',
-          r.resteDu ? `Le client doit encore ${formatFCFA(r.resteDu)}.` : '',
+          r.retenue ? tr`Retenu sur la caution : ${formatFCFA(r.retenue)}.` : '',
+          r.rendue ? tr`À rendre au client : ${formatFCFA(r.rendue)}.` : '',
+          r.resteDu ? tr`Le client doit encore ${formatFCFA(r.resteDu)}.` : '',
         ]
           .filter(Boolean)
-          .join(' ') || 'Le compteur est archivé.'
+          .join(' ') || tr`Le compteur est archivé.`
       );
       onArrete();
     } catch (error) {
-      informer('Impossible d’arrêter le suivi', messageErreur(error));
+      informer(tr`Impossible d’arrêter le suivi`, messageErreur(error));
     }
   };
 
@@ -202,51 +203,51 @@ function Contenu({
           <Text className="text-muted">
             {s.logement_reference} · {formatFCFA(s.prix_kwh)} / {d.unite}
           </Text>
-          {client ? <Text className="text-xs text-muted">Client électricité (sans location)</Text> : null}
+          {client ? <Text className="text-xs text-muted">{tr`Client électricité (sans location)`}</Text> : null}
         </View>
         <Badge libelle={LIBELLES_STOCK[s.etat]} ton={tonStock(s.etat)} />
       </View>
       <BoutonsContact telephone={s.locataire_telephone} />
 
       <View className={`rounded-3xl p-5 ${s.etat === 'ok' ? 'bg-primary' : s.etat === 'bas' ? 'bg-accent' : 'bg-danger'}`}>
-        <Text className={s.etat === 'bas' ? 'text-ink' : 'text-white/80'}>{s.stock < 0 ? 'Déficit' : 'Stock restant'}</Text>
+        <Text className={s.etat === 'bas' ? 'text-ink' : 'text-white/80'}>{s.stock < 0 ? tr`Déficit` : tr`Stock restant`}</Text>
         <Text className={`text-4xl font-bold ${s.etat === 'bas' ? 'text-ink' : 'text-white'}`}>{formatKwh(Math.abs(s.stock))}</Text>
         <Text className={`mt-1 ${s.etat === 'bas' ? 'text-ink' : 'text-white/80'}`}>
-          {formatKwh(s.achetes)} achetés · {formatKwh(s.consommes)} consommés
+          {tr`${formatKwh(s.achetes)} achetés · ${formatKwh(s.consommes)} consommés`}
         </Text>
       </View>
 
       <Carte>
         <View className="flex-row items-center justify-between pb-2.5 border-b border-border">
           <View>
-            <Text className="text-muted">Index de coupure</Text>
-            <Text className="text-xs text-muted">Couper le compteur à cet index</Text>
+            <Text className="text-muted">{tr`Index de coupure`}</Text>
+            <Text className="text-xs text-muted">{tr`Couper le compteur à cet index`}</Text>
           </View>
           <Text className="text-2xl font-bold text-danger">{indexTexte(s.index_coupure)}</Text>
         </View>
-        <LigneInfo libelle="Dernier index relevé" valeur={indexTexte(s.dernier_index)} />
-        <LigneInfo libelle="Relevé le" valeur={s.dernier_releve_le ? formatDate(s.dernier_releve_le) : 'Index initial du contrat'} />
+        <LigneInfo libelle={tr`Dernier index relevé`} valeur={indexTexte(s.dernier_index)} />
+        <LigneInfo libelle={tr`Relevé le`} valeur={s.dernier_releve_le ? formatDate(s.dernier_releve_le) : tr`Index initial du contrat`} />
         <LigneInfo
-          libelle="Consommation moyenne"
-          valeur={s.kwh_par_jour !== null ? `${String(s.kwh_par_jour).replace('.', ',')} ${d.unite} / jour` : 'Après un premier relevé'}
+          libelle={tr`Consommation moyenne`}
+          valeur={s.kwh_par_jour !== null ? tr`${String(s.kwh_par_jour).replace('.', ',')} ${d.unite} / jour` : tr`Après un premier relevé`}
         />
         {s.epuisement_estime && s.stock > 0 ? (
-          <LigneInfo libelle="Épuisement estimé" valeur={<Text className="font-bold text-ink">{formatDate(s.epuisement_estime)}</Text>} />
+          <LigneInfo libelle={tr`Épuisement estimé`} valeur={<Text className="font-bold text-ink">{formatDate(s.epuisement_estime)}</Text>} />
         ) : null}
         <Text className="text-muted text-xs pt-2">
-          Un rappel vous est envoyé la veille et le jour de l’épuisement estimé pour aller vérifier le compteur.
+          {tr`Un rappel vous est envoyé la veille et le jour de l’épuisement estimé pour aller vérifier le compteur.`}
         </Text>
       </Carte>
 
       <Cible id="compteur.vendre">
-        <Bouton titre={`Vendre des ${d.unite}`} icone={<IconeCompteur compteur={compteur} color={colors.white} />} onPress={() => setVue('vente')} />
+        <Bouton titre={tr`Vendre des ${d.unite}`} icone={<IconeCompteur compteur={compteur} color={colors.white} />} onPress={() => setVue('vente')} />
       </Cible>
       <Cible id="compteur.releve">
-        <Bouton titre="Saisir un relevé" variante="secondaire" icone={<Gauge size={18} color={colors.primary} />} onPress={() => setVue('releve')} />
+        <Bouton titre={tr`Saisir un relevé`} variante="secondaire" icone={<Gauge size={18} color={colors.primary} />} onPress={() => setVue('releve')} />
       </Cible>
       <Cible id="compteur.avertir">
         <Bouton
-          titre={client ? 'Avertir le client' : 'Avertir le locataire'}
+          titre={client ? tr`Avertir le client` : tr`Avertir le locataire`}
           variante="secondaire"
           icone={<BellRing size={18} color={colors.primary} />}
           onPress={() => setVue('avis')}
@@ -255,7 +256,7 @@ function Contenu({
 
       {achats.length ? (
         <>
-          <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Ventes</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Ventes`}</Text>
           {achats.map((a) => (
             <Carte key={a.id}>
               <View className="flex-row justify-between">
@@ -269,23 +270,23 @@ function Contenu({
                   </Text>
                   {a.index_achat !== null && a.index_coupure !== null ? (
                     <Text className="text-muted text-sm">
-                      Index {indexTexte(a.index_achat)} → coupure à {indexTexte(a.index_coupure)}
+                      {tr`Index ${indexTexte(a.index_achat)} → coupure à ${indexTexte(a.index_coupure)}`}
                     </Text>
                   ) : null}
-                  {a.annule_le ? <Text className="text-danger text-xs mt-1">Annulée : {a.motif_annulation}</Text> : null}
+                  {a.annule_le ? <Text className="text-danger text-xs mt-1">{tr`Annulée : ${a.motif_annulation}`}</Text> : null}
                 </View>
-                {a.annule_le ? <Badge libelle="Annulée" ton="neutre" /> : null}
+                {a.annule_le ? <Badge libelle={tr`Annulée`} ton="neutre" /> : null}
               </View>
               <View className="flex-row gap-2 mt-3">
                 <Bouton
-                  titre="Facture"
+                  titre={tr`Facture`}
                   variante="secondaire"
                   className="flex-1 py-2.5"
                   onPress={() => ouvrirApercu(() => preparerFactureElectricite(a.id))}
                 />
                 {!a.annule_le ? (
                   <Bouton
-                    titre="Annuler"
+                    titre={tr`Annuler`}
                     variante="danger"
                     className="flex-1 py-2.5"
                     onPress={() => setAAnnuler(a.id)}
@@ -299,9 +300,9 @@ function Contenu({
 
       <DemandeMotif
         ouverte={aAnnuler !== null}
-        titre="Annuler cette vente"
-        explication={`Les ${d.unite} seront retirés du stock, la facture marquée annulée et l’encaissement retiré de la trésorerie. La trace reste visible.`}
-        libelleAction="Annuler la vente"
+        titre={tr`Annuler cette vente`}
+        explication={tr`Les ${d.unite} seront retirés du stock, la facture marquée annulée et l’encaissement retiré de la trésorerie. La trace reste visible.`}
+        libelleAction={tr`Annuler la vente`}
         onFermer={() => setAAnnuler(null)}
         onValider={async (motif) => {
           await annulerAchat(await getDatabase(), aAnnuler!, motif);
@@ -311,30 +312,30 @@ function Contenu({
       />
 
       {client && compteur === 'electricite' ? (
-        <Bouton titre="Arrêter le suivi de ce client" variante="danger" icone={<Power size={18} color={colors.danger} />} onPress={arreter} />
+        <Bouton titre={tr`Arrêter le suivi de ce client`} variante="danger" icone={<Power size={18} color={colors.danger} />} onPress={arreter} />
       ) : null}
 
       {releves.length ? (
         <Carte>
-          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Relevés</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Relevés`}</Text>
           {releves.map((r) => (
             <View key={r.id}>
               <LigneInfo
-                libelle={`${formatDate(r.date_releve)} · index ${String(r.nouvel_index).replace('.', ',')}`}
+                libelle={tr`${formatDate(r.date_releve)} · index ${String(r.nouvel_index).replace('.', ',')}`}
                 valeur={
                   <View className="flex-row items-center">
                     {r.a_photo ? (
                       <Pressable
                         onPress={() => void voirPhoto(r.id)}
                         accessibilityRole="button"
-                        accessibilityLabel={`Voir la photo du relevé du ${formatDate(r.date_releve)}`}
+                        accessibilityLabel={tr`Voir la photo du relevé du ${formatDate(r.date_releve)}`}
                         hitSlop={10}
                         className="mr-2"
                       >
                         <Camera size={16} color={colors.primary} />
                       </Pressable>
                     ) : null}
-                    <Text className="text-ink font-medium">{r.motif_correction ? 'Nouveau compteur' : `+${formatKwh(r.consommation)}`}</Text>
+                    <Text className="text-ink font-medium">{r.motif_correction ? tr`Nouveau compteur` : `+${formatKwh(r.consommation)}`}</Text>
                   </View>
                 }
               />
@@ -344,7 +345,7 @@ function Contenu({
                     source={{ uri: photo.image }}
                     style={{ width: '100%', aspectRatio: 2.6, borderRadius: 8, marginVertical: 6 }}
                     resizeMode="contain"
-                    accessibilityLabel={`Photo du compteur, index ${String(r.nouvel_index).replace('.', ',')}`}
+                    accessibilityLabel={tr`Photo du compteur, index ${String(r.nouvel_index).replace('.', ',')}`}
                   />
                 ) : (
                   <Chargement />
@@ -352,7 +353,7 @@ function Contenu({
               ) : null}
             </View>
           ))}
-          {releves.some((r) => r.a_photo) ? <Text className="text-muted text-xs pt-2">Touchez l’appareil photo pour revoir la photo du compteur.</Text> : null}
+          {releves.some((r) => r.a_photo) ? <Text className="text-muted text-xs pt-2">{tr`Touchez l’appareil photo pour revoir la photo du compteur.`}</Text> : null}
         </Carte>
       ) : null}
     </>
@@ -387,9 +388,9 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
   const coupureApres = apercu ? Math.round(((indexValide ? index! : situation.dernier_index) + stockApres + apercu.kwh) * 10) / 10 : null;
 
   const enregistrer = async () => {
-    if (!m) return setErreur('Indiquez le montant reçu en FCFA.');
+    if (!m) return setErreur(tr`Indiquez le montant reçu en FCFA.`);
     if (index !== null && !indexValide)
-      return setErreur(`L’index lu doit être au moins ${indexTexte(situation.dernier_index)}. Nouveau compteur : utilisez « Saisir un relevé ».`);
+      return setErreur(tr`L’index lu doit être au moins ${indexTexte(situation.dernier_index)}. Nouveau compteur : utilisez « Saisir un relevé ».`);
     setEnCours(true);
     setErreur('');
     try {
@@ -400,7 +401,7 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
       setResultat(await acheterElectricite(await getDatabase(), { contratId: situation.contrat_id, montantRecu: m, mode, date, compteur }));
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -411,23 +412,23 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
       <>
         <View className="items-center py-2">
           <IconeCompteur compteur={compteur} size={48} color={compteur === 'eau' ? colors.primary : colors.accent} />
-          <Text className="text-xl font-bold text-ink mt-2">{formatKwh(resultat.kwh)} ajoutés</Text>
-          <Text className="text-muted">Facture {resultat.factureNumero}</Text>
+          <Text className="text-xl font-bold text-ink mt-2">{tr`${formatKwh(resultat.kwh)} ajoutés`}</Text>
+          <Text className="text-muted">{tr`Facture ${resultat.factureNumero}`}</Text>
         </View>
         <Carte>
-          <LigneInfo libelle="Montant facturé" valeur={formatFCFA(resultat.montantFacture)} />
-          {resultat.ecart > 0 ? <LigneInfo libelle="À rendre au locataire" valeur={formatFCFA(resultat.ecart)} /> : null}
+          <LigneInfo libelle={tr`Montant facturé`} valeur={formatFCFA(resultat.montantFacture)} />
+          {resultat.ecart > 0 ? <LigneInfo libelle={tr`À rendre au locataire`} valeur={formatFCFA(resultat.ecart)} /> : null}
           {coupureFinale !== null ? (
-            <LigneInfo libelle="Nouvel index de coupure" valeur={<Text className="font-bold text-danger">{indexTexte(coupureFinale)}</Text>} />
+            <LigneInfo libelle={tr`Nouvel index de coupure`} valeur={<Text className="font-bold text-danger">{indexTexte(coupureFinale)}</Text>} />
           ) : null}
         </Carte>
         <Bouton
-          titre="Voir et partager la facture"
+          titre={tr`Voir et partager la facture`}
           variante="action"
           icone={<Share2 size={18} color={colors.ink} />}
           onPress={() => ouvrirApercu(() => preparerFactureElectricite(resultat.achatId))}
         />
-        <Bouton titre="Terminer" variante="secondaire" onPress={onTerminer} />
+        <Bouton titre={tr`Terminer`} variante="secondaire" onPress={onTerminer} />
       </>
     );
   }
@@ -435,34 +436,33 @@ function FormVente({ situation, onEnregistre, onTerminer }: { situation: Situati
   return (
     <>
       <Text className="text-muted">
-        Prix du contrat : {formatFCFA(situation.prix_kwh)} / {d.unite}. La quantité est arrondie à 0,1 {d.unite} inférieur ; la différence est
-        à rendre.
+        {tr`Prix du contrat : ${formatFCFA(situation.prix_kwh)} / ${d.unite}. La quantité est arrondie à 0,1 ${d.unite} inférieur ; la différence est à rendre.`}
       </Text>
-      <Champ libelle="Montant reçu (FCFA)" obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" placeholder="2000" />
+      <Champ libelle={tr`Montant reçu (FCFA)`} obligatoire value={montant} onChangeText={setMontant} keyboardType="number-pad" placeholder="2000" />
       <ChampIndex
-        libelle="Index lu sur le compteur maintenant"
+        libelle={tr`Index lu sur le compteur maintenant`}
         valeur={indexActuel}
         onChange={setIndexActuel}
         compteur={compteur}
         indexPrecedent={situation.dernier_index}
         onPhoto={setPhoto}
-        placeholder={`Dernier : ${indexTexte(situation.dernier_index)}`}
-        aide="Facultatif, mais conseillé : photographiez ou saisissez l’index ; il enregistre un relevé et rend le calcul de coupure exact."
+        placeholder={tr`Dernier : ${indexTexte(situation.dernier_index)}`}
+        aide={tr`Facultatif, mais conseillé : photographiez ou saisissez l’index ; il enregistre un relevé et rend le calcul de coupure exact.`}
       />
       {apercu ? (
         <Carte>
           <LigneInfo libelle={d.unite} valeur={formatKwh(apercu.kwh)} />
           {coupureApres !== null ? (
-            <LigneInfo libelle="Couper à l’index" valeur={<Text className="font-bold text-danger">{indexTexte(coupureApres)}</Text>} />
+            <LigneInfo libelle={tr`Couper à l’index`} valeur={<Text className="font-bold text-danger">{indexTexte(coupureApres)}</Text>} />
           ) : null}
-          <LigneInfo libelle="Montant facturé" valeur={formatFCFA(apercu.montantFacture)} />
-          {apercu.ecart > 0 ? <LigneInfo libelle="À rendre" valeur={formatFCFA(apercu.ecart)} /> : null}
+          <LigneInfo libelle={tr`Montant facturé`} valeur={formatFCFA(apercu.montantFacture)} />
+          {apercu.ecart > 0 ? <LigneInfo libelle={tr`À rendre`} valeur={formatFCFA(apercu.ecart)} /> : null}
         </Carte>
       ) : null}
-      <Choix libelle="Mode de paiement" options={MODES} valeur={mode} onChange={setMode} />
-      <ChampDate libelle="Date" valeur={date} onChange={setDate} />
+      <Choix libelle={tr`Mode de paiement`} options={MODES} valeur={mode} onChange={setMode} />
+      <ChampDate libelle={tr`Date`} valeur={date} onChange={setDate} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer la vente" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer la vente`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
@@ -483,7 +483,7 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
   const recule = valide && valeur < situation.dernier_index;
 
   const enregistrer = async () => {
-    if (!valide) return setErreur('Indiquez l’index affiché sur le compteur, ou photographiez-le.');
+    if (!valide) return setErreur(tr`Indiquez l’index affiché sur le compteur, ou photographiez-le.`);
     setEnCours(true);
     setErreur('');
     try {
@@ -491,22 +491,22 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
         contratId: situation.contrat_id,
         nouvelIndex: valeur,
         date,
-        motifCorrection: nouveauCompteur ? 'Changement de compteur' : null,
+        motifCorrection: nouveauCompteur ? tr`Changement de compteur` : null,
         compteur,
         photo,
       });
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
 
   return (
     <>
-      <Text className="text-muted">Index précédent : {String(situation.dernier_index).replace('.', ',')}</Text>
+      <Text className="text-muted">{tr`Index précédent : ${String(situation.dernier_index).replace('.', ',')}`}</Text>
       <ChampIndex
-        libelle="Nouvel index"
+        libelle={tr`Nouvel index`}
         obligatoire
         valeur={index}
         onChange={setIndex}
@@ -516,30 +516,30 @@ function FormReleve({ situation, onEnregistre }: { situation: SituationElectrici
       />
       {consommation !== null ? (
         <Carte>
-          <LigneInfo libelle="Consommation" valeur={formatKwh(consommation)} />
-          <LigneInfo libelle="Stock après relevé" valeur={formatKwh(Math.round((situation.stock - consommation) * 10) / 10)} />
+          <LigneInfo libelle={tr`Consommation`} valeur={formatKwh(consommation)} />
+          <LigneInfo libelle={tr`Stock après relevé`} valeur={formatKwh(Math.round((situation.stock - consommation) * 10) / 10)} />
         </Carte>
       ) : null}
       {recule ? (
         <Carte>
-          <Text className="text-ink">L’index est inférieur au précédent.</Text>
+          <Text className="text-ink">{tr`L’index est inférieur au précédent.`}</Text>
           <Text className="text-muted text-sm mt-1">
-            S’il s’agit d’un nouveau compteur, cochez ci-dessous : la consommation sera comptée à partir de ce nouvel index.
+            {tr`S’il s’agit d’un nouveau compteur, cochez ci-dessous : la consommation sera comptée à partir de ce nouvel index.`}
           </Text>
           <Choix
             libelle=""
             options={[
-              { valeur: 'non', libelle: 'Erreur de saisie' },
-              { valeur: 'oui', libelle: 'Nouveau compteur' },
+              { valeur: 'non', libelle: tr`Erreur de saisie` },
+              { valeur: 'oui', libelle: tr`Nouveau compteur` },
             ]}
             valeur={nouveauCompteur ? 'oui' : 'non'}
             onChange={(v) => setNouveauCompteur(v === 'oui')}
           />
         </Carte>
       ) : null}
-      <ChampDate libelle="Date du relevé" valeur={date} onChange={setDate} />
+      <ChampDate libelle={tr`Date du relevé`} valeur={date} onChange={setDate} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer le relevé" onPress={enregistrer} chargement={enCours} desactive={recule && !nouveauCompteur} />
+      <Bouton titre={tr`Enregistrer le relevé`} onPress={enregistrer} chargement={enCours} desactive={recule && !nouveauCompteur} />
     </>
   );
 }
@@ -558,44 +558,42 @@ function FormAvis({ situation: s, onTerminer }: { situation: SituationElectricit
   return (
     <>
       <Text className="text-muted">
-        Dernier relevé : index {indexTexte(s.dernier_index)}
-        {s.dernier_releve_le ? ` le ${formatDate(s.dernier_releve_le)}` : ' (index initial)'}.
-        {s.dernier_releve_le === aujourdhui() ? '' : ' Pour un avis exact, saisissez d’abord le relevé du jour.'}
+        {tr`Dernier relevé : index ${indexTexte(s.dernier_index)}${s.dernier_releve_le ? tr` le ${formatDate(s.dernier_releve_le)}` : tr` (index initial)`}.${s.dernier_releve_le === aujourdhui() ? '' : tr` Pour un avis exact, saisissez d’abord le relevé du jour.`}`}
       </Text>
       <Carte>
-        <LigneInfo libelle="Index actuel" valeur={indexTexte(s.dernier_index)} />
-        <LigneInfo libelle="Index de coupure" valeur={<Text className="font-bold text-danger">{indexTexte(s.index_coupure)}</Text>} />
+        <LigneInfo libelle={tr`Index actuel`} valeur={indexTexte(s.dernier_index)} />
+        <LigneInfo libelle={tr`Index de coupure`} valeur={<Text className="font-bold text-danger">{indexTexte(s.index_coupure)}</Text>} />
         {depasse ? (
           <>
-            <LigneInfo libelle="Consommé sans crédit" valeur={formatKwh(Math.abs(s.stock))} />
-            <LigneInfo libelle="Montant à régler" valeur={<Text className="font-bold text-danger">{formatFCFA(montant)}</Text>} />
+            <LigneInfo libelle={tr`Consommé sans crédit`} valeur={formatKwh(Math.abs(s.stock))} />
+            <LigneInfo libelle={tr`Montant à régler`} valeur={<Text className="font-bold text-danger">{formatFCFA(montant)}</Text>} />
           </>
         ) : epuise ? (
-          <LigneInfo libelle="Crédit" valeur="Épuisé" />
+          <LigneInfo libelle={tr`Crédit`} valeur={tr`Épuisé`} />
         ) : (
           <>
-            <LigneInfo libelle="Crédit restant" valeur={formatKwh(s.stock)} />
-            {s.epuisement_estime ? <LigneInfo libelle="Fin estimée" valeur={formatDate(s.epuisement_estime)} /> : null}
+            <LigneInfo libelle={tr`Crédit restant`} valeur={formatKwh(s.stock)} />
+            {s.epuisement_estime ? <LigneInfo libelle={tr`Fin estimée`} valeur={formatDate(s.epuisement_estime)} /> : null}
           </>
         )}
       </Carte>
       {depasse || epuise ? (
         <ChampDate
-          libelle={depasse ? 'À régler avant le' : 'Recharger avant le'}
+          libelle={depasse ? tr`À régler avant le` : tr`Recharger avant le`}
           valeur={dateLimite}
           onChange={setDateLimite}
           minimum={aujourdhui()}
         />
       ) : null}
       <Bouton
-        titre="Voir l’avis et l’envoyer"
+        titre={tr`Voir l’avis et l’envoyer`}
         icone={<Share2 size={18} color={colors.white} />}
         onPress={() => ouvrirApercu(() => preparerAvisElectricite(s.contrat_id, dateLimite, s.compteur))}
       />
       <Text className="text-muted text-xs text-center">
-        L’avis contient un dessin du compteur. Vous pourrez l’envoyer sur WhatsApp avec un message déjà rédigé, ou le partager en PDF.
+        {tr`L’avis contient un dessin du compteur. Vous pourrez l’envoyer sur WhatsApp avec un message déjà rédigé, ou le partager en PDF.`}
       </Text>
-      <Bouton titre="Terminer" variante="secondaire" onPress={onTerminer} />
+      <Bouton titre={tr`Terminer`} variante="secondaire" onPress={onTerminer} />
     </>
   );
 }

@@ -1,4 +1,6 @@
 /** Aperçu web : pas de mise à jour d'application (elle ne concerne que le téléphone). */
+import { tr } from '../i18n';
+
 export interface VersionPubliee {
   version: string;
   version_code: number;
@@ -12,5 +14,5 @@ export async function nouvelleVersion(): Promise<VersionPubliee | null> {
 }
 
 export async function telechargerEtInstaller(): Promise<void> {
-  throw new Error('Mise à jour disponible seulement sur le téléphone.');
+  throw new Error(tr`Mise à jour disponible seulement sur le téléphone.`);
 }

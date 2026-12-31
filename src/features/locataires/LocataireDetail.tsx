@@ -35,6 +35,8 @@ import {
   type Contrat,
   type LocataireAvecContrat,
 } from '../../repositories/locataireRepository';
+import type { Langue } from '../../i18n';
+import { ChoixLangue } from './ChoixLangue';
 import { ChargesEditeur, lignesDepuis, lireFrais, type LigneFrais } from './ChargesEditeur';
 import { degradations, getEtatDesLieux } from '../../repositories/etatDesLieuxRepository';
 import { situationElectricite } from '../../repositories/electriciteRepository';
@@ -54,6 +56,7 @@ import { AccesLocataire } from './AccesLocataire';
 import { PaiementForm } from '../loyers/PaiementForm';
 import { ElectriciteDetail } from '../electricite/ElectriciteDetail';
 import { synchroniserNotifications } from '../../services/notifications';
+import { tr } from '../../i18n';
 
 type Vue = 'fiche' | 'modifier' | 'conditions' | 'depart' | 'correction' | 'suppression';
 
@@ -72,12 +75,12 @@ export function LocataireDetail({ locataireId, onFermer, onModifie }: Props) {
     onFermer();
   };
   const titres: Record<Vue, string> = {
-    fiche: 'Fiche locataire',
-    modifier: 'Modifier la fiche',
-    conditions: 'Conditions du contrat',
-    correction: 'Corriger toutes les informations',
-    suppression: 'Supprimer le locataire',
-    depart: 'Départ du locataire',
+    fiche: tr`Fiche locataire`,
+    modifier: tr`Modifier la fiche`,
+    conditions: tr`Conditions du contrat`,
+    correction: tr`Corriger toutes les informations`,
+    suppression: tr`Supprimer le locataire`,
+    depart: tr`Départ du locataire`,
   };
   return (
     <Feuille ouverte={locataireId !== null} onFermer={fermer} titre={titres[vue]}>
@@ -166,7 +169,7 @@ function Contenu({
   useVisiteSi('fiche', VISITES.fiche, vue === 'fiche' && locataire !== null, useDefilerFeuille());
 
   if (chargement && !locataire) return <Chargement />;
-  if (!locataire) return <Text className="text-muted text-center py-8">Locataire introuvable.</Text>;
+  if (!locataire) return <Text className="text-muted text-center py-8">{tr`Locataire introuvable.`}</Text>;
 
   const apres = () => {
     rafraichir();
@@ -181,9 +184,9 @@ function Contenu({
 
   const retirer = async () => {
     const ok = await confirmer(
-      'Retirer ce locataire ?',
-      'Sa fiche sera archivée : ses contrats et son historique restent conservés. S’il a un accès à son espace, il sera coupé.',
-      'Retirer',
+      tr`Retirer ce locataire ?`,
+      tr`Sa fiche sera archivée : ses contrats et son historique restent conservés. S’il a un accès à son espace, il sera coupé.`,
+      tr`Retirer`,
       true
     );
     if (!ok) return;
@@ -191,7 +194,7 @@ function Contenu({
       await retirerLocataire(await getDatabase(), locataire.id);
       onRetire();
     } catch (error) {
-      informer('Impossible de retirer', messageErreur(error));
+      informer(tr`Impossible de retirer`, messageErreur(error));
     }
   };
 
@@ -203,7 +206,7 @@ function Contenu({
         </View>
         <Text className="text-xl font-bold text-ink mt-2 text-center">{locataire.nom_complet}</Text>
         <View className="mt-1">
-          <Badge libelle={contrat ? 'Locataire actif' : 'Parti'} ton={contrat ? 'succes' : 'neutre'} />
+          <Badge libelle={contrat ? tr`Locataire actif` : tr`Parti`} ton={contrat ? 'succes' : 'neutre'} />
         </View>
         {locataire.telephone ? <Text className="text-muted mt-1">{locataire.telephone}</Text> : null}
       </View>
@@ -212,26 +215,26 @@ function Contenu({
       </Cible>
 
       <Carte>
-        <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Situation</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Situation`}</Text>
         <LigneInfo
-          libelle="Reste à payer"
+          libelle={tr`Reste à payer`}
           valeur={<Text className={`font-bold ${situation.dette > 0 ? 'text-danger' : 'text-primary'}`}>{formatFCFA(situation.dette)}</Text>}
         />
-        {situation.credit > 0 ? <LigneInfo libelle="Gardé pour la suite" valeur={formatFCFA(situation.credit)} /> : null}
-        <LigneInfo libelle="Total réglé" valeur={formatFCFA(situation.regle)} />
+        {situation.credit > 0 ? <LigneInfo libelle={tr`Gardé pour la suite`} valeur={formatFCFA(situation.credit)} /> : null}
+        <LigneInfo libelle={tr`Total réglé`} valeur={formatFCFA(situation.regle)} />
       </Carte>
       <Cible id="fiche.encaisser">
-        <Bouton titre="Encaisser un paiement" icone={<Wallet size={18} color={colors.white} />} onPress={() => setEncaisser(true)} />
+        <Bouton titre={tr`Encaisser un paiement`} icone={<Wallet size={18} color={colors.white} />} onPress={() => setEncaisser(true)} />
       </Cible>
 
       {echeancier.lignes.length ? <CarteEcheancier echeancier={echeancier} /> : null}
 
-      <AccesLocataire locataire={{ id: locataire.id, nom: locataire.nom_complet, telephone: locataire.telephone }} logement={locataire.logement_reference ?? 'votre logement'} actif={contrat !== null} />
+      <AccesLocataire locataire={{ id: locataire.id, nom: locataire.nom_complet, telephone: locataire.telephone, langue: locataire.langue }} logement={locataire.logement_reference ?? tr`votre logement`} actif={contrat !== null} />
 
       {contrat ? (
         <Cible id="fiche.bail">
           <Bouton
-            titre="Contrat de bail (signature, PDF)"
+            titre={tr`Contrat de bail (signature, PDF)`}
             variante="secondaire"
             icone={<FileSignature size={18} color={colors.primary} />}
             onPress={() => onOuvrirBail(contrat.id)}
@@ -241,7 +244,7 @@ function Contenu({
       {contrat ? (
         <Cible id="fiche.electricite">
           <Bouton
-            titre="Électricité (stock, ventes, relevés)"
+            titre={tr`Électricité (stock, ventes, relevés)`}
             variante="secondaire"
             icone={<Zap size={18} color={colors.primary} />}
             onPress={() => setCompteurOuvert('electricite')}
@@ -249,41 +252,41 @@ function Contenu({
         </Cible>
       ) : null}
       {contrat?.prix_m3 ? (
-        <Bouton titre="Eau (stock, ventes, relevés)" variante="secondaire" icone={<Droplet size={18} color={colors.primary} />} onPress={() => setCompteurOuvert('eau')} />
+        <Bouton titre={tr`Eau (stock, ventes, relevés)`} variante="secondaire" icone={<Droplet size={18} color={colors.primary} />} onPress={() => setCompteurOuvert('eau')} />
       ) : null}
 
       {contrat ? (
         <Carte>
-          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Contrat en cours</Text>
-          <LigneInfo libelle="Logement" valeur={locataire.logement_reference ?? '—'} />
-          <LigneInfo libelle="Depuis le" valeur={formatDate(contrat.date_debut)} />
-          {contrat.date_fin ? <LigneInfo libelle="Fin prévue" valeur={formatDate(contrat.date_fin)} /> : null}
-          <LigneInfo libelle="Loyer" valeur={formatFCFA(contrat.loyer)} />
-          <LigneInfo libelle="Toilettes" valeur={formatFCFA(contrat.toilettes)} />
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Contrat en cours`}</Text>
+          <LigneInfo libelle={tr`Logement`} valeur={locataire.logement_reference ?? '—'} />
+          <LigneInfo libelle={tr`Depuis le`} valeur={formatDate(contrat.date_debut)} />
+          {contrat.date_fin ? <LigneInfo libelle={tr`Fin prévue`} valeur={formatDate(contrat.date_fin)} /> : null}
+          <LigneInfo libelle={tr`Loyer`} valeur={formatFCFA(contrat.loyer)} />
+          <LigneInfo libelle={tr`Toilettes`} valeur={formatFCFA(contrat.toilettes)} />
           {charges
             .filter((c) => c.montant > 0)
             .map((c) => (
-              <LigneInfo key={c.id} libelle={c.libelle} valeur={`${formatFCFA(c.montant)} / mois`} />
+              <LigneInfo key={c.id} libelle={c.libelle} valeur={tr`${formatFCFA(c.montant)} / mois`} />
             ))}
-          <LigneInfo libelle="Total mensuel" valeur={<Text className="font-bold text-ink">{formatFCFA(totalMensuel(contrat))}</Text>} />
-          <LigneInfo libelle="Échéance" valeur={`le ${contrat.jour_echeance} du mois`} />
-          <LigneInfo libelle="Caution loyer" valeur={formatFCFA(contrat.caution)} />
-          {contrat.caution_electricite ? <LigneInfo libelle="Caution électricité" valeur={formatFCFA(contrat.caution_electricite)} /> : null}
-          {contrat.caution_eau ? <LigneInfo libelle="Caution eau" valeur={formatFCFA(contrat.caution_eau)} /> : null}
+          <LigneInfo libelle={tr`Total mensuel`} valeur={<Text className="font-bold text-ink">{formatFCFA(totalMensuel(contrat))}</Text>} />
+          <LigneInfo libelle={tr`Échéance`} valeur={tr`le ${contrat.jour_echeance} du mois`} />
+          <LigneInfo libelle={tr`Caution loyer`} valeur={formatFCFA(contrat.caution)} />
+          {contrat.caution_electricite ? <LigneInfo libelle={tr`Caution électricité`} valeur={formatFCFA(contrat.caution_electricite)} /> : null}
+          {contrat.caution_eau ? <LigneInfo libelle={tr`Caution eau`} valeur={formatFCFA(contrat.caution_eau)} /> : null}
           {charges
             .filter((c) => c.caution > 0)
             .map((c) => (
-              <LigneInfo key={c.id} libelle={`Caution ${c.libelle.toLocaleLowerCase('fr')}`} valeur={formatFCFA(c.caution)} />
+              <LigneInfo key={c.id} libelle={tr`Caution ${c.libelle.toLocaleLowerCase('fr')}`} valeur={formatFCFA(c.caution)} />
             ))}
           {contrat.type === 'bail' ? (
-            <Bouton titre="Reçu d’entrée" variante="secondaire" onPress={() => ouvrirApercu(() => preparerRecuEntree(contrat.id))} />
+            <Bouton titre={tr`Reçu d’entrée`} variante="secondaire" onPress={() => ouvrirApercu(() => preparerRecuEntree(contrat.id))} />
           ) : null}
-          <LigneInfo libelle="Prix du kWh" valeur={formatFCFA(contrat.prix_kwh)} />
-          <LigneInfo libelle="Relevé initial" valeur={`${contrat.releve_initial} kWh`} />
+          <LigneInfo libelle={tr`Prix du kWh`} valeur={formatFCFA(contrat.prix_kwh)} />
+          <LigneInfo libelle={tr`Relevé initial`} valeur={`${contrat.releve_initial} kWh`} />
           {contrat.prix_m3 ? (
             <>
-              <LigneInfo libelle="Eau au compteur" valeur={`${formatFCFA(contrat.prix_m3)} / m³`} />
-              <LigneInfo libelle="Index initial de l’eau" valeur={`${String(contrat.releve_initial_eau).replace('.', ',')} m³`} />
+              <LigneInfo libelle={tr`Eau au compteur`} valeur={`${formatFCFA(contrat.prix_m3)} / m³`} />
+              <LigneInfo libelle={tr`Index initial de l’eau`} valeur={`${String(contrat.releve_initial_eau).replace('.', ',')} m³`} />
             </>
           ) : null}
         </Carte>
@@ -291,14 +294,14 @@ function Contenu({
 
       {locataire.piece_identite || locataire.notes ? (
         <Carte>
-          {locataire.piece_identite ? <LigneInfo libelle="Pièce d’identité" valeur={locataire.piece_identite} /> : null}
+          {locataire.piece_identite ? <LigneInfo libelle={tr`Pièce d’identité`} valeur={locataire.piece_identite} /> : null}
           {locataire.notes ? <Text className="text-muted pt-2">{locataire.notes}</Text> : null}
         </Carte>
       ) : null}
 
       {historique.filter((c) => c.statut === 'termine').length ? (
         <Carte>
-          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Contrats terminés</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Contrats terminés`}</Text>
           {historique
             .filter((c) => c.statut === 'termine')
             .map((c) => (
@@ -313,24 +316,24 @@ function Contenu({
 
       {paiements.length ? (
         <Carte>
-          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Paiements</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Paiements`}</Text>
           {paiements.slice(0, 10).map((p) => (
             <LigneInfo
               key={p.id}
-              libelle={`${formatDate(p.date_paiement)} à ${formatHeure(p.cree_le)} · ${LIBELLES_MODE[p.mode]}${p.annule_le ? ' · annulé' : ''}`}
+              libelle={tr`${formatDate(p.date_paiement)} à ${formatHeure(p.cree_le)} · ${tr(LIBELLES_MODE[p.mode])}${p.annule_le ? tr` · annulé` : ''}`}
               valeur={
                 <Text
                   onPress={() => ouvrirApercu(() => preparerRecu(p.id))}
                   className={`font-semibold ${p.annule_le ? 'text-muted line-through' : 'text-primary'}`}
                   accessibilityRole="button"
-                  accessibilityHint="Voir le reçu"
+                  accessibilityHint={tr`Voir le reçu`}
                 >
                   {formatFCFA(p.montant)}
                 </Text>
               }
             />
           ))}
-          <Text className="text-muted text-xs pt-2">Touchez un montant pour partager son reçu.</Text>
+          <Text className="text-muted text-xs pt-2">{tr`Touchez un montant pour partager son reçu.`}</Text>
         </Carte>
       ) : null}
 
@@ -349,27 +352,27 @@ function Contenu({
         onEnregistre={apres}
       />
 
-      <Bouton titre="Modifier la fiche" variante="secondaire" icone={<Pencil size={18} color={colors.primary} />} onPress={() => setVue('modifier')} />
+      <Bouton titre={tr`Modifier la fiche`} variante="secondaire" icone={<Pencil size={18} color={colors.primary} />} onPress={() => setVue('modifier')} />
       {contrat ? (
         <>
           <Bouton
-            titre="Modifier les conditions"
+            titre={tr`Modifier les conditions`}
             variante="secondaire"
             icone={<FileSignature size={18} color={colors.primary} />}
             onPress={() => setVue('conditions')}
           />
-          <Bouton titre="Enregistrer le départ" variante="danger" icone={<DoorOpen size={18} color={colors.danger} />} onPress={() => setVue('depart')} />
+          <Bouton titre={tr`Enregistrer le départ`} variante="danger" icone={<DoorOpen size={18} color={colors.danger} />} onPress={() => setVue('depart')} />
         </>
       ) : (
-        <Bouton titre="Retirer de la liste" variante="danger" icone={<Trash2 size={18} color={colors.danger} />} onPress={retirer} />
+        <Bouton titre={tr`Retirer de la liste`} variante="danger" icone={<Trash2 size={18} color={colors.danger} />} onPress={retirer} />
       )}
 
       <View className="mt-2 pt-3 border-t border-border gap-2">
-        <Text className="text-base font-bold text-ink tracking-[-0.2px]">Corrections (code PIN et motif)</Text>
+        <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Corrections (code PIN et motif)`}</Text>
         {contrat ? (
-          <Bouton titre="Corriger toutes les informations" variante="discret" icone={<ShieldAlert size={18} color={colors.primary} />} onPress={() => setVue('correction')} />
+          <Bouton titre={tr`Corriger toutes les informations`} variante="discret" icone={<ShieldAlert size={18} color={colors.primary} />} onPress={() => setVue('correction')} />
         ) : null}
-        <Bouton titre="Supprimer définitivement" variante="discret" icone={<Trash2 size={18} color={colors.danger} />} onPress={() => setVue('suppression')} />
+        <Bouton titre={tr`Supprimer définitivement`} variante="discret" icone={<Trash2 size={18} color={colors.danger} />} onPress={() => setVue('suppression')} />
       </View>
     </>
   );
@@ -380,6 +383,7 @@ function FormFiche({ locataire, onEnregistre }: { locataire: LocataireAvecContra
   const [telephone, setTelephone] = useState(locataire.telephone ?? '');
   const [piece, setPiece] = useState(locataire.piece_identite ?? '');
   const [notes, setNotes] = useState(locataire.notes ?? '');
+  const [langue, setLangue] = useState<Langue>(locataire.langue);
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
 
@@ -387,29 +391,30 @@ function FormFiche({ locataire, onEnregistre }: { locataire: LocataireAvecContra
     setEnCours(true);
     setErreur('');
     try {
-      await modifierFicheLocataire(await getDatabase(), locataire.id, { nom_complet: nom, telephone, piece_identite: piece, notes });
+      await modifierFicheLocataire(await getDatabase(), locataire.id, { nom_complet: nom, telephone, piece_identite: piece, notes, langue });
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
 
   return (
     <>
-      <Champ libelle="Nom complet" obligatoire value={nom} onChangeText={setNom} />
+      <Champ libelle={tr`Nom complet`} obligatoire value={nom} onChangeText={setNom} />
       <Champ
-        libelle="Téléphone (WhatsApp)"
+        libelle={tr`Téléphone (WhatsApp)`}
         value={telephone}
         onChangeText={setTelephone}
         keyboardType="phone-pad"
-        placeholder="01 XX XX XX XX"
-        aide="Le numéro WhatsApp de préférence : reçus et factures lui sont envoyés directement."
+        placeholder={tr`01 XX XX XX XX`}
+        aide={tr`Le numéro WhatsApp de préférence : reçus et factures lui sont envoyés directement.`}
       />
-      <Champ libelle="Pièce d’identité" value={piece} onChangeText={setPiece} />
-      <Champ libelle="Notes internes" value={notes} onChangeText={setNotes} multiline placeholder="Visibles par vous seul" />
+      <Champ libelle={tr`Pièce d’identité`} value={piece} onChangeText={setPiece} />
+      <ChoixLangue valeur={langue} onChange={setLangue} />
+      <Champ libelle={tr`Notes internes`} value={notes} onChangeText={setNotes} multiline placeholder={tr`Visibles par vous seul`} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
@@ -434,15 +439,15 @@ function FormConditions({ contrat, charges, onEnregistre }: { contrat: Contrat; 
   const enregistrer = async () => {
     const v = [loyer, toilettes, caution, prixKwh, jour, cautionElec, cautionEau].map(lireMontant);
     if (v.some((x) => x === null)) {
-      setErreur('Montants en FCFA, chiffres uniquement.');
+      setErreur(tr`Montants en FCFA, chiffres uniquement.`);
       return;
     }
     const lecture = lireFrais(frais);
     if ('erreur' in lecture) return setErreur(lecture.erreur);
     const m3 = eau === 'compteur' ? lireMontant(prixM3) : null;
-    if (eau === 'compteur' && !m3) return setErreur('Indiquez le prix du m³ d’eau (FCFA, supérieur à 0).');
+    if (eau === 'compteur' && !m3) return setErreur(tr`Indiquez le prix du m³ d’eau (FCFA, supérieur à 0).`);
     const indexEau = releveEau.trim() === '' ? 0 : Number(releveEau.replace(',', '.'));
-    if (!Number.isFinite(indexEau) || indexEau < 0) return setErreur('Index du compteur d’eau invalide.');
+    if (!Number.isFinite(indexEau) || indexEau < 0) return setErreur(tr`Index du compteur d’eau invalide.`);
     setEnCours(true);
     setErreur('');
     try {
@@ -462,7 +467,7 @@ function FormConditions({ contrat, charges, onEnregistre }: { contrat: Contrat; 
       });
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
@@ -470,79 +475,79 @@ function FormConditions({ contrat, charges, onEnregistre }: { contrat: Contrat; 
   return (
     <>
       <Text className="text-muted">
-        Les nouveaux montants s’appliqueront aux prochaines échéances. Les échéances déjà créées ne changent pas.
+        {tr`Les nouveaux montants s’appliqueront aux prochaines échéances. Les échéances déjà créées ne changent pas.`}
       </Text>
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Champ libelle="Loyer (FCFA)" value={loyer} onChangeText={setLoyer} keyboardType="number-pad" />
+          <Champ libelle={tr`Loyer (FCFA)`} value={loyer} onChangeText={setLoyer} keyboardType="number-pad" />
         </View>
         <View className="flex-1">
-          <Champ libelle="Toilettes (FCFA)" value={toilettes} onChangeText={setToilettes} keyboardType="number-pad" />
+          <Champ libelle={tr`Toilettes (FCFA)`} value={toilettes} onChangeText={setToilettes} keyboardType="number-pad" />
         </View>
       </View>
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Champ libelle="Caution loyer (FCFA)" value={caution} onChangeText={setCaution} keyboardType="number-pad" />
+          <Champ libelle={tr`Caution loyer (FCFA)`} value={caution} onChangeText={setCaution} keyboardType="number-pad" />
         </View>
         <View className="flex-1">
-          <Champ libelle="Échéance (jour)" value={jour} onChangeText={setJour} keyboardType="number-pad" />
+          <Champ libelle={tr`Échéance (jour)`} value={jour} onChangeText={setJour} keyboardType="number-pad" />
         </View>
       </View>
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Champ libelle="Caution électricité" value={cautionElec} onChangeText={setCautionElec} keyboardType="number-pad" />
+          <Champ libelle={tr`Caution électricité`} value={cautionElec} onChangeText={setCautionElec} keyboardType="number-pad" />
         </View>
         <View className="flex-1">
-          <Champ libelle="Caution eau" value={cautionEau} onChangeText={setCautionEau} keyboardType="number-pad" />
+          <Champ libelle={tr`Caution eau`} value={cautionEau} onChangeText={setCautionEau} keyboardType="number-pad" />
         </View>
       </View>
-      <Champ libelle="Prix du kWh (FCFA)" value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" />
+      <Champ libelle={tr`Prix du kWh (FCFA)`} value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" />
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Frais en plus du loyer</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Frais en plus du loyer`}</Text>
       <ChargesEditeur lignes={frais} onChange={setFrais} />
 
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">Eau</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Eau`}</Text>
       <Choix
         libelle=""
         options={[
-          { valeur: 'sans', libelle: 'Sans compteur', detail: 'Rien, ou forfait dans les frais' },
-          { valeur: 'compteur', libelle: 'Au compteur', detail: 'Comme l’électricité' },
+          { valeur: 'sans', libelle: tr`Sans compteur`, detail: tr`Rien, ou forfait dans les frais` },
+          { valeur: 'compteur', libelle: tr`Au compteur`, detail: tr`Comme l’électricité` },
         ]}
         valeur={eau}
         onChange={setEau}
       />
       {eau === 'compteur' ? (
         <>
-          <Champ libelle="Prix du m³ (FCFA)" value={prixM3} onChangeText={setPrixM3} keyboardType="number-pad" />
+          <Champ libelle={tr`Prix du m³ (FCFA)`} value={prixM3} onChangeText={setPrixM3} keyboardType="number-pad" />
           {contrat.prix_m3 ? null : (
             <ChampIndex
-              libelle="Index du compteur d’eau aujourd’hui"
+              libelle={tr`Index du compteur d’eau aujourd’hui`}
               valeur={releveEau}
               onChange={setReleveEau}
               compteur="eau"
               indexPrecedent={null}
               placeholder="0"
-              aide="Point de départ du suivi : la consommation est comptée à partir de cet index."
+              aide={tr`Point de départ du suivi : la consommation est comptée à partir de cet index.`}
             />
           )}
         </>
       ) : null}
 
       <Choix
-        libelle="Fin du contrat"
+        libelle={tr`Fin du contrat`}
         options={[
-          { valeur: 'non', libelle: 'Sans date de fin' },
-          { valeur: 'oui', libelle: 'Date de fin prévue' },
+          { valeur: 'non', libelle: tr`Sans date de fin` },
+          { valeur: 'oui', libelle: tr`Date de fin prévue` },
         ]}
         valeur={avecFin}
         onChange={setAvecFin}
       />
       {avecFin === 'oui' ? (
-        <ChampDate libelle="Date de fin" valeur={dateFin} onChange={setDateFin} minimum={contrat.date_debut} />
+        <ChampDate libelle={tr`Date de fin`} valeur={dateFin} onChange={setDateFin} minimum={contrat.date_debut} />
       ) : null}
-      <Text className="text-muted text-xs">Un rappel est envoyé 7 jours avant la date de fin.</Text>
+      <Text className="text-muted text-xs">{tr`Un rappel est envoyé 7 jours avant la date de fin.`}</Text>
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer les conditions" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer les conditions`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
@@ -581,22 +586,22 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
   const fonds = cautionTotale(contrat);
   const d = proposerSoldeCaution(fonds, donnees.dette, montantReparations ?? 0, charges);
   const motifCharges = [
-    donnees.deficitElectricite ? `électricité consommée ${formatFCFA(donnees.deficitElectricite)}` : '',
-    donnees.deficitEau ? `eau consommée au compteur ${formatFCFA(donnees.deficitEau)}` : '',
-    montantEau ? `eau ou frais ${formatFCFA(montantEau)}` : '',
+    donnees.deficitElectricite ? tr`électricité consommée ${formatFCFA(donnees.deficitElectricite)}` : '',
+    donnees.deficitEau ? tr`eau consommée au compteur ${formatFCFA(donnees.deficitEau)}` : '',
+    montantEau ? tr`eau ou frais ${formatFCFA(montantEau)}` : '',
   ]
     .filter(Boolean)
     .join(', ');
 
   const enregistrer = async () => {
-    if (montantReparations === null) return setErreur('Montant des réparations invalide.');
-    if (montantEau === null) return setErreur('Montant de l’eau invalide.');
+    if (montantReparations === null) return setErreur(tr`Montant des réparations invalide.`);
+    if (montantEau === null) return setErreur(tr`Montant de l’eau invalide.`);
     const ok = await confirmer(
-      'Confirmer le départ ?',
-      `Le contrat de ${nom} sera terminé le ${formatDate(date)}. Cautions : ${formatFCFA(d.retenueImpayes)} pour les loyers, ${formatFCFA(
+      tr`Confirmer le départ ?`,
+      tr`Le contrat de ${nom} sera terminé le ${formatDate(date)}. Cautions : ${formatFCFA(d.retenueImpayes)} pour les loyers, ${formatFCFA(
         d.retenueCharges
       )} pour les charges, ${formatFCFA(d.retenueReparations)} pour les réparations, ${formatFCFA(d.cautionRendue)} rendus au locataire.`,
-      'Confirmer le départ'
+      tr`Confirmer le départ`
     );
     if (!ok) return;
     setEnCours(true);
@@ -612,7 +617,7 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
       });
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
@@ -622,13 +627,12 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
   return (
     <>
       <Text className="text-muted">
-        Le contrat est terminé à cette date et le logement redevient libre. La caution n’est pas un loyer : on en retire les loyers impayés et
-        les réparations, et on rend le reste.
+        {tr`Le contrat est terminé à cette date et le logement redevient libre. La caution n’est pas un loyer : on en retire les loyers impayés et les réparations, et on rend le reste.`}
       </Text>
-      <ChampDate libelle="Date de sortie" valeur={date} onChange={setDate} minimum={contrat.date_debut} />
+      <ChampDate libelle={tr`Date de sortie`} valeur={date} onChange={setDate} minimum={contrat.date_debut} />
       {donnees.degradations.length ? (
         <View className="rounded-xl p-3 bg-danger/10">
-          <Text className="font-semibold text-danger">Dégradations constatées (état des lieux)</Text>
+          <Text className="font-semibold text-danger">{tr`Dégradations constatées (état des lieux)`}</Text>
           {donnees.degradations.map((g) => (
             <Text key={g.element} className="text-ink text-sm">
               • {g.element}
@@ -638,55 +642,55 @@ function FormDepart({ contrat, nom, onEnregistre }: { contrat: Contrat; nom: str
       ) : null}
       {donnees.deficitElectricite ? (
         <Text className="text-ink text-sm">
-          Électricité consommée sans crédit : <Text className="font-bold">{formatFCFA(donnees.deficitElectricite)}</Text>, retenue sur la caution.
+          {tr`Électricité consommée sans crédit : `}<Text className="font-bold">{formatFCFA(donnees.deficitElectricite)}</Text>{tr`, retenue sur la caution.`}
         </Text>
       ) : null}
       {donnees.deficitEau ? (
         <Text className="text-ink text-sm">
-          Eau consommée sans crédit (compteur) : <Text className="font-bold">{formatFCFA(donnees.deficitEau)}</Text>, retenue sur la caution.
+          {tr`Eau consommée sans crédit (compteur) : `}<Text className="font-bold">{formatFCFA(donnees.deficitEau)}</Text>{tr`, retenue sur la caution.`}
         </Text>
       ) : null}
       <Champ
-        libelle="Eau ou frais à payer (FCFA)"
+        libelle={tr`Eau ou frais à payer (FCFA)`}
         value={eau}
         onChangeText={setEau}
         keyboardType="number-pad"
         placeholder="0"
-        aide="Eau ou frais restant à régler (hors compteur d’eau, déjà compté), s’il y en a."
+        aide={tr`Eau ou frais restant à régler (hors compteur d’eau, déjà compté), s’il y en a.`}
       />
       <Champ
-        libelle="Coût des réparations (FCFA)"
+        libelle={tr`Coût des réparations (FCFA)`}
         value={reparations}
         onChangeText={setReparations}
         keyboardType="number-pad"
         placeholder="0"
-        aide="Dégradations à réparer aux frais du locataire."
+        aide={tr`Dégradations à réparer aux frais du locataire.`}
       />
-      {montantReparations ? <Champ libelle="Réparations concernées" obligatoire value={motif} onChangeText={setMotif} placeholder="Ex. porte, robinet" /> : null}
+      {montantReparations ? <Champ libelle={tr`Réparations concernées`} obligatoire value={motif} onChangeText={setMotif} placeholder={tr`Ex. porte, robinet`} /> : null}
       <Carte>
-        <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Décompte de la caution</Text>
-        <LigneInfo libelle="Cautions versées à l’entrée" valeur={formatFCFA(fonds)} />
-        <LigneInfo libelle="− Loyers impayés" valeur={formatFCFA(d.retenueImpayes)} />
-        <LigneInfo libelle="− Charges (électricité, eau, frais)" valeur={formatFCFA(d.retenueCharges)} />
-        <LigneInfo libelle="− Réparations" valeur={formatFCFA(d.retenueReparations)} />
-        <LigneInfo libelle="À rendre au locataire" valeur={<Text className="font-bold text-primary">{formatFCFA(d.cautionRendue)}</Text>} />
+        <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Décompte de la caution`}</Text>
+        <LigneInfo libelle={tr`Cautions versées à l’entrée`} valeur={formatFCFA(fonds)} />
+        <LigneInfo libelle={tr`− Loyers impayés`} valeur={formatFCFA(d.retenueImpayes)} />
+        <LigneInfo libelle={tr`− Charges (électricité, eau, frais)`} valeur={formatFCFA(d.retenueCharges)} />
+        <LigneInfo libelle={tr`− Réparations`} valeur={formatFCFA(d.retenueReparations)} />
+        <LigneInfo libelle={tr`À rendre au locataire`} valeur={<Text className="font-bold text-primary">{formatFCFA(d.cautionRendue)}</Text>} />
         {d.resteDu > 0 ? (
-          <Text className="text-danger text-sm pt-2">Les cautions ne suffisent pas : {nom} doit encore {formatFCFA(d.resteDu)}.</Text>
+          <Text className="text-danger text-sm pt-2">{tr`Les cautions ne suffisent pas : ${nom} doit encore ${formatFCFA(d.resteDu)}.`}</Text>
         ) : null}
       </Carte>
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer le départ" variante="danger" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer le départ`} variante="danger" onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
 
 const STATUTS_LIGNE: Record<StatutLigne, { libelle: string; ton: 'succes' | 'attention' | 'erreur' | 'neutre' }> = {
-  payee: { libelle: 'Payé', ton: 'succes' },
-  avance: { libelle: 'Payé', ton: 'succes' },
-  partielle: { libelle: 'Partiel', ton: 'attention' },
-  en_attente: { libelle: 'À payer', ton: 'attention' },
-  en_retard: { libelle: 'En retard', ton: 'erreur' },
-  a_venir: { libelle: 'À venir', ton: 'neutre' },
+  payee: { libelle: tr`Payé`, ton: 'succes' },
+  avance: { libelle: tr`Payé`, ton: 'succes' },
+  partielle: { libelle: tr`Partiel`, ton: 'attention' },
+  en_attente: { libelle: tr`À payer`, ton: 'attention' },
+  en_retard: { libelle: tr`En retard`, ton: 'erreur' },
+  a_venir: { libelle: tr`À venir`, ton: 'neutre' },
 };
 
 /** Échéancier : où en est le locataire (payé jusqu'à…), prochain paiement, mois passés et à venir. */
@@ -699,14 +703,14 @@ function CarteEcheancier({ echeancier: e }: { echeancier: Echeancier }) {
   const enRetard = e.prochain?.enRetard ?? false;
   return (
     <Carte>
-      <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-2">Échéancier</Text>
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-2">{tr`Échéancier`}</Text>
       <View className="flex-row gap-3 mb-2">
         <View className="flex-1 rounded-xl bg-primary/10 p-3">
-          <Text className="text-xs text-muted">Payé jusqu’à</Text>
-          <Text className="font-bold text-primary mt-0.5">{e.payeJusqua ? formatMois(e.payeJusqua.mois, e.payeJusqua.annee) : 'Aucun mois'}</Text>
+          <Text className="text-xs text-muted">{tr`Payé jusqu’à`}</Text>
+          <Text className="font-bold text-primary mt-0.5">{e.payeJusqua ? formatMois(e.payeJusqua.mois, e.payeJusqua.annee) : tr`Aucun mois`}</Text>
         </View>
         <View className={`flex-1 rounded-xl p-3 ${enRetard ? 'bg-danger/10' : 'bg-accent/15'}`}>
-          <Text className="text-xs text-muted">{enRetard ? 'En retard depuis le' : 'Prochain paiement'}</Text>
+          <Text className="text-xs text-muted">{enRetard ? tr`En retard depuis le` : tr`Prochain paiement`}</Text>
           <Text className={`font-bold mt-0.5 ${enRetard ? 'text-danger' : 'text-ink'}`}>
             {e.prochain ? `${formatDate(e.prochain.date)}` : '—'}
           </Text>
@@ -720,7 +724,7 @@ function CarteEcheancier({ echeancier: e }: { echeancier: Echeancier }) {
             <View className="flex-1">
               <Text className={`font-medium ${l.futur ? 'text-muted' : 'text-ink'}`}>{formatMois(l.mois, l.annee)}</Text>
               <Text className="text-xs text-muted">
-                Échéance {formatDate(l.date)} · {formatFCFA(l.montant)}
+                {tr`Échéance ${formatDate(l.date)} · ${formatFCFA(l.montant)}`}
               </Text>
             </View>
             <Badge libelle={st.libelle} ton={st.ton} />
@@ -729,7 +733,7 @@ function CarteEcheancier({ echeancier: e }: { echeancier: Echeancier }) {
       })}
       {e.lignes.length > visibles.length || tout ? (
         <Pressable onPress={() => setTout((t) => !t)} accessibilityRole="button" className="pt-2">
-          <Text className="text-primary text-sm font-medium text-center">{tout ? 'Réduire' : `Tout afficher (${e.lignes.length} mois)`}</Text>
+          <Text className="text-primary text-sm font-medium text-center">{tout ? tr`Réduire` : tr`Tout afficher (${e.lignes.length} mois)`}</Text>
         </Pressable>
       ) : null}
     </Carte>

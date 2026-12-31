@@ -10,6 +10,7 @@ import { Text } from '../../components/ui/Text';
 import { formatFCFA, lireMontant } from '../../domain/format';
 import { CHARGES_MAX, FRAIS_COURANTS, type ChargeSaisie } from '../../repositories/locataireRepository';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 export interface LigneFrais {
   cle: number;
@@ -36,7 +37,7 @@ export function lireFrais(lignes: LigneFrais[]): { charges: ChargeSaisie[] } | {
     const montant = l.montant.trim() === '' ? 0 : lireMontant(l.montant);
     const caution = l.caution.trim() === '' ? 0 : lireMontant(l.caution);
     if (montant === null || caution === null)
-      return { erreur: `Frais « ${l.libelle.trim() || 'sans nom'} » : montants en FCFA, chiffres uniquement.` };
+      return { erreur: tr`Frais « ${l.libelle.trim() || tr`sans nom`} » : montants en FCFA, chiffres uniquement.` };
     charges.push({ libelle: l.libelle, montant, caution });
   }
   return { charges };
@@ -67,17 +68,17 @@ export function ChargesEditeur({
           <View className="flex-row items-end gap-2">
             <View className="flex-1">
               <Champ
-                libelle="Frais"
+                libelle={tr`Frais`}
                 value={l.libelle}
                 onChangeText={(v) => modifier(l.cle, 'libelle', v)}
-                placeholder="Ex. Poubelle"
+                placeholder={tr`Ex. Poubelle`}
                 maxLength={60}
               />
             </View>
             <Pressable
               onPress={() => onChange(lignes.filter((x) => x.cle !== l.cle))}
               accessibilityRole="button"
-              accessibilityLabel={`Retirer le frais ${l.libelle || 'sans nom'}`}
+              accessibilityLabel={tr`Retirer le frais ${l.libelle || tr`sans nom`}`}
               className="w-[48px] h-[48px] rounded-xl items-center justify-center bg-white"
             >
               <Trash2 size={18} color={colors.danger} />
@@ -86,7 +87,7 @@ export function ChargesEditeur({
           <View className="flex-row gap-3">
             <View className="flex-1">
               <Champ
-                libelle="Par mois (FCFA)"
+                libelle={tr`Par mois (FCFA)`}
                 value={l.montant}
                 onChangeText={(v) => modifier(l.cle, 'montant', v)}
                 keyboardType="number-pad"
@@ -95,7 +96,7 @@ export function ChargesEditeur({
             </View>
             <View className="flex-1">
               <Champ
-                libelle="Caution (FCFA)"
+                libelle={tr`Caution (FCFA)`}
                 value={l.caution}
                 onChangeText={(v) => modifier(l.cle, 'caution', v)}
                 keyboardType="number-pad"
@@ -113,7 +114,7 @@ export function ChargesEditeur({
               key={f}
               onPress={() => ajouter(f)}
               accessibilityRole="button"
-              accessibilityLabel={`Ajouter le frais ${f}`}
+              accessibilityLabel={tr`Ajouter le frais ${f}`}
               className="flex-row items-center px-3 py-2 rounded-full border border-primary/40 bg-white active:opacity-80"
             >
               <Plus size={14} color={colors.primary} />
@@ -126,20 +127,18 @@ export function ChargesEditeur({
             className="flex-row items-center px-3 py-2 rounded-full bg-white active:opacity-80"
           >
             <Plus size={14} color={colors.ink} />
-            <Text className="text-sm text-ink font-medium ml-1">Autre frais</Text>
+            <Text className="text-sm text-ink font-medium ml-1">{tr`Autre frais`}</Text>
           </Pressable>
         </View>
       ) : null}
 
       {lignes.length ? (
         <Text className="text-muted text-xs">
-          Frais : {formatFCFA(totalMensuel)} par mois, ajoutés au loyer de chaque échéance
-          {totalCautions ? ` · cautions sur ces frais : ${formatFCFA(totalCautions)}` : ''}.
+          {tr`Frais : ${formatFCFA(totalMensuel)} par mois, ajoutés au loyer de chaque échéance${totalCautions ? tr` · cautions sur ces frais : ${formatFCFA(totalCautions)}` : ''}.`}
         </Text>
       ) : (
         <Text className="text-muted text-xs">
-          Aucun frais en plus du loyer et des toilettes. Une caution sans frais mensuel est possible (laissez « Par mois
-          » à 0).
+          {tr`Aucun frais en plus du loyer et des toilettes. Une caution sans frais mensuel est possible (laissez « Par mois » à 0).`}
         </Text>
       )}
     </View>

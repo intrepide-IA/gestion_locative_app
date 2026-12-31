@@ -6,6 +6,7 @@ import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, texteOuNull } from '../domain/erreurs';
 import { MODELE_PAR_DEFAUT } from '../domain/modeleContrat';
 import type { TypeLogement } from './logementRepository';
+import { tr } from '../i18n';
 
 export interface ClausesBail {
   adresse_logement: string | null;
@@ -31,6 +32,8 @@ export interface Bail extends ClausesBail {
   signe_le: string | null;
   /** null : modèle par défaut du propriétaire ; '' : modèle Onílé ; sinon texte propre à ce contrat. */
   modele: string | null;
+  /** Langue figée à la première signature ; ne compte que si une partie a signé. */
+  langue?: string | null;
 }
 
 const PIECES: Record<TypeLogement, Pick<ClausesBail, 'chambres' | 'salon' | 'cuisine' | 'salle_de_bain'>> = {
@@ -49,7 +52,7 @@ export function villeDeAdresse(adresse: string | null): string | null {
 export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail> {
   const ligne = await db.get<Omit<Bail, 'enregistre'>>(
     `SELECT contrat_id, adresse_logement, chambres, salon, cuisine, salle_de_bain, autres, locataire_adresse, duree_annees,
-            preavis_mois, mois_impayes, fait_a, signature_bailleur, signature_locataire, photo_piece, signe_le, modele
+            preavis_mois, mois_impayes, fait_a, signature_bailleur, signature_locataire, photo_piece, signe_le, modele, langue
      FROM baux WHERE contrat_id = ?`,
     [contratId]
   );
@@ -60,7 +63,7 @@ export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail>
      LEFT JOIN proprietaire p ON p.id = 1 WHERE c.id = ?`,
     [contratId]
   );
-  if (!contexte) throw new ErreurMetier('Contrat introuvable.');
+  if (!contexte) throw new ErreurMetier(tr`Contrat introuvable.`);
   return {
     contrat_id: contratId,
     enregistre: false,
@@ -82,7 +85,7 @@ export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail>
 
 const entierOuNull = (n: number | null) => {
   if (n === null) return null;
-  if (!Number.isInteger(n) || n < 0) throw new ErreurMetier('Nombre de pièces invalide.');
+  if (!Number.isInteger(n) || n < 0) throw new ErreurMetier(tr`Nombre de pièces invalide.`);
   return n;
 };
 
@@ -91,9 +94,9 @@ const entierOuNull = (n: number | null) => {
  * modifiées : les signatures portaient sur l'ancien texte, elles sont effacées (l'écran demande confirmation).
  */
 export async function enregistrerClauses(db: SqlDatabase, contratId: number, c: ClausesBail, maintenant = new Date().toISOString()): Promise<void> {
-  if (!Number.isInteger(c.duree_annees) || c.duree_annees < 1) throw new ErreurMetier('Durée du bail : au moins 1 an.');
-  if (!Number.isInteger(c.preavis_mois) || c.preavis_mois < 0) throw new ErreurMetier('Préavis : nombre de mois invalide.');
-  if (!Number.isInteger(c.mois_impayes) || c.mois_impayes < 1) throw new ErreurMetier('Impayés avant résiliation : au moins 1 mois.');
+  if (!Number.isInteger(c.duree_annees) || c.duree_annees < 1) throw new ErreurMetier(tr`Durée du bail : au moins 1 an.`);
+  if (!Number.isInteger(c.preavis_mois) || c.preavis_mois < 0) throw new ErreurMetier(tr`Préavis : nombre de mois invalide.`);
+  if (!Number.isInteger(c.mois_impayes) || c.mois_impayes < 1) throw new ErreurMetier(tr`Impayés avant résiliation : au moins 1 mois.`);
   const valeurs = [
     texteOuNull(c.adresse_logement),
     entierOuNull(c.chambres),
@@ -130,13 +133,15 @@ const estImage = (v: string) => /^data:image\/(png|jpeg|svg\+xml);/.test(v);
 
 /** Enregistre une signature (image « data: ») ; le bail est signé quand les deux parties ont signé. */
 export async function signerBail(db: SqlDatabase, contratId: number, qui: Signataire, image: string, jour: string): Promise<void> {
-  if (!estImage(image)) throw new ErreurMetier('Signature invalide.');
+  if (!estImage(image)) throw new ErreurMetier(tr`Signature invalide.`);
   const bail = await getBail(db, contratId);
-  if (!bail.enregistre) throw new ErreurMetier('Enregistrez d’abord les clauses du contrat.');
+  if (!bail.enregistre) throw new ErreurMetier(tr`Enregistrez d’abord les clauses du contrat.`);
   const colonne = qui === 'bailleur' ? 'signature_bailleur' : 'signature_locataire';
   await db.run(
     `UPDATE baux SET ${colonne} = ?,
        signe_le = CASE WHEN COALESCE(?, signature_bailleur) IS NOT NULL AND COALESCE(?, signature_locataire) IS NOT NULL THEN ? ELSE NULL END,
+       langue = CASE WHEN signature_bailleur IS NULL AND signature_locataire IS NULL
+         THEN (SELECT t.langue FROM contrats c JOIN locataires t ON t.id = c.locataire_id WHERE c.id = contrat_id) ELSE langue END,
        modele = COALESCE(modele, (SELECT valeur FROM parametres WHERE cle = 'modele_contrat'), '')
      WHERE contrat_id = ?`,
     [image, qui === 'bailleur' ? image : null, qui === 'locataire' ? image : null, jour, contratId]
@@ -152,7 +157,7 @@ function piecesDe(type: TypeLogement, libelle: string | null) {
 /** Change le modèle de ce contrat. Les signatures portaient sur l'ancien texte : elles sont effacées. */
 export async function choisirModeleBail(db: SqlDatabase, contratId: number, texte: string): Promise<void> {
   const modele = texte === MODELE_PAR_DEFAUT ? '' : texte;
-  if (!(await getBail(db, contratId)).enregistre) throw new ErreurMetier('Enregistrez d’abord les clauses du contrat.');
+  if (!(await getBail(db, contratId)).enregistre) throw new ErreurMetier(tr`Enregistrez d’abord les clauses du contrat.`);
   await db.run(
     'UPDATE baux SET modele = ?, signature_bailleur = NULL, signature_locataire = NULL, signe_le = NULL WHERE contrat_id = ? AND modele IS NOT ?',
     [modele, contratId, modele]
@@ -167,8 +172,8 @@ export async function retirerSignature(db: SqlDatabase, contratId: number, qui: 
 
 /** Photo de la pièce d'identité (JPEG « data: », déjà réduite) ou null pour la retirer. */
 export async function definirPhotoPiece(db: SqlDatabase, contratId: number, image: string | null): Promise<void> {
-  if (image !== null && !estImage(image)) throw new ErreurMetier('Photo invalide.');
+  if (image !== null && !estImage(image)) throw new ErreurMetier(tr`Photo invalide.`);
   const bail = await getBail(db, contratId);
-  if (!bail.enregistre) throw new ErreurMetier('Enregistrez d’abord les clauses du contrat.');
+  if (!bail.enregistre) throw new ErreurMetier(tr`Enregistrez d’abord les clauses du contrat.`);
   await db.run('UPDATE baux SET photo_piece = ? WHERE contrat_id = ?', [image, contratId]);
 }

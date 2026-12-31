@@ -31,6 +31,7 @@ import { listerLocataires, type LocataireAvecContrat } from '../../repositories/
 import { colors } from '../../theme/colors';
 import { EntreeLocataireForm } from './EntreeLocataireForm';
 import { LocataireDetail } from './LocataireDetail';
+import { tr } from '../../i18n';
 
 type Filtre = 'actifs' | 'retard' | 'attention' | 'partis' | 'tous';
 
@@ -83,19 +84,19 @@ export function LocatairesScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
-      <EnTete outils={<OutilsEnTete />} titre="Locataires" sousTitre={locataires.length ? `${actifs} locataire(s) actif(s)${enRetard ? ` · ${enRetard} en retard` : ''}` : undefined} />
+      <EnTete outils={<OutilsEnTete />} titre={tr`Locataires`} sousTitre={locataires.length ? tr`${actifs} locataire(s) actif(s)${enRetard ? tr` · ${enRetard} en retard` : ''}` : undefined} />
       {locataires.length > 0 ? (
         <>
           <Cible id="locataires.recherche">
-            <BarreRecherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un locataire ou un logement…" />
+            <BarreRecherche valeur={recherche} onChange={setRecherche} placeholder={tr`Rechercher un locataire ou un logement…`} />
           </Cible>
           <Filtres
             options={[
-              { valeur: 'actifs', libelle: `Actifs (${actifs})` },
-              { valeur: 'retard', libelle: `En retard (${enRetard})` },
-              { valeur: 'attention', libelle: `À surveiller (${aSurveiller})` },
-              { valeur: 'partis', libelle: `Partis (${locataires.length - actifs})` },
-              { valeur: 'tous', libelle: 'Tous' },
+              { valeur: 'actifs', libelle: tr`Actifs (${actifs})` },
+              { valeur: 'retard', libelle: tr`En retard (${enRetard})` },
+              { valeur: 'attention', libelle: tr`À surveiller (${aSurveiller})` },
+              { valeur: 'partis', libelle: tr`Partis (${locataires.length - actifs})` },
+              { valeur: 'tous', libelle: tr`Tous` },
             ]}
             valeur={filtre}
             onChange={setFiltre}
@@ -116,12 +117,12 @@ export function LocatairesScreen() {
             locataires.length === 0 ? (
               <EtatVide
                 icone={<Users size={30} color={colors.primary} />}
-                titre="Aucun locataire"
-                message="Enregistrez l’entrée d’un locataire dans un de vos logements libres."
-                action={<Bouton titre="Ajouter un locataire" onPress={() => setEntree(true)} />}
+                titre={tr`Aucun locataire`}
+                message={tr`Enregistrez l’entrée d’un locataire dans un de vos logements libres.`}
+                action={<Bouton titre={tr`Ajouter un locataire`} onPress={() => setEntree(true)} />}
               />
             ) : (
-              <Text className="text-muted text-center py-10">Aucun locataire ne correspond.</Text>
+              <Text className="text-muted text-center py-10">{tr`Aucun locataire ne correspond.`}</Text>
             )
           }
           renderItem={({ item, index }) => (
@@ -132,7 +133,7 @@ export function LocatairesScreen() {
         />
       )}
 
-      {locataires.length > 0 ? <BoutonFlottant cible="locataires.ajouter" libelle="Ajouter un locataire" onPress={() => setEntree(true)} /> : null}
+      {locataires.length > 0 ? <BoutonFlottant cible="locataires.ajouter" libelle={tr`Ajouter un locataire`} onPress={() => setEntree(true)} /> : null}
 
       <EntreeLocataireForm
         ouverte={entree}
@@ -162,13 +163,13 @@ function CarteLocataire({ locataire, situation, onPress }: { locataire: Locatair
           </Text>
           <Text className="text-sm text-muted" numberOfLines={1}>
             {actif
-              ? `${locataire.logement_reference} · ${formatFCFA((locataire.loyer ?? 0) + (locataire.toilettes ?? 0))} / mois`
+              ? `${locataire.logement_reference} · ${tr`${formatFCFA((locataire.loyer ?? 0) + (locataire.toilettes ?? 0))} / mois`}`
               : locataire.date_sortie
-                ? `Parti le ${formatDate(locataire.date_sortie)}`
-                : 'Sans contrat'}
+                ? tr`Parti le ${formatDate(locataire.date_sortie)}`
+                : tr`Sans contrat`}
           </Text>
         </View>
-        <Badge libelle={actif ? 'Actif' : 'Parti'} ton={actif ? 'succes' : 'neutre'} />
+        <Badge libelle={actif ? tr`Actif` : tr`Parti`} ton={actif ? 'succes' : 'neutre'} />
       </View>
       <PastillesSituation situation={situation} />
     </Carte>

@@ -7,6 +7,7 @@ import { Text } from './Text';
 import { Bouton } from './kit';
 import { signatureEnImage, tracer, type Point } from '../../domain/signature';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /**
  * Zone de signature au doigt. « Valider » renvoie une image SVG ; rien n'est enregistré avant.
@@ -55,22 +56,22 @@ export function PadSignature({ nom, onValider, chargement }: { nom: string; onVa
         </Svg>
         <View pointerEvents="none" className="absolute left-5 right-5 bottom-10 border-b border-border" />
         <Text pointerEvents="none" className="absolute left-5 bottom-3 text-xs text-muted">
-          {vide ? 'Signez ici avec le doigt' : nom}
+          {vide ? tr`Signez ici avec le doigt` : nom}
         </Text>
         {!vide ? (
           <Pressable
             onPress={() => setTraits([])}
             accessibilityRole="button"
-            accessibilityLabel="Effacer la signature"
+            accessibilityLabel={tr`Effacer la signature`}
             className="absolute top-2 right-2 flex-row items-center bg-background rounded-full px-3 py-1.5"
           >
             <Eraser size={14} color={colors.muted} />
-            <Text className="text-xs text-muted ml-1">Effacer</Text>
+            <Text className="text-xs text-muted ml-1">{tr`Effacer`}</Text>
           </Pressable>
         ) : null}
       </View>
       <Bouton
-        titre="Valider la signature"
+        titre={tr`Valider la signature`}
         onPress={() => onValider(signatureEnImage(traits, taille.largeur, taille.hauteur))}
         desactive={vide}
         chargement={chargement}

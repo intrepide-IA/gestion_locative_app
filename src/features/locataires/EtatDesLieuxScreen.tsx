@@ -36,8 +36,9 @@ import { getDocumentSigne, type DocumentSigne } from '../../repositories/documen
 import { getProprietaire } from '../../repositories/proprietaireRepository';
 import { colors } from '../../theme/colors';
 import { SignerPapier } from './SignerPapier';
+import { tr } from '../../i18n';
 
-const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
+const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`);
 
 interface Donnees {
   etat: EtatDesLieux;
@@ -79,7 +80,7 @@ export function EtatDesLieuxScreen({ contratId, type, onRetour }: { contratId: n
     [contratId, type]
   );
   const { donnees: d, chargement, erreur, rafraichir } = useRessource<Donnees | null>(lire, null);
-  const titre = type === 'entree' ? 'État des lieux d’entrée' : 'État des lieux de sortie';
+  const titre = type === 'entree' ? tr`État des lieux d’entrée` : tr`État des lieux de sortie`;
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
@@ -139,7 +140,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
   const enregistrer = async () => {
     if (
       (d.etat.signature_bailleur || d.etat.signature_locataire) &&
-      !(await confirmer('Modifier un état des lieux signé ?', 'Les signatures portent sur l’ancienne version : elles seront effacées et il faudra signer à nouveau.', 'Modifier', true))
+      !(await confirmer(tr`Modifier un état des lieux signé ?`, tr`Les signatures portent sur l’ancienne version : elles seront effacées et il faudra signer à nouveau.`, tr`Modifier`, true))
     )
       return;
     await action(
@@ -148,12 +149,12 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
         await enregistrerEtatDesLieux(await getDatabase(), contratId, type, { date_etat: date, elements: lignes, observations });
         setModifie(false);
       },
-      'Enregistrement impossible'
+      tr`Enregistrement impossible`
     );
   };
 
   const supprimerSignature = (qui: 'bailleur' | 'locataire') =>
-    action(`supprimer-${qui}`, async () => retirerSignatureEtatDesLieux(await getDatabase(), contratId, type, qui), 'Suppression impossible');
+    action(`supprimer-${qui}`, async () => retirerSignatureEtatDesLieux(await getDatabase(), contratId, type, qui), tr`Suppression impossible`);
 
   const signer = (qui: 'bailleur' | 'locataire', image: string) =>
     action(
@@ -162,7 +163,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
         await signerEtatDesLieux(await getDatabase(), contratId, type, qui, image, aujourdhui());
         setSignataire(null);
       },
-      'Signature impossible'
+      tr`Signature impossible`
     );
 
   const notees = lignes.filter((l) => l.etat).length;
@@ -184,16 +185,16 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
           {signe ? <CheckCircle2 size={22} color={colors.white} /> : <ClipboardCheck size={22} color={colors.attention} />}
           <View className="flex-1 ml-3">
             <Text className={`font-bold ${signe ? 'text-white' : 'text-ink'}`}>
-              {signe ? `Signé${d.papier ? ' sur papier' : ''} le ${formatDate(signeLe)}` : `${notees} élément(s) noté(s) sur ${lignes.length}`}
+              {signe ? tr`Signé${d.papier ? tr` sur papier` : ''} le ${formatDate(signeLe)}` : tr`${notees} élément(s) noté(s) sur ${lignes.length}`}
             </Text>
             <Text className={`text-sm ${signe ? 'text-white/80' : 'text-muted'}`}>
-              {d.papier ? 'Le papier signé est gardé ici. C’est lui qui fait foi.' : signe ? 'Partagez la fiche au locataire.' : 'Faites le tour du logement avec le locataire, notez chaque élément, puis signez.'}
+              {d.papier ? tr`Le papier signé est gardé ici. C’est lui qui fait foi.` : signe ? tr`Partagez la fiche au locataire.` : tr`Faites le tour du logement avec le locataire, notez chaque élément, puis signez.`}
             </Text>
           </View>
         </View>
 
         <ChampDate
-          libelle={type === 'entree' ? 'Date d’entrée' : 'Date de sortie'}
+          libelle={type === 'entree' ? tr`Date d’entrée` : tr`Date de sortie`}
           valeur={date}
           onChange={(v) => {
             setDate(v);
@@ -203,9 +204,9 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
 
         <Carte>
           <View className="flex-row items-center justify-between mb-1">
-            <Text className="text-base font-bold text-ink tracking-[-0.2px]">Éléments</Text>
+            <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Éléments`}</Text>
             <Pressable onPress={tousBons} accessibilityRole="button" hitSlop={8}>
-              <Text className="text-primary text-sm font-medium">Le reste en « Bon »</Text>
+              <Text className="text-primary text-sm font-medium">{tr`Le reste en « Bon »`}</Text>
             </Pressable>
           </View>
           {lignes.map((l, i) => {
@@ -214,7 +215,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               <View key={`${l.element}-${i}`} className={`py-2.5 ${i < lignes.length - 1 ? 'border-b border-border' : ''}`}>
                 <View className="flex-row items-center justify-between">
                   <Text className="text-ink font-medium flex-1 pr-2">{l.element}</Text>
-                  {a ? <Text className="text-xs text-muted">Entrée : {LIBELLES_NOTE[a].toLowerCase()}</Text> : null}
+                  {a ? <Text className="text-xs text-muted">{tr`Entrée : ${tr(LIBELLES_NOTE[a]).toLowerCase()}`}</Text> : null}
                 </View>
                 <View className="flex-row gap-2 mt-2">
                   {(['bon', 'moyen', 'mauvais'] as Note[]).map((n) => {
@@ -225,7 +226,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
                         onPress={() => noter(i, n)}
                         accessibilityRole="radio"
                         accessibilityState={{ selected: choisi }}
-                        accessibilityLabel={`${l.element} : ${LIBELLES_NOTE[n]}`}
+                        accessibilityLabel={`${tr(l.element)} : ${tr(LIBELLES_NOTE[n])}`}
                         className="flex-1 items-center rounded-full py-2 border"
                         style={{ backgroundColor: choisi ? COULEURS[n] : colors.white, borderColor: choisi ? COULEURS[n] : colors.border }}
                       >
@@ -244,12 +245,12 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               value={nouvel}
               onChangeText={setNouvel}
               onSubmitEditing={ajouter}
-              placeholder="Autre élément (ex. ventilateur)"
+              placeholder={tr`Autre élément (ex. ventilateur)`}
               placeholderTextColor={colors.muted}
               className="flex-1 bg-white border border-border rounded-xl px-4 py-3 text-ink"
               style={{ fontFamily: 'Inter' }}
             />
-            <Pressable onPress={ajouter} accessibilityRole="button" accessibilityLabel="Ajouter l’élément" className="w-12 h-12 rounded-xl bg-primary items-center justify-center">
+            <Pressable onPress={ajouter} accessibilityRole="button" accessibilityLabel={tr`Ajouter l’élément`} className="w-12 h-12 rounded-xl bg-primary items-center justify-center">
               <Plus size={20} color={colors.white} />
             </Pressable>
           </View>
@@ -257,25 +258,25 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
 
         {pertes.length ? (
           <View className="rounded-2xl p-4 bg-danger/10 border border-danger/30">
-            <Text className="font-bold text-danger">Dégradations par rapport à l’entrée</Text>
+            <Text className="font-bold text-danger">{tr`Dégradations par rapport à l’entrée`}</Text>
             {pertes.map((p) => (
               <Text key={p.element} className="text-ink text-sm mt-1">
-                • {p.element} : {LIBELLES_NOTE[p.avant].toLowerCase()} → {LIBELLES_NOTE[p.apres].toLowerCase()}
+                • {p.element} : {tr(LIBELLES_NOTE[p.avant]).toLowerCase()} → {tr(LIBELLES_NOTE[p.apres]).toLowerCase()}
               </Text>
             ))}
-            <Text className="text-muted text-xs mt-2">À prendre en compte avant de restituer la caution.</Text>
+            <Text className="text-muted text-xs mt-2">{tr`À prendre en compte avant de restituer la caution.`}</Text>
           </View>
         ) : null}
 
         <View>
-          <Text className="text-sm font-medium text-ink mb-1.5">Observations</Text>
+          <Text className="text-sm font-medium text-ink mb-1.5">{tr`Observations`}</Text>
           <TextInput
             value={observations}
             onChangeText={(v) => {
               setObservations(v);
               setModifie(true);
             }}
-            placeholder="Ex. fissure au mur du salon, clé de la fenêtre manquante…"
+            placeholder={tr`Ex. fissure au mur du salon, clé de la fenêtre manquante…`}
             placeholderTextColor={colors.muted}
             multiline
             className="bg-white border border-border rounded-xl px-4 py-3 text-ink"
@@ -284,23 +285,23 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
         </View>
 
         {modifie ? (
-          <Bouton titre="Enregistrer l’état des lieux" onPress={enregistrer} chargement={enCours === 'enregistrer'} />
+          <Bouton titre={tr`Enregistrer l’état des lieux`} onPress={enregistrer} chargement={enCours === 'enregistrer'} />
         ) : (
           <Carte>
-            <Text className="text-base font-bold text-ink tracking-[-0.2px]">Signatures</Text>
+            <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Signatures`}</Text>
             <BlocSignature
-              titre="Le locataire"
+              titre={tr`Le locataire`}
               nom={d.locataire}
               image={d.etat.signature_locataire}
               desactive={false}
               onSigner={() =>
-                ouvrirApercu(() => preparerEtatDesLieux(contratId), { titre: 'Lu et approuvé : signer', onPress: () => setSignataire('locataire') })
+                ouvrirApercu(() => preparerEtatDesLieux(contratId), { titre: tr`Lu et approuvé : signer`, onPress: () => setSignataire('locataire') })
               }
               onSupprimer={() => void supprimerSignature('locataire')}
               supplement={
                 d.signatureContrat ? (
                   <Bouton
-                    titre="Utiliser la signature du contrat"
+                    titre={tr`Utiliser la signature du contrat`}
                     onPress={() => signer('locataire', d.signatureContrat!)}
                     chargement={enCours === 'signer-locataire'}
                   />
@@ -308,7 +309,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               }
             />
             <BlocSignature
-              titre="Le propriétaire"
+              titre={tr`Le propriétaire`}
               nom={d.proprietaire}
               image={d.etat.signature_bailleur}
               desactive={false}
@@ -317,7 +318,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               supplement={
                 d.signatureProfil && !d.etat.signature_bailleur ? (
                   <Bouton
-                    titre="Apposer ma signature enregistrée"
+                    titre={tr`Apposer ma signature enregistrée`}
                     onPress={() => signer('bailleur', d.signatureProfil!)}
                     chargement={enCours === 'signer-bailleur'}
                   />
@@ -325,7 +326,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
               }
             />
             {d.etat.signature_bailleur || d.etat.signature_locataire ? (
-              <Text className="text-xs text-muted">Modifier la grille efface les signatures : il faudra signer à nouveau.</Text>
+              <Text className="text-xs text-muted">{tr`Modifier la grille efface les signatures : il faudra signer à nouveau.`}</Text>
             ) : null}
           </Carte>
         )}
@@ -334,7 +335,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
 
         {d.etat.enregistre && !modifie ? (
           <Bouton
-            titre="Voir et partager la fiche"
+            titre={tr`Voir et partager la fiche`}
             variante={signe ? 'action' : 'secondaire'}
             icone={<Share2 size={18} color={signe ? colors.ink : colors.primary} />}
             onPress={() => ouvrirApercu(() => preparerEtatDesLieux(contratId))}
@@ -345,7 +346,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
       <Feuille
         ouverte={signataire !== null}
         onFermer={() => setSignataire(null)}
-        titre={signataire === 'bailleur' ? 'Signature du propriétaire' : 'Signature du locataire'}
+        titre={signataire === 'bailleur' ? tr`Signature du propriétaire` : tr`Signature du locataire`}
       >
         {signataire ? (
           <PadSignature

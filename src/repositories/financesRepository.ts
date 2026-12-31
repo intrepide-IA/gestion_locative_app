@@ -8,6 +8,7 @@ import { moisEntre } from '../domain/echeances';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { LIBELLES_MODE, type ModePaiement } from './loyerRepository';
 import { prochainNumero } from './numerotation';
+import { langueCourante, tr } from '../i18n';
 
 export type Sens = 'entree' | 'sortie';
 export type StatutMouvement = 'brouillon' | 'valide' | 'annule';
@@ -78,12 +79,12 @@ export interface NouveauMouvement {
 
 /** Saisie manuelle d'une recette ou d'une dépense. Les dépenses reçoivent une référence DEP-AAAA-NNNNN. */
 export async function creerMouvement(db: SqlDatabase, m: NouveauMouvement, maintenant = new Date().toISOString()): Promise<number> {
-  const montant = exigerMontant(m.montant, 'Montant', { strictementPositif: true });
-  const date = exigerDate(m.date, 'Date');
-  if (m.mode && !(m.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+  const montant = exigerMontant(m.montant, tr`Montant`, { strictementPositif: true });
+  const date = exigerDate(m.date, tr`Date`);
+  if (m.mode && !(m.mode in LIBELLES_MODE)) throw new ErreurMetier(tr`Mode de paiement inconnu.`);
   return db.transaction(async (tx) => {
     const categorie = await tx.get<Categorie>('SELECT id, nom, sens, code FROM categories_financieres WHERE id = ?', [m.categorieId]);
-    if (!categorie || categorie.sens !== m.sens) throw new ErreurMetier('Catégorie invalide.');
+    if (!categorie || categorie.sens !== m.sens) throw new ErreurMetier(tr`Catégorie invalide.`);
     const reference = m.sens === 'sortie' ? await prochainNumero(tx, 'DEP', Number(date.slice(0, 4))) : null;
     const { lastInsertRowId } = await tx.run(
       `INSERT INTO mouvements_financiers (reference, date_operation, sens, montant, categorie_id, mode, description, beneficiaire, logement_id, statut, cree_le)
@@ -108,12 +109,12 @@ export async function creerMouvement(db: SqlDatabase, m: NouveauMouvement, maint
 
 async function mouvementManuel(tx: SqlDatabase, id: number) {
   const m = await tx.get<{ origine_type: string | null; statut: StatutMouvement }>('SELECT origine_type, statut FROM mouvements_financiers WHERE id = ?', [id]);
-  if (!m) throw new ErreurMetier('Opération introuvable.');
+  if (!m) throw new ErreurMetier(tr`Opération introuvable.`);
   if (m.origine_type) {
-    throw new ErreurMetier('Cette opération vient d’un paiement ou d’une vente : corrigez-la depuis son origine (Loyers, Électricité).');
+    throw new ErreurMetier(tr`Cette opération vient d’un paiement ou d’une vente : corrigez-la depuis son origine (Loyers, Électricité).`);
   }
   const reservation = await tx.get<{ n: number }>('SELECT count(*) AS n FROM reservations WHERE mouvement_id = ? OR remboursement_id = ?', [id, id]);
-  if ((reservation?.n ?? 0) > 0) throw new ErreurMetier('Cette opération vient d’une réservation : corrigez-la depuis le logement réservé.');
+  if ((reservation?.n ?? 0) > 0) throw new ErreurMetier(tr`Cette opération vient d’une réservation : corrigez-la depuis le logement réservé.`);
   return m;
 }
 
@@ -121,9 +122,9 @@ async function mouvementManuel(tx: SqlDatabase, id: number) {
 export async function validerMouvement(db: SqlDatabase, id: number, datePaiement?: string): Promise<void> {
   await db.transaction(async (tx) => {
     const m = await mouvementManuel(tx, id);
-    if (m.statut !== 'brouillon') throw new ErreurMetier('Seule une opération prévue peut être validée.');
+    if (m.statut !== 'brouillon') throw new ErreurMetier(tr`Seule une opération prévue peut être validée.`);
     if (datePaiement) {
-      await tx.run("UPDATE mouvements_financiers SET statut = 'valide', date_operation = ? WHERE id = ?", [exigerDate(datePaiement, 'Date'), id]);
+      await tx.run("UPDATE mouvements_financiers SET statut = 'valide', date_operation = ? WHERE id = ?", [exigerDate(datePaiement, tr`Date`), id]);
     } else {
       await tx.run("UPDATE mouvements_financiers SET statut = 'valide' WHERE id = ?", [id]);
     }
@@ -133,10 +134,10 @@ export async function validerMouvement(db: SqlDatabase, id: number, datePaiement
 /** Annulation tracée d'une opération saisie à la main (jamais de suppression). */
 export async function annulerMouvement(db: SqlDatabase, id: number, motif: string): Promise<void> {
   const raison = motif.trim();
-  if (!raison) throw new ErreurMetier('Indiquez le motif de l’annulation.');
+  if (!raison) throw new ErreurMetier(tr`Indiquez le motif de l’annulation.`);
   await db.transaction(async (tx) => {
     const m = await mouvementManuel(tx, id);
-    if (m.statut === 'annule') throw new ErreurMetier('Cette opération est déjà annulée.');
+    if (m.statut === 'annule') throw new ErreurMetier(tr`Cette opération est déjà annulée.`);
     await tx.run("UPDATE mouvements_financiers SET statut = 'annule', motif_annulation = ? WHERE id = ?", [raison, id]);
   });
 }
@@ -148,9 +149,9 @@ export async function soldeInitial(db: SqlDatabase): Promise<number> {
 }
 
 export async function definirSoldeInitial(db: SqlDatabase, montant: number): Promise<void> {
-  if (!Number.isInteger(montant)) throw new ErreurMetier('Montant invalide.');
+  if (!Number.isInteger(montant)) throw new ErreurMetier(tr`Montant invalide.`);
   const { changes } = await db.run('UPDATE proprietaire SET solde_initial = ? WHERE id = 1', [montant]);
-  if (changes === 0) throw new ErreurMetier('Profil du propriétaire introuvable.');
+  if (changes === 0) throw new ErreurMetier(tr`Profil du propriétaire introuvable.`);
 }
 
 /** Trésorerie à une date (incluse) : solde initial + entrées − sorties validées. */
@@ -279,17 +280,17 @@ export function mouvementsEnCsv(mouvements: Mouvement[]): string {
     [
       m.date_operation,
       m.reference,
-      m.sens === 'entree' ? 'Entrée' : 'Sortie',
-      m.categorie_nom,
+      m.sens === 'entree' ? (langueCourante() === 'en' ? 'In' : 'Entrée') : langueCourante() === 'en' ? 'Out' : 'Sortie',
+      tr(m.categorie_nom),
       m.montant,
-      m.mode ? LIBELLES_MODE[m.mode] : '',
+      m.mode ? tr(LIBELLES_MODE[m.mode]) : '',
       m.description,
       m.beneficiaire,
       m.logement_reference,
-      m.statut === 'valide' ? 'Validé' : m.statut === 'brouillon' ? 'Prévu' : 'Annulé',
+      m.statut === 'valide' ? tr`Validé` : m.statut === 'brouillon' ? tr`Prévu` : tr`Annulé`,
     ]
       .map(echapper)
       .join(';')
   );
-  return [entete.join(';'), ...lignes].join('\r\n');
+  return [entete.map((e) => tr(e)).join(';'), ...lignes].join('\r\n');
 }

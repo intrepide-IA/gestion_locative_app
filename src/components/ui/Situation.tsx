@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { formatFCFA } from '../../domain/format';
 import type { NiveauSituation, SituationContrat } from '../../domain/rappels';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Vert : à jour ; ambre : échéance proche ou stock bas ; rouge : retard, crédit épuisé ou consommé sans payer. */
 export const COULEURS_SITUATION: Record<NiveauSituation, { fond: string; texte: string }> = {
@@ -26,7 +27,7 @@ function Pastille({ niveau, icone, libelle }: { niveau: NiveauSituation; icone: 
   );
 }
 
-const jours = (n: number) => (n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} j`);
+const jours = (n: number) => (n === 0 ? tr`aujourd’hui` : n === 1 ? tr`demain` : tr`dans ${n} j`);
 
 /** Libellés courts du loyer et de l'électricité, avec leur niveau (pour les cartes et l'accessibilité). */
 export function libellesSituation(s: SituationContrat): { loyer?: [NiveauSituation, string]; electricite?: [NiveauSituation, string] } {
@@ -35,21 +36,21 @@ export function libellesSituation(s: SituationContrat): { loyer?: [NiveauSituati
     const l = s.loyer;
     r.loyer =
       l.niveau === 'retard'
-        ? ['retard', `Retard ${formatFCFA(l.enRetard)}`]
+        ? ['retard', tr`Retard ${formatFCFA(l.enRetard)}`]
         : l.niveau === 'attention' && l.prochain
-          ? ['attention', `Loyer ${jours(l.prochain.dans)}`]
-          : ['ok', 'Loyer à jour'];
+          ? ['attention', tr`Loyer ${jours(l.prochain.dans)}`]
+          : ['ok', tr`Loyer à jour`];
   }
   if (s.electricite) {
     const e = s.electricite;
     r.electricite =
       e.etat === 'deficit'
-        ? ['retard', e.montantDu ? `Élec. dû ${formatFCFA(e.montantDu)}` : 'Élec. en déficit']
+        ? ['retard', e.montantDu ? tr`Élec. dû ${formatFCFA(e.montantDu)}` : tr`Élec. en déficit`]
         : e.etat === 'epuise'
-          ? ['retard', 'Élec. épuisée']
+          ? ['retard', tr`Élec. épuisée`]
           : e.niveau === 'attention'
-            ? ['attention', `Élec. ${String(Math.round(e.stock * 10) / 10).replace('.', ',')} kWh`]
-            : ['ok', 'Élec. OK'];
+            ? ['attention', tr`Élec. ${String(Math.round(e.stock * 10) / 10).replace('.', ',')} kWh`]
+            : ['ok', tr`Élec. OK`];
   }
   return r;
 }

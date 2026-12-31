@@ -3,16 +3,17 @@
  * Écrits comme un propriétaire les écrirait lui-même : simples, polis, chaleureux, sans formules
  * administratives. Le propriétaire peut toujours les modifier avant l'envoi.
  */
-import { COMPTEURS, type Compteur } from './compteurs';
+import { COMPTEURS, formatIndex, type Compteur } from './compteurs';
 import type { AvisElectricite } from './electricite';
 import { aujourdhui as jourActuel, formatDate, formatFCFA, formatMois } from './format';
 import { regrouperMois, type LigneLoyer } from './moisPayes';
+import { tr } from '../i18n';
 
 /** Montant lisible dans WhatsApp (espaces simples plutôt que fines). */
 const fcfa = (n: number) => formatFCFA(n).replace(/ /g, ' ');
-const quantite = (n: number, compteur: Compteur = 'electricite') => `${String(n).replace('.', ',')} ${COMPTEURS[compteur].unite}`;
-const index = (n: number) => String(n).replace('.', ',');
-const bonjour = (nom: string) => `Bonjour ${nom.trim().replace(/\s+/g, ' ')},`;
+const quantite = (n: number, compteur: Compteur = 'electricite') => `${formatIndex(n)} ${COMPTEURS[compteur].unite}`;
+const index = formatIndex;
+const bonjour = (nom: string) => tr`Bonjour ${nom.trim().replace(/\s+/g, ' ')},`;
 
 /** Assemble les lignes : un saut de ligne entre chaque, la signature à la fin. */
 function message(lignes: (string | false | null | undefined)[], proprietaire: string): string {
@@ -28,9 +29,9 @@ function joursEntre(de: string, a: string): number {
 
 /** « aujourd'hui », « demain », « d'ici 3 jours ». */
 function delai(jours: number): string {
-  if (jours <= 0) return 'aujourd’hui';
-  if (jours === 1) return 'demain';
-  return `d’ici ${jours} jours`;
+  if (jours <= 0) return tr`aujourd’hui`;
+  if (jours === 1) return tr`demain`;
+  return tr`d’ici ${jours} jours`;
 }
 
 export function messageRecu(d: {
@@ -47,12 +48,12 @@ export function messageRecu(d: {
   return message(
     [
       bonjour(d.nom),
-      `Merci, j’ai bien reçu vos ${fcfa(d.montant)}${
-        d.mois.length ? ` : ${regrouperMois(d.mois).map((g) => g.libelle.charAt(0).toLowerCase() + g.libelle.slice(1)).join(', ')}` : ''
-      }.`,
-      d.avance && d.avance > 0 ? `${fcfa(d.avance)} sont comptés sur les prochains loyers.` : '',
-      d.soldeRestant > 0 ? `Il reste encore ${fcfa(d.soldeRestant)} à régler, quand vous pourrez.` : 'Vous êtes à jour, merci beaucoup.',
-      `Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
+      d.mois.length
+        ? tr`Merci, j’ai bien reçu vos ${fcfa(d.montant)} : ${regrouperMois(d.mois).map((g) => g.libelle.charAt(0).toLowerCase() + g.libelle.slice(1)).join(', ')}.`
+        : tr`Merci, j’ai bien reçu vos ${fcfa(d.montant)}.`,
+      d.avance && d.avance > 0 ? tr`${fcfa(d.avance)} sont comptés sur les prochains loyers.` : '',
+      d.soldeRestant > 0 ? tr`Il reste encore ${fcfa(d.soldeRestant)} à régler, quand vous pourrez.` : tr`Vous êtes à jour, merci beaucoup.`,
+      tr`Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
     ],
     d.proprietaire
   );
@@ -63,9 +64,9 @@ export function messageRecuReservation(d: { nom: string; numero: string; montant
   return message(
     [
       bonjour(d.nom),
-      `Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour la réservation de ${d.logement}. La chambre vous est réservée.`,
-      'Je vous préviens dès qu’elle est prête : nous signerons alors le contrat et vous pourrez entrer. Cette somme sera déduite de ce que vous devrez à l’entrée.',
-      `Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
+      tr`Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour la réservation de ${d.logement}. La chambre vous est réservée.`,
+      tr`Je vous préviens dès qu’elle est prête : nous signerons alors le contrat et vous pourrez entrer. Cette somme sera déduite de ce que vous devrez à l’entrée.`,
+      tr`Je vous envoie votre reçu (n° ${d.numero}). Bonne journée !`,
     ],
     d.proprietaire
   );
@@ -76,8 +77,8 @@ export function messageRecuEntree(d: { nom: string; numero: string; montant: num
   return message(
     [
       bonjour(d.nom),
-      `Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour votre entrée dans ${d.logement}.`,
-      `Je vous envoie votre reçu avec tout le détail (n° ${d.numero}). Bonne journée !`,
+      tr`Merci, j’ai bien reçu vos ${fcfa(d.montant)} pour votre entrée dans ${d.logement}.`,
+      tr`Je vous envoie votre reçu avec tout le détail (n° ${d.numero}). Bonne journée !`,
     ],
     d.proprietaire
   );
@@ -97,7 +98,7 @@ export function messageFactureLoyer(d: {
   const mois = formatMois(d.periode.mois, d.periode.annee);
   if (d.reste <= 0) {
     return message(
-      [bonjour(d.nom), `Voici la facture du loyer de ${mois}. Elle est déjà réglée, merci beaucoup pour votre sérieux.`, 'Bonne journée !'],
+      [bonjour(d.nom), tr`Voici la facture du loyer de ${mois}. Elle est déjà réglée, merci beaucoup pour votre sérieux.`, tr`Bonne journée !`],
       d.proprietaire
     );
   }
@@ -105,9 +106,9 @@ export function messageFactureLoyer(d: {
     return message(
       [
         bonjour(d.nom),
-        `Petit rappel : le loyer de ${mois} (${fcfa(d.reste)}) était attendu le ${formatDate(d.dateEcheance)} et je n’ai encore rien reçu.`,
-        'Je vous renvoie la facture. Merci de passer régler dès que possible, ou de me faire signe si vous avez un souci.',
-        'Bonne journée.',
+        tr`Petit rappel : le loyer de ${mois} (${fcfa(d.reste)}) était attendu le ${formatDate(d.dateEcheance)} et je n’ai encore rien reçu.`,
+        tr`Je vous renvoie la facture. Merci de passer régler dès que possible, ou de me faire signe si vous avez un souci.`,
+        tr`Bonne journée.`,
       ],
       d.proprietaire
     );
@@ -115,9 +116,9 @@ export function messageFactureLoyer(d: {
   return message(
     [
       bonjour(d.nom),
-      `J’espère que vous allez bien. Je vous envoie la facture du loyer de ${mois} : ${fcfa(d.reste)}.`,
-      `La prochaine échéance est le ${formatDate(d.dateEcheance)}.`,
-      'Merci pour votre fidélité, et passez une bonne journée !',
+      tr`J’espère que vous allez bien. Je vous envoie la facture du loyer de ${mois} : ${fcfa(d.reste)}.`,
+      tr`La prochaine échéance est le ${formatDate(d.dateEcheance)}.`,
+      tr`Merci pour votre fidélité, et passez une bonne journée !`,
     ],
     d.proprietaire
   );
@@ -136,9 +137,9 @@ export function messageFactureElectricite(d: {
   return message(
     [
       bonjour(d.nom),
-      `Votre recharge ${c.de} est bien enregistrée : ${quantite(d.kwh, d.compteur)} pour ${fcfa(d.montant)}.`,
-      d.indexCoupure !== null ? `${d.compteur === 'eau' ? 'L’eau coulera' : 'Le courant tiendra'} jusqu’à ce que le compteur affiche ${index(d.indexCoupure)}.` : '',
-      'Je vous envoie la facture. Merci et bonne journée !',
+      tr`Votre recharge ${c.de} est bien enregistrée : ${quantite(d.kwh, d.compteur)} pour ${fcfa(d.montant)}.`,
+      d.indexCoupure !== null ? d.compteur === 'eau' ? tr`L’eau coulera jusqu’à ce que le compteur affiche ${index(d.indexCoupure)}.` : tr`Le courant tiendra jusqu’à ce que le compteur affiche ${index(d.indexCoupure)}.` : '',
+      tr`Je vous envoie la facture. Merci et bonne journée !`,
     ],
     d.proprietaire
   );
@@ -147,17 +148,17 @@ export function messageFactureElectricite(d: {
 export function messageAvisElectricite(a: AvisElectricite, nom: string, proprietaire: string, aujourdhui = jourActuel()): string {
   const c = COMPTEURS[a.compteur ?? 'electricite'];
   const kwh = (n: number) => quantite(n, a.compteur);
-  const coupe = a.compteur === 'eau' ? 'couper l’eau' : 'couper le courant';
+  const coupe = a.compteur === 'eau' ? tr`couper l’eau` : tr`couper le courant`;
   if (a.cas === 'depasse') {
     return message(
       [
         bonjour(nom),
-        `Je vous informe que vous avez dépassé votre crédit ${c.de} : il finissait à l’index ${index(a.indexCoupure)} et le compteur affiche maintenant ${index(
+        tr`Je vous informe que vous avez dépassé votre crédit ${c.de} : il finissait à l’index ${index(a.indexCoupure)} et le compteur affiche maintenant ${index(
           a.indexActuel
         )}.`,
-        `Ça fait ${kwh(a.depasseKwh)} consommés en plus, soit ${fcfa(a.montantDu)}.`,
-        `Merci de régler ça avant le ${formatDate(a.dateLimite!)}, pour qu’on ne soit pas obligé de ${coupe}.`,
-        'Je vous envoie le détail. Bonne journée.',
+        tr`Ça fait ${kwh(a.depasseKwh)} consommés en plus, soit ${fcfa(a.montantDu)}.`,
+        tr`Merci de régler ça avant le ${formatDate(a.dateLimite!)}, pour qu’on ne soit pas obligé de ${coupe}.`,
+        tr`Je vous envoie le détail. Bonne journée.`,
       ],
       proprietaire
     );
@@ -166,9 +167,9 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
     return message(
       [
         bonjour(nom),
-        `Votre crédit ${c.de} est terminé : le compteur est arrivé à ${index(a.indexCoupure)}.`,
-        `Pensez à recharger avant le ${formatDate(a.dateLimite!)}, sinon ${a.compteur === 'eau' ? 'l’eau sera coupée' : 'le courant sera coupé'}.`,
-        'Merci et bonne journée.',
+        tr`Votre crédit ${c.de} est terminé : le compteur est arrivé à ${index(a.indexCoupure)}.`,
+        a.compteur === 'eau' ? tr`Pensez à recharger avant le ${formatDate(a.dateLimite!)}, sinon l’eau sera coupée.` : tr`Pensez à recharger avant le ${formatDate(a.dateLimite!)}, sinon le courant sera coupé.`,
+        tr`Merci et bonne journée.`,
       ],
       proprietaire
     );
@@ -178,9 +179,9 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
     return message(
       [
         bonjour(nom),
-        `Il vous reste à peu près ${kwh(a.resteKwh)} ${c.de}${jours !== null ? `, ça peut finir ${delai(jours)}` : ''}.`,
-        `${a.compteur === 'eau' ? 'L’eau' : 'Le courant'} s’arrêtera quand le compteur affichera ${index(a.indexCoupure)}.`,
-        'Pensez à recharger à temps pour ne pas être coupé. Merci et bonne journée !',
+        tr`Il vous reste à peu près ${kwh(a.resteKwh)} ${c.de}${jours !== null ? tr`, ça peut finir ${delai(jours)}` : ''}.`,
+        a.compteur === 'eau' ? tr`L’eau s’arrêtera quand le compteur affichera ${index(a.indexCoupure)}.` : tr`Le courant s’arrêtera quand le compteur affichera ${index(a.indexCoupure)}.`,
+        tr`Pensez à recharger à temps pour ne pas être coupé. Merci et bonne journée !`,
       ],
       proprietaire
     );
@@ -188,9 +189,9 @@ export function messageAvisElectricite(a: AvisElectricite, nom: string, propriet
   return message(
     [
       bonjour(nom),
-      `Petit point sur votre ${a.compteur === 'eau' ? 'eau' : 'électricité'} : le compteur affiche ${index(a.indexActuel)} et votre crédit va jusqu’à ${index(a.indexCoupure)}.`,
-      `Il vous reste ${kwh(a.resteKwh)}${a.epuisementEstime ? `, à peu près jusqu’au ${formatDate(a.epuisementEstime)}` : ''}.`,
-      'Bonne journée !',
+      a.compteur === 'eau' ? tr`Petit point sur votre eau : le compteur affiche ${index(a.indexActuel)} et votre crédit va jusqu’à ${index(a.indexCoupure)}.` : tr`Petit point sur votre électricité : le compteur affiche ${index(a.indexActuel)} et votre crédit va jusqu’à ${index(a.indexCoupure)}.`,
+      tr`Il vous reste ${kwh(a.resteKwh)}${a.epuisementEstime ? tr`, à peu près jusqu’au ${formatDate(a.epuisementEstime)}` : ''}.`,
+      tr`Bonne journée !`,
     ],
     proprietaire
   );
@@ -200,10 +201,10 @@ export function messageLienSignature(d: { nom: string; logement: string; lien: s
   return message(
     [
       bonjour(d.nom),
-      `Voici votre contrat de location pour ${d.logement}. Vous pouvez le lire et le signer depuis votre téléphone :`,
+      tr`Voici votre contrat de location pour ${d.logement}. Vous pouvez le lire et le signer depuis votre téléphone :`,
       d.lien,
-      `Préparez votre pièce d’identité, il faudra la prendre en photo. Le lien est personnel et marche jusqu’au ${formatDate(d.expire)}.`,
-      'Dites-moi si vous avez des questions. Bonne journée !',
+      tr`Préparez votre pièce d’identité, il faudra la prendre en photo. Le lien est personnel et marche jusqu’au ${formatDate(d.expire)}.`,
+      tr`Dites-moi si vous avez des questions. Bonne journée !`,
     ],
     d.proprietaire
   );
@@ -213,10 +214,10 @@ export function messageEspaceLocataire(d: { nom: string; logement: string; lien:
   return message(
     [
       bonjour(d.nom),
-      `Voici votre espace pour ${d.logement}. Vous y verrez vos échéances, vos reçus et vos factures, à jour à tout moment :`,
+      tr`Voici votre espace pour ${d.logement}. Vous y verrez vos échéances, vos reçus et vos factures, à jour à tout moment :`,
       d.lien,
-      `Il n’y a rien à installer. Le lien est personnel : ouvrez-le avant le ${formatDate(d.expire)}, et ne le transférez à personne.`,
-      'Bonne journée !',
+      tr`Il n’y a rien à installer. Le lien est personnel : ouvrez-le avant le ${formatDate(d.expire)}, et ne le transférez à personne.`,
+      tr`Bonne journée !`,
     ],
     d.proprietaire
   );
@@ -227,25 +228,25 @@ export function messageContrat(d: { nom: string; logement: string; signe: boolea
     d.signe
       ? [
           bonjour(d.nom),
-          `Voici votre contrat de location pour ${d.logement}, signé par nous deux.`,
-          'Gardez-le bien, il vous servira en cas de besoin. Encore bienvenue chez nous et bonne journée !',
+          tr`Voici votre contrat de location pour ${d.logement}, signé par nous deux.`,
+          tr`Gardez-le bien, il vous servira en cas de besoin. Encore bienvenue chez nous et bonne journée !`,
         ]
       : [
           bonjour(d.nom),
-          `Je vous envoie le contrat de location pour ${d.logement}.`,
-          'Prenez le temps de le lire, et dites-moi si vous avez des questions avant qu’on le signe. Bonne journée !',
+          tr`Je vous envoie le contrat de location pour ${d.logement}.`,
+          tr`Prenez le temps de le lire, et dites-moi si vous avez des questions avant qu’on le signe. Bonne journée !`,
         ],
     d.proprietaire
   );
 }
 
 export function messageEtatDesLieux(d: { nom: string; logement: string; type: 'entree' | 'sortie' | 'les deux'; proprietaire: string }): string {
-  const quoi = d.type === 'entree' ? 'l’état des lieux d’entrée' : d.type === 'sortie' ? 'l’état des lieux de sortie' : 'les états des lieux';
+  const quoi = d.type === 'entree' ? tr`l’état des lieux d’entrée` : d.type === 'sortie' ? tr`l’état des lieux de sortie` : tr`les états des lieux`;
   return message(
     [
       bonjour(d.nom),
-      `Je vous envoie ${quoi} de ${d.logement}.`,
-      'Regardez-le tranquillement et dites-moi si quelque chose ne vous semble pas juste. Bonne journée !',
+      tr`Je vous envoie ${quoi} de ${d.logement}.`,
+      tr`Regardez-le tranquillement et dites-moi si quelque chose ne vous semble pas juste. Bonne journée !`,
     ],
     d.proprietaire
   );

@@ -8,6 +8,7 @@ import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/
 import { dateEcheance, premierMoisFacture } from '../domain/echeances';
 import { figerChargesEcheance, genererEcheances, libererMoisAVenir, situationLocataire } from './loyerRepository';
 import { modifierFicheLocataire, type FicheLocataire } from './locataireRepository';
+import { tr } from '../i18n';
 
 export interface EntreeJournal {
   id: number;
@@ -31,7 +32,7 @@ async function journaliser(tx: SqlDatabase, objet: string, objetId: number, acti
 
 function exigerMotif(motif: string): string {
   const m = motif.trim();
-  if (m.length < 3) throw new ErreurMetier('Indiquez le motif de la modification.');
+  if (m.length < 3) throw new ErreurMetier(tr`Indiquez le motif de la modification.`);
   return m;
 }
 
@@ -62,7 +63,7 @@ export async function corrigerLocataire(
   maintenant = new Date().toISOString()
 ): Promise<void> {
   const raison = exigerMotif(motif);
-  exigerDate(c.date_debut, 'Date d’entrée');
+  exigerDate(c.date_debut, tr`Date d’entrée`);
   for (const [cle, libelle] of [
     ['loyer', 'Loyer'],
     ['toilettes', 'Toilettes'],
@@ -72,16 +73,16 @@ export async function corrigerLocataire(
   ] as const) {
     exigerMontant(c[cle], libelle);
   }
-  exigerMontant(c.prix_kwh, 'Prix du kWh', { strictementPositif: true });
-  if (!Number.isInteger(c.jour_echeance) || c.jour_echeance < 1 || c.jour_echeance > 28) throw new ErreurMetier('Jour d’échéance entre 1 et 28.');
-  if (!Number.isFinite(c.releve_initial) || c.releve_initial < 0) throw new ErreurMetier('Relevé initial invalide.');
+  exigerMontant(c.prix_kwh, tr`Prix du kWh`, { strictementPositif: true });
+  if (!Number.isInteger(c.jour_echeance) || c.jour_echeance < 1 || c.jour_echeance > 28) throw new ErreurMetier(tr`Jour d’échéance entre 1 et 28.`);
+  if (!Number.isFinite(c.releve_initial) || c.releve_initial < 0) throw new ErreurMetier(tr`Relevé initial invalide.`);
 
   const avant = await db.get<Record<string, unknown> & { locataire_id: number; logement_id: number; date_fin: string | null }>(
     'SELECT * FROM contrats WHERE id = ?',
     [contratId]
   );
-  if (!avant) throw new ErreurMetier('Contrat introuvable.');
-  if (avant.date_fin && avant.date_fin < c.date_debut) throw new ErreurMetier('La date d’entrée dépasse la date de fin du contrat.');
+  if (!avant) throw new ErreurMetier(tr`Contrat introuvable.`);
+  if (avant.date_fin && avant.date_fin < c.date_debut) throw new ErreurMetier(tr`La date d’entrée dépasse la date de fin du contrat.`);
   await modifierFicheLocataire(db, avant.locataire_id, fiche);
 
   await db.transaction(async (tx) => {
@@ -145,7 +146,7 @@ export async function supprimerLocataireDefinitivement(db: SqlDatabase, locatair
   const raison = exigerMotif(motif);
   await db.transaction(async (tx) => {
     const t = await tx.get<{ nom_complet: string; telephone: string | null }>('SELECT nom_complet, telephone FROM locataires WHERE id = ?', [locataireId]);
-    if (!t) throw new ErreurMetier('Locataire introuvable.');
+    if (!t) throw new ErreurMetier(tr`Locataire introuvable.`);
     const contrats = (await tx.all<{ id: number }>('SELECT id FROM contrats WHERE locataire_id = ?', [locataireId])).map((c) => c.id);
     const paiements = (await tx.all<{ id: number }>('SELECT id FROM paiements WHERE locataire_id = ?', [locataireId])).map((p) => p.id);
     const achats = contrats.length

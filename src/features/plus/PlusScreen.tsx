@@ -10,6 +10,8 @@ import { ListeMaisons, useMaisons } from '../../components/maisons/Maisons';
 import { Feuille } from '../../components/ui/Feuille';
 import { PadSignature } from '../../components/ui/PadSignature';
 import { informer } from '../../components/ui/confirmer';
+import { LANGUES, langueCourante } from '../../i18n';
+import { changerLangue } from '../../i18n/ChoixLangueApp';
 import { Bouton, BoutonRetour, Champ, ChampMotDePasse, Choix, EnTete } from '../../components/ui/kit';
 import { Cible, useDefilementVisite, useReinitialiserVisite, useVisite } from '../../components/visite/Visite';
 import { VISITES } from '../../components/visite/visites';
@@ -35,6 +37,7 @@ import { authentifierBiometrie, biometrieActivee, biometrieDisponible, definirBi
 import { pinService } from '../../security/native';
 import { PIN_FORMAT_MESSAGES, PIN_MAX_LENGTH, PIN_MIN_LENGTH, validateNewPin } from '../../security/pin';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 const lireMiseAJour = () => nouvelleVersion();
 const lireEtatRappels = () => synchroniserNotifications().then(etatRappels);
@@ -68,13 +71,13 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
     try {
       const r = await envoyerNotificationTest();
       informer(
-        r === 'programmee' ? 'Notification envoyée dans 10 secondes' : 'Notifications refusées',
+        r === 'programmee' ? tr`Notification envoyée dans 10 secondes` : tr`Notifications refusées`,
         r === 'programmee'
-          ? 'Vous pouvez quitter l’application : la notification doit s’afficher en haut de l’écran.'
-          : 'Autorisez les notifications d’Onílé dans les réglages Android (Applications → Onílé → Notifications).'
+          ? tr`Vous pouvez quitter l’application : la notification doit s’afficher en haut de l’écran.`
+          : tr`Autorisez les notifications d’Onílé dans les réglages Android (Applications → Onílé → Notifications).`
       );
     } catch (error) {
-      informer('Test impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Test impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     }
   };
   const maj = useRessource(lireMiseAJour, null);
@@ -83,8 +86,8 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
     try {
       if (actives && !(await demanderPermissionNotifications())) {
         informer(
-          'Autorisation refusée',
-          'Autorisez les notifications d’Onílé dans les réglages Android pour recevoir les rappels de loyers et les alertes d’électricité.'
+          tr`Autorisation refusée`,
+          tr`Autorisez les notifications d’Onílé dans les réglages Android pour recevoir les rappels de loyers et les alertes d’électricité.`
         );
         return;
       }
@@ -92,7 +95,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
       notifs.rafraichir();
       await synchroniserNotifications();
     } catch (error) {
-      informer('Action impossible', messageErreur(error));
+      informer(tr`Action impossible`, messageErreur(error));
     }
   };
 
@@ -101,14 +104,14 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
   useVisite('parametres', VISITES.parametres, { defiler });
   const revoirVisite = async () => {
     await reinitialiserVisite();
-    informer('Visite guidée relancée', 'Les explications réapparaîtront sur chaque écran, à commencer par l’accueil.');
+    informer(tr`Visite guidée relancée`, tr`Les explications réapparaîtront sur chaque écran, à commencer par l’accueil.`);
     onRetour();
   };
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
-      <EnTete titre="Paramètres" />
+      <EnTete titre={tr`Paramètres`} />
       <ScrollView
         ref={attacherDefilement}
         onScroll={suivreDefilement}
@@ -124,9 +127,9 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
             <Text className="text-white text-lg font-bold">{proprietaire ? initiales(proprietaire.nom) : '—'}</Text>
           </View>
           <View className="flex-1 ml-3">
-            <Text className="text-lg font-semibold text-ink">{proprietaire?.nom ?? 'Propriétaire'}</Text>
-            <Text className="text-muted">{proprietaire?.telephone ?? 'Téléphone non renseigné'}</Text>
-            <Text className="text-primary text-sm font-medium mt-0.5">Modifier le profil</Text>
+            <Text className="text-lg font-semibold text-ink">{proprietaire?.nom ?? tr`Propriétaire`}</Text>
+            <Text className="text-muted">{proprietaire?.telephone ?? tr`Téléphone non renseigné`}</Text>
+            <Text className="text-primary text-sm font-medium mt-0.5">{tr`Modifier le profil`}</Text>
           </View>
           <ChevronRight size={18} color={colors.muted} />
         </Pressable>
@@ -134,53 +137,53 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
         {maj.donnees ? <BandeauMiseAJour version={maj.donnees} /> : null}
 
         <Cible id="parametres.maisons">
-        <Groupe titre="Maisons">
+        <Groupe titre={tr`Maisons`}>
           <Cible id="parametres.adresse">
-          <Ligne icone={<Home size={18} color={colors.primary} />} libelle="Mes maisons" detail={maisonActive?.nom} onPress={() => setMaisons(true)} dernier />
+          <Ligne icone={<Home size={18} color={colors.primary} />} libelle={tr`Mes maisons`} detail={maisonActive?.nom} onPress={() => setMaisons(true)} dernier />
           </Cible>
         </Groupe>
         </Cible>
 
         <Cible id="parametres.documents">
-        <Groupe titre="Documents">
+        <Groupe titre={tr`Documents`}>
           <Ligne
             icone={<PenLine size={18} color={colors.primary} />}
-            libelle="Ma signature"
-            detail={proprietaire?.signature ? 'Enregistrée' : 'À ajouter'}
+            libelle={tr`Ma signature`}
+            detail={proprietaire?.signature ? tr`Enregistrée` : tr`À ajouter`}
             onPress={() => setSignature(true)}
           />
           <Ligne
             icone={<ImageIcon size={18} color={colors.primary} />}
-            libelle="Logo ou photo"
-            detail={proprietaire?.logo_uri ? 'Enregistré' : 'À ajouter'}
+            libelle={tr`Logo ou photo`}
+            detail={proprietaire?.logo_uri ? tr`Enregistré` : tr`À ajouter`}
             onPress={() => setImage('logo')}
           />
           <Cible id="parametres.cachet">
           <Ligne
             icone={<Stamp size={18} color={colors.primary} />}
-            libelle="Cachet"
-            detail={proprietaire?.cachet ? 'Enregistré' : 'À ajouter'}
+            libelle={tr`Cachet`}
+            detail={proprietaire?.cachet ? tr`Enregistré` : tr`À ajouter`}
             onPress={() => setImage('cachet')}
           />
           </Cible>
           <Cible id="parametres.recus">
           <Ligne
             icone={<Receipt size={18} color={colors.primary} />}
-            libelle="Modèles de reçu"
-            detail="Choisir"
+            libelle={tr`Modèles de reçu`}
+            detail={tr`Choisir`}
             onPress={() => setModeles(true)}
           />
           </Cible>
           <Ligne
             icone={<FileText size={18} color={colors.primary} />}
-            libelle="Modèles de contrat"
-            detail="Choisir"
+            libelle={tr`Modèles de contrat`}
+            detail={tr`Choisir`}
             onPress={() => navigation.navigate('ModeleContrat')}
           />
           <Ligne
             icone={<BookOpen size={18} color={colors.primary} />}
-            libelle="Livre de tenue de la maison"
-            detail="PDF ou Excel"
+            libelle={tr`Livre de tenue de la maison`}
+            detail={tr`PDF ou Excel`}
             onPress={() => setLivre(true)}
             dernier
           />
@@ -188,16 +191,16 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
         </Cible>
 
         <Cible id="parametres.gestion">
-        <Groupe titre="Gestion">
-          <Ligne icone={<Zap size={18} color={colors.primary} />} libelle="Électricité et eau au compteur" onPress={() => navigation.navigate('Electricite')} />
+        <Groupe titre={tr`Gestion`}>
+          <Ligne icone={<Zap size={18} color={colors.primary} />} libelle={tr`Électricité et eau au compteur`} onPress={() => navigation.navigate('Electricite')} />
           <Ligne
             icone={<Database size={18} color={colors.primary} />}
-            libelle="Sauvegarde et restauration"
+            libelle={tr`Sauvegarde et restauration`}
             onPress={() => navigation.navigate('Sauvegarde')}
           />
           <Ligne
             icone={<Cloud size={18} color={colors.primary} />}
-            libelle="Synchronisation (compte)"
+            libelle={tr`Synchronisation (compte)`}
             onPress={() => navigation.navigate('Synchronisation')}
             dernier
           />
@@ -205,46 +208,46 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
         </Cible>
 
         <Cible id="parametres.aide">
-          <Groupe titre="Aide">
+          <Groupe titre={tr`Aide`}>
             <Ligne
               icone={<MessageSquareHeart size={18} color={colors.primary} />}
-              libelle="Avis et suggestions"
-              detail="Écrivez-nous"
+              libelle={tr`Avis et suggestions`}
+              detail={tr`Écrivez-nous`}
               onPress={() => setAvis(true)}
             />
             <Cible id="parametres.nouveautes">
             <Ligne
               icone={<Megaphone size={18} color={colors.primary} />}
-              libelle="Nouveautés"
-              detail={`Version ${APP_VERSION}`}
+              libelle={tr`Nouveautés`}
+              detail={tr`Version ${APP_VERSION}`}
               onPress={() => void ouvrirPageNouveautes()}
             />
             </Cible>
             <Ligne
               icone={<Compass size={18} color={colors.primary} />}
-              libelle="Revoir la visite guidée"
-              detail="Toutes les explications"
+              libelle={tr`Revoir la visite guidée`}
+              detail={tr`Toutes les explications`}
               onPress={revoirVisite}
               dernier
             />
           </Groupe>
         </Cible>
 
-        <Groupe titre="Rappels">
+        <Groupe titre={tr`Rappels`}>
           <View className="flex-row items-center px-4 py-4">
             <View className="w-9 h-9 rounded-xl bg-primary/10 items-center justify-center mr-3">
               <Bell size={18} color={colors.primary} />
             </View>
             <View className="flex-1">
-              <Text className="text-base text-ink">Notifications</Text>
-              <Text className="text-muted text-xs">Loyers (J-3, jour J, J+3), fins de contrat, électricité, sauvegarde</Text>
+              <Text className="text-base text-ink">{tr`Notifications`}</Text>
+              <Text className="text-muted text-xs">{tr`Loyers (J-3, jour J, J+3), fins de contrat, électricité, sauvegarde`}</Text>
             </View>
             <Switch
               value={notifs.donnees}
               onValueChange={basculerNotifications}
               trackColor={{ true: colors.secondary, false: colors.border }}
               thumbColor={colors.white}
-              accessibilityLabel="Activer les notifications"
+              accessibilityLabel={tr`Activer les notifications`}
             />
           </View>
           <View className="px-4 pb-3 -mt-1">
@@ -252,37 +255,51 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
               {!rappels.donnees
                 ? ' '
                 : !rappels.donnees.autorisees
-                  ? 'Notifications non autorisées sur ce téléphone.'
+                  ? tr`Notifications non autorisées sur ce téléphone.`
                   : rappels.donnees.programmes === 0
-                    ? 'Aucun rappel programmé pour le moment.'
-                    : `${rappels.donnees.programmes} rappel(s) programmé(s)${
+                    ? tr`Aucun rappel programmé pour le moment.`
+                    : tr`${rappels.donnees.programmes} rappel(s) programmé(s)${
                         rappels.donnees.prochain
-                          ? ` · prochain le ${rappels.donnees.prochain.date.toLocaleDateString('fr-FR')} à ${rappels.donnees.prochain.date
-                              .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : ${rappels.donnees.prochain.titre}`
+                          ? tr` · prochain le ${rappels.donnees.prochain.date.toLocaleDateString(langueCourante() === 'en' ? 'en-GB' : 'fr-FR')} à ${rappels.donnees.prochain.date
+                              .toLocaleTimeString(langueCourante() === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' })} : ${rappels.donnees.prochain.titre}`
                           : ''
                       }`}
             </Text>
           </View>
           <Ligne
             icone={<BellRing size={18} color={colors.primary} />}
-            libelle="Tester une notification"
-            detail="dans 10 s"
+            libelle={tr`Tester une notification`}
+            detail={tr`dans 10 s`}
             onPress={testerNotification}
             dernier
           />
         </Groupe>
 
-        <Groupe titre="Sécurité">
+        <Groupe titre={tr`Langue`}>
+          <View className="px-4 py-4">
+            <Choix
+              libelle={tr`Langue de l’application`}
+              options={LANGUES}
+              valeur={langueCourante()}
+              onChange={(langue) => void changerLangue(langue)}
+            />
+            <Text className="text-xs text-muted mt-2">
+              {tr`L’application redémarre. Les documents d’un locataire suivent la langue choisie sur sa fiche.`}
+            </Text>
+          </View>
+        </Groupe>
+
+        <Groupe titre={tr`Sécurité`}>
           <View className="flex-row items-center px-4 py-4 border-b border-border">
             <View className="w-9 h-9 rounded-xl bg-primary/10 items-center justify-center mr-3">
               <Fingerprint size={18} color={colors.primary} />
             </View>
             <View className="flex-1">
-              <Text className="text-base text-ink">Empreinte ou visage</Text>
+              <Text className="text-base text-ink">{tr`Empreinte ou visage`}</Text>
               <Text className="text-muted text-xs">
                 {biometrie.donnees.disponible
-                  ? 'Ouvrir Onílé avec ce qui est enregistré sur le téléphone'
-                  : 'Aucune empreinte ni visage enregistrés sur ce téléphone'}
+                  ? tr`Ouvrir Onílé avec ce qui est enregistré sur le téléphone`
+                  : tr`Aucune empreinte ni visage enregistrés sur ce téléphone`}
               </Text>
             </View>
             <Switch
@@ -291,18 +308,18 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
               disabled={!biometrie.donnees.disponible}
               trackColor={{ true: colors.secondary, false: colors.border }}
               thumbColor={colors.white}
-              accessibilityLabel="Déverrouiller avec l’empreinte ou le visage"
+              accessibilityLabel={tr`Déverrouiller avec l’empreinte ou le visage`}
             />
           </View>
-          <Ligne icone={<Shield size={18} color={colors.primary} />} libelle="Modifier le code PIN" onPress={() => setPin(true)} />
-          <Ligne icone={<History size={18} color={colors.primary} />} libelle="Journal des modifications" onPress={() => setJournal(true)} />
-          <Ligne icone={<Lock size={18} color={colors.primary} />} libelle="Verrouiller maintenant" onPress={onVerrouiller} dernier />
+          <Ligne icone={<Shield size={18} color={colors.primary} />} libelle={tr`Modifier le code PIN`} onPress={() => setPin(true)} />
+          <Ligne icone={<History size={18} color={colors.primary} />} libelle={tr`Journal des modifications`} onPress={() => setJournal(true)} />
+          <Ligne icone={<Lock size={18} color={colors.primary} />} libelle={tr`Verrouiller maintenant`} onPress={onVerrouiller} dernier />
         </Groupe>
 
-        <Text className="text-center text-xs text-muted">Onílé v{APP_VERSION} · données stockées et chiffrées sur ce téléphone</Text>
+        <Text className="text-center text-xs text-muted">{tr`Onílé v${APP_VERSION} · données stockées et chiffrées sur ce téléphone`}</Text>
       </ScrollView>
 
-      <Feuille ouverte={profil} onFermer={() => setProfil(false)} titre="Mon profil">
+      <Feuille ouverte={profil} onFermer={() => setProfil(false)} titre={tr`Mon profil`}>
         <FormProfil
           proprietaire={proprietaire}
           onEnregistre={() => {
@@ -311,7 +328,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           }}
         />
       </Feuille>
-      <Feuille ouverte={signature} onFermer={() => setSignature(false)} titre="Ma signature">
+      <Feuille ouverte={signature} onFermer={() => setSignature(false)} titre={tr`Ma signature`}>
         <FormSignature
           actuelle={proprietaire?.signature ?? null}
           nom={proprietaire?.nom ?? ''}
@@ -321,7 +338,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           }}
         />
       </Feuille>
-      <Feuille ouverte={image !== null} onFermer={() => setImage(null)} titre={image === 'cachet' ? 'Cachet' : 'Logo ou photo'}>
+      <Feuille ouverte={image !== null} onFermer={() => setImage(null)} titre={image === 'cachet' ? tr`Cachet` : tr`Logo ou photo`}>
         {image ? (
           <ImageProfilForm
             laquelle={image}
@@ -334,7 +351,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           />
         ) : null}
       </Feuille>
-      <Feuille ouverte={modeles} onFermer={() => setModeles(false)} titre="Modèles de reçu">
+      <Feuille ouverte={modeles} onFermer={() => setModeles(false)} titre={tr`Modèles de reçu`}>
         <ModelesRecusForm
           recu={proprietaire?.modele_recu ?? 'onile'}
           electricite={proprietaire?.modele_electricite ?? 'simple'}
@@ -344,19 +361,19 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
           }}
         />
       </Feuille>
-      <Feuille ouverte={maisons} onFermer={() => setMaisons(false)} titre="Mes maisons">
+      <Feuille ouverte={maisons} onFermer={() => setMaisons(false)} titre={tr`Mes maisons`}>
         <ListeMaisons onChange={() => setMaisons(false)} />
       </Feuille>
-      <Feuille ouverte={avis} onFermer={() => setAvis(false)} titre="Avis et suggestions">
+      <Feuille ouverte={avis} onFermer={() => setAvis(false)} titre={tr`Avis et suggestions`}>
         <AvisForm nom={proprietaire?.nom} telephone={proprietaire?.telephone} onEnvoye={() => setAvis(false)} />
       </Feuille>
-      <Feuille ouverte={livre} onFermer={() => setLivre(false)} titre="Livre de tenue">
+      <Feuille ouverte={livre} onFermer={() => setLivre(false)} titre={tr`Livre de tenue`}>
         <LivreForm />
       </Feuille>
-      <Feuille ouverte={journal} onFermer={() => setJournal(false)} titre="Journal des modifications">
+      <Feuille ouverte={journal} onFermer={() => setJournal(false)} titre={tr`Journal des modifications`}>
         <Journal />
       </Feuille>
-      <Feuille ouverte={pin} onFermer={() => setPin(false)} titre="Changer le code PIN">
+      <Feuille ouverte={pin} onFermer={() => setPin(false)} titre={tr`Changer le code PIN`}>
         <FormPin onTermine={() => setPin(false)} />
       </Feuille>
     </SafeAreaView>
@@ -431,42 +448,42 @@ function FormProfil({ proprietaire, onEnregistre }: { proprietaire: Proprietaire
       });
       onEnregistre();
     } catch (error) {
-      setErreur(messageErreur(error, 'Enregistrement impossible.'));
+      setErreur(messageErreur(error, tr`Enregistrement impossible.`));
       setEnCours(false);
     }
   };
 
   return (
     <>
-      <Text className="text-muted">Ces informations apparaissent sur vos factures et reçus.</Text>
+      <Text className="text-muted">{tr`Ces informations apparaissent sur vos factures et reçus.`}</Text>
       <Choix
-        libelle="Vous êtes"
+        libelle={tr`Vous êtes`}
         options={[
-          { valeur: 'proprietaire', libelle: 'Propriétaire' },
-          { valeur: 'agence', libelle: 'Agence immobilière' },
+          { valeur: 'proprietaire', libelle: tr`Propriétaire` },
+          { valeur: 'agence', libelle: tr`Agence immobilière` },
         ]}
         valeur={type}
         onChange={setType}
       />
-      <Champ libelle={agence ? 'Nom de l’agence' : 'Nom et prénom(s)'} obligatoire value={nom} onChangeText={setNom} />
-      <Champ libelle="Téléphone" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" />
+      <Champ libelle={agence ? tr`Nom de l’agence` : tr`Nom et prénom(s)`} obligatoire value={nom} onChangeText={setNom} />
+      <Champ libelle={tr`Téléphone`} value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" />
       {agence ? (
         <Champ
-          libelle="Autres téléphones"
-          aide="Séparez les numéros par une barre oblique : ils sont imprimés tels quels."
+          libelle={tr`Autres téléphones`}
+          aide={tr`Séparez les numéros par une barre oblique : ils sont imprimés tels quels.`}
           value={autresTelephones}
           onChangeText={setAutresTelephones}
         />
       ) : null}
-      <Champ libelle="Adresse" value={adresse} onChangeText={setAdresse} />
+      <Champ libelle={tr`Adresse`} value={adresse} onChangeText={setAdresse} />
       {agence ? (
         <>
-          <Champ libelle="RCCM" value={rccm} onChangeText={setRccm} autoCapitalize="characters" />
-          <Champ libelle="Numéro IFU" value={ifu} onChangeText={setIfu} keyboardType="number-pad" />
+          <Champ libelle={tr`RCCM`} value={rccm} onChangeText={setRccm} autoCapitalize="characters" />
+          <Champ libelle={tr`Numéro IFU`} value={ifu} onChangeText={setIfu} keyboardType="number-pad" />
         </>
       ) : null}
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }
@@ -481,25 +498,25 @@ function FormPin({ onTermine }: { onTermine: () => void }) {
   const valider = async () => {
     const format = validateNewPin(nouveau);
     if (format) return setErreur(PIN_FORMAT_MESSAGES[format]);
-    if (nouveau !== confirmation) return setErreur('La confirmation ne correspond pas au nouveau code.');
-    if (nouveau === actuel) return setErreur('Le nouveau code doit être différent de l’actuel.');
+    if (nouveau !== confirmation) return setErreur(tr`La confirmation ne correspond pas au nouveau code.`);
+    if (nouveau === actuel) return setErreur(tr`Le nouveau code doit être différent de l’actuel.`);
     setEnCours(true);
     setErreur('');
     try {
       const r = await pinService.changePin(actuel, nouveau);
       if (r.status === 'ok') {
-        informer('Code PIN modifié', 'Utilisez désormais votre nouveau code.');
+        informer(tr`Code PIN modifié`, tr`Utilisez désormais votre nouveau code.`);
         onTermine();
       } else if (r.status === 'locked') {
-        setErreur(`Trop d’essais. Réessayez dans ${formatDelay(r.lockedUntil)}.`);
+        setErreur(tr`Trop d’essais. Réessayez dans ${formatDelay(r.lockedUntil)}.`);
       } else if (r.status === 'wrong') {
         setErreur(
           r.lockedUntil
-            ? `Code actuel incorrect. Saisie bloquée ${formatDelay(r.lockedUntil)}.`
-            : `Code actuel incorrect (${r.remainingBeforeLock} essai(s) avant blocage).`
+            ? tr`Code actuel incorrect. Saisie bloquée ${formatDelay(r.lockedUntil)}.`
+            : tr`Code actuel incorrect (${r.remainingBeforeLock} essai(s) avant blocage).`
         );
       } else {
-        setErreur('Aucun code PIN enregistré.');
+        setErreur(tr`Aucun code PIN enregistré.`);
       }
     } finally {
       setEnCours(false);
@@ -510,19 +527,19 @@ function FormPin({ onTermine }: { onTermine: () => void }) {
   return (
     <>
       <Text className="text-muted">
-        {PIN_MIN_LENGTH} à {PIN_MAX_LENGTH} chiffres, sans suite évidente (1234, 0000…).
+        {tr`${PIN_MIN_LENGTH} à ${PIN_MAX_LENGTH} chiffres, sans suite évidente (1234, 0000…).`}
       </Text>
-      <ChampMotDePasse libelle="Code actuel" value={actuel} onChangeText={(v) => setActuel(chiffres(v))} keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
-      <ChampMotDePasse libelle="Nouveau code" value={nouveau} onChangeText={(v) => setNouveau(chiffres(v))} keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
+      <ChampMotDePasse libelle={tr`Code actuel`} value={actuel} onChangeText={(v) => setActuel(chiffres(v))} keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
+      <ChampMotDePasse libelle={tr`Nouveau code`} value={nouveau} onChangeText={(v) => setNouveau(chiffres(v))} keyboardType="number-pad" maxLength={PIN_MAX_LENGTH} />
       <ChampMotDePasse
-        libelle="Confirmer le nouveau code"
+        libelle={tr`Confirmer le nouveau code`}
         value={confirmation}
         onChangeText={(v) => setConfirmation(chiffres(v))}
         keyboardType="number-pad"
         maxLength={PIN_MAX_LENGTH}
       />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Valider" onPress={valider} chargement={enCours} />
+      <Bouton titre={tr`Valider`} onPress={valider} chargement={enCours} />
     </>
   );
 }
@@ -538,7 +555,7 @@ function FormSignature({ actuelle, nom, onModifiee }: { actuelle: string | null;
       await definirSignature(await getDatabase(), image);
       onModifiee();
     } catch (error) {
-      informer('Enregistrement impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Enregistrement impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
       setEnCours(false);
     }
   };
@@ -548,7 +565,7 @@ function FormSignature({ actuelle, nom, onModifiee }: { actuelle: string | null;
       const image = await importerImage({ largeur: 700, format: 'png' });
       if (image) await enregistrer(image);
     } catch (error) {
-      informer('Import impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Import impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     }
   };
 
@@ -557,8 +574,7 @@ function FormSignature({ actuelle, nom, onModifiee }: { actuelle: string | null;
   return (
     <>
       <Text className="text-muted">
-        Elle est apposée sur vos contrats de bail, reçus et factures. Pour un contrat, vous pouvez aussi signer sur place au moment de la
-        signature.
+        {tr`Elle est apposée sur vos contrats de bail, reçus et factures. Pour un contrat, vous pouvez aussi signer sur place au moment de la signature.`}
       </Text>
       {actuelle ? (
         <View className="bg-white rounded-2xl p-4">
@@ -566,13 +582,13 @@ function FormSignature({ actuelle, nom, onModifiee }: { actuelle: string | null;
         </View>
       ) : (
         <View className="bg-white rounded-2xl border border-dashed border-border p-6 items-center">
-          <Text className="text-muted">Aucune signature enregistrée</Text>
+          <Text className="text-muted">{tr`Aucune signature enregistrée`}</Text>
         </View>
       )}
-      <Bouton titre="Dessiner ma signature" onPress={() => setDessin(true)} />
-      <Bouton titre="Importer une image" variante="secondaire" onPress={importer} chargement={enCours} />
-      <Text className="text-muted text-xs">Image conseillée : signature à l’encre noire sur fond blanc ou transparent (PNG).</Text>
-      {actuelle ? <Bouton titre="Retirer la signature" variante="danger" onPress={() => enregistrer(null)} /> : null}
+      <Bouton titre={tr`Dessiner ma signature`} onPress={() => setDessin(true)} />
+      <Bouton titre={tr`Importer une image`} variante="secondaire" onPress={importer} chargement={enCours} />
+      <Text className="text-muted text-xs">{tr`Image conseillée : signature à l’encre noire sur fond blanc ou transparent (PNG).`}</Text>
+      {actuelle ? <Bouton titre={tr`Retirer la signature`} variante="danger" onPress={() => enregistrer(null)} /> : null}
     </>
   );
 }
@@ -582,8 +598,8 @@ const lireJournal = (db: Parameters<typeof journalDesModifications>[0]) => journ
 /** Corrections et suppressions faites avec le code PIN : date, heure, action et motif. */
 function Journal() {
   const { donnees, chargement } = useRessource(lireJournal, []);
-  if (chargement && !donnees.length) return <Text className="text-muted">Chargement…</Text>;
-  if (!donnees.length) return <Text className="text-muted">Aucune correction ni suppression pour le moment.</Text>;
+  if (chargement && !donnees.length) return <Text className="text-muted">{tr`Chargement…`}</Text>;
+  if (!donnees.length) return <Text className="text-muted">{tr`Aucune correction ni suppression pour le moment.`}</Text>;
   return (
     <>
       {donnees.map((j) => {
@@ -597,11 +613,11 @@ function Journal() {
         return (
           <View key={j.id} className="py-2.5 border-b border-border">
             <Text className="text-ink font-semibold">
-              {j.action === 'suppression' ? 'Suppression' : 'Correction'}
+              {j.action === 'suppression' ? tr`Suppression` : tr`Correction`}
               {nom ? ` · ${nom}` : ''}
             </Text>
             <Text className="text-muted text-xs">{formatDateHeure(j.quand)}</Text>
-            <Text className="text-ink text-sm mt-0.5">Motif : {j.motif}</Text>
+            <Text className="text-ink text-sm mt-0.5">{tr`Motif : ${j.motif}`}</Text>
           </View>
         );
       })}
@@ -623,7 +639,7 @@ function BandeauMiseAJour({ version }: { version: VersionPubliee }) {
       setTermine(true);
     } catch {
       // Dernier recours : le navigateur télécharge le fichier.
-      informer('Téléchargement dans l’application impossible', 'Le navigateur va s’ouvrir pour télécharger la nouvelle version.');
+      informer(tr`Téléchargement dans l’application impossible`, tr`Le navigateur va s’ouvrir pour télécharger la nouvelle version.`);
       void Linking.openURL(version.lien);
     } finally {
       setPart(null);
@@ -637,14 +653,14 @@ function BandeauMiseAJour({ version }: { version: VersionPubliee }) {
         <Download size={20} color={colors.ink} />
         <View className="flex-1 ml-3">
           <Text className="font-bold text-ink">
-            {enCours ? `Téléchargement de la version ${version.version}… ${Math.round(part * 100)} %` : `Nouvelle version ${version.version} disponible`}
+            {enCours ? tr`Téléchargement de la version ${version.version}… ${Math.round(part * 100)} %` : tr`Nouvelle version ${version.version} disponible`}
           </Text>
           <Text className="text-ink/80 text-sm">
             {enCours
-              ? 'Ne quittez pas cet écran : l’installation s’ouvrira à la fin.'
+              ? tr`Ne quittez pas cet écran : l’installation s’ouvrira à la fin.`
               : termine
-                ? 'Touchez « Installer » dans la fenêtre d’Android. Vos données sont conservées. Touchez ici pour relancer.'
-                : (version.notes ?? 'Touchez pour la télécharger et l’installer par-dessus.')}
+                ? tr`Touchez « Installer » dans la fenêtre d’Android. Vos données sont conservées. Touchez ici pour relancer.`
+                : (version.notes ?? tr`Touchez pour la télécharger et l’installer par-dessus.`)}
           </Text>
         </View>
       </View>

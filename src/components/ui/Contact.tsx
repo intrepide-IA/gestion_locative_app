@@ -3,26 +3,30 @@ import { MessageCircle, Phone } from 'lucide-react-native';
 
 import { informer } from './confirmer';
 import { Bouton } from './kit';
-import { lienWhatsApp } from '../../domain/whatsapp';
+import { lienWhatsApp, numeroWhatsApp } from '../../domain/whatsapp';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Appeler le locataire ou lui écrire sur WhatsApp (même si le numéro n'est pas dans les contacts). */
 export function BoutonsContact({ telephone, message = '' }: { telephone: string | null; message?: string }) {
   if (!telephone) return null;
   const lien = lienWhatsApp(telephone, message);
-  const ouvrir = (url: string) => Linking.openURL(url).catch(() => informer('Action impossible', 'Aucune application ne peut ouvrir ce lien.'));
+  // Hors du Bénin, l'indicatif est indispensable pour appeler.
+  const numero = numeroWhatsApp(telephone);
+  const appel = numero && !numero.startsWith('229') ? `+${numero}` : telephone.replace(/[^\d+]/g, '');
+  const ouvrir = (url: string) => Linking.openURL(url).catch(() => informer(tr`Action impossible`, tr`Aucune application ne peut ouvrir ce lien.`));
   return (
     <View className="flex-row gap-2 self-stretch">
       <Bouton
-        titre="Appeler"
+        titre={tr`Appeler`}
         variante="secondaire"
         className="flex-1 py-2.5"
         icone={<Phone size={16} color={colors.primary} />}
-        onPress={() => ouvrir(`tel:${telephone.replace(/[^\d+]/g, '')}`)}
+        onPress={() => ouvrir(`tel:${appel}`)}
       />
       {lien ? (
         <Bouton
-          titre="WhatsApp"
+          titre={tr`WhatsApp`}
           variante="secondaire"
           className="flex-1 py-2.5"
           icone={<MessageCircle size={16} color={colors.primary} />}

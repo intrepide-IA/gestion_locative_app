@@ -6,16 +6,19 @@ import type { SqlDatabase } from '../db/types';
 import { dateEcheance, premierMoisFacture } from '../domain/echeances';
 import { ErreurMetier } from '../domain/erreurs';
 import { formatDate, formatFCFA } from '../domain/format';
+import { formatIndex } from '../domain/compteurs';
 import { getBail, type Bail } from '../repositories/bauxRepository';
 import { colors } from '../theme/colors';
 import { echapper, imageSignature, SYMBOLE } from './gabarits';
 import { MODELE_PAR_DEFAUT, MODELES_INTEGRES, modeleEnHtml, NOM_MODELE_ONILE, type ModeleContrat } from '../domain/modeleContrat';
 import { libelleType, type TypeLogement } from '../repositories/logementRepository';
+import { avecLangue, langueCourante, lireLangue, tr, type Langue } from '../i18n';
 
 export interface DonneesContrat {
   bail: Bail;
   bailleur: { nom: string; adresse: string | null; telephone: string | null; signatureProfil: string | null };
-  locataire: { nom: string; telephone: string | null; pieceIdentite: string | null };
+  /** `langue` : celle du locataire, pour les messages ; celle du contrat est au premier niveau. */
+  locataire: { nom: string; telephone: string | null; pieceIdentite: string | null; langue: Langue };
   logement: string;
   typeLogement: string | null;
   loyer: number;
@@ -32,12 +35,19 @@ export interface DonneesContrat {
   dateFin: string | null;
   /** Modèle personnalisé du propriétaire (Paramètres → Modèle de contrat), sinon le modèle Onílé. */
   modele: string | null;
+  langue?: Langue;
 }
 
 /** « a, b et c » ; null si la liste est vide. */
 function listeFrais(elements: string[]): string | null {
   if (!elements.length) return null;
-  return elements.length === 1 ? elements[0] : `${elements.slice(0, -1).join(', ')} et ${elements[elements.length - 1]}`;
+  return elements.length === 1 ? elements[0] : tr`${elements.slice(0, -1).join(', ')} et ${elements[elements.length - 1]}`;
+}
+
+/** Un contrat déjà signé garde la langue de sa signature ; un modèle rédigé en français reste en français, dates et montants compris. */
+function langueContrat(bail: Bail, modele: string | null, locataire: Langue): Langue {
+  if (modele && /bailleur/i.test(modele.replace(/\{\{.*?\}\}/g, ''))) return 'fr';
+  return bail.signature_bailleur || bail.signature_locataire ? lireLangue(bail.langue) : locataire;
 }
 
 export async function donneesContrat(db: SqlDatabase, contratId: number): Promise<DonneesContrat> {
@@ -57,20 +67,23 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     reference: string;
     type: TypeLogement;
     type_libelle: string | null;
+    langue: string;
   }>(
-    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, l.reference, l.type, l.type_libelle
+    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, t.langue, l.reference, l.type, l.type_libelle
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id WHERE c.id = ?`,
     [contratId]
   );
-  if (!c) throw new ErreurMetier('Contrat introuvable.');
+  if (!c) throw new ErreurMetier(tr`Contrat introuvable.`);
   const p = await db.get<{ nom: string; adresse: string | null; telephone: string | null; signature: string | null }>(
     'SELECT nom, adresse, telephone, signature FROM proprietaire WHERE id = 1'
   );
   const bail = await getBail(db, contratId);
+  const texte = (bail.modele ?? (await lireModeleContrat(db))) || null;
+  const modele = texte === MODELE_PAR_DEFAUT ? null : texte;
   return {
     bail,
     bailleur: { nom: p?.nom ?? '', adresse: p?.adresse ?? null, telephone: p?.telephone ?? null, signatureProfil: p?.signature ?? null },
-    locataire: { nom: c.nom_complet, telephone: c.telephone, pieceIdentite: c.piece_identite },
+    locataire: { nom: c.nom_complet, telephone: c.telephone, pieceIdentite: c.piece_identite, langue: lireLangue(c.langue) },
     logement: c.reference,
     typeLogement: c.type === 'autre' && !c.type_libelle ? null : libelleType(c),
     loyer: c.loyer,
@@ -86,7 +99,8 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     jourEcheance: c.jour_echeance,
     dateDebut: c.date_debut,
     dateFin: c.date_fin,
-    modele: (bail.modele ?? (await lireModeleContrat(db))) || null,
+    modele,
+    langue: langueContrat(bail, modele, lireLangue(c.langue)),
   };
 }
 
@@ -97,7 +111,9 @@ function finDeBail(debut: string, annees: number): string {
 }
 
 /** Informations du contrat pour remplir un modèle personnalisé (clés de VARIABLES_MODELE). */
-export function valeursContrat(d: DonneesContrat): Record<string, string | null> {
+export const valeursContrat = (d: DonneesContrat): Record<string, string | null> => avecLangue(d.langue, () => valeurs(d));
+
+function valeurs(d: DonneesContrat): Record<string, string | null> {
   const b = d.bail;
   const [annee, m] = premierMoisFacture(d.dateDebut).split('-').map(Number);
   const nombre = (n: number | null) => (n === null ? null : String(n));
@@ -111,7 +127,7 @@ export function valeursContrat(d: DonneesContrat): Record<string, string | null>
     locataire_piece: d.locataire.pieceIdentite,
     logement: d.logement,
     adresse_logement: b.adresse_logement,
-    type_logement: d.typeLogement,
+    type_logement: d.typeLogement && tr(d.typeLogement),
     chambres: nombre(b.chambres),
     salon: nombre(b.salon),
     cuisine: nombre(b.cuisine),
@@ -126,11 +142,11 @@ export function valeursContrat(d: DonneesContrat): Record<string, string | null>
     premier_loyer: formatDate(dateEcheance(annee, m, d.jourEcheance, d.dateDebut)),
     mois_impayes: String(b.mois_impayes),
     caution: formatFCFA(d.caution),
-    caution_mois: d.loyer > 0 ? String(Math.round((d.caution / d.loyer) * 10) / 10).replace('.', ',') : null,
+    caution_mois: d.loyer > 0 ? formatIndex(Math.round((d.caution / d.loyer) * 10) / 10) : null,
     caution_electricite: formatFCFA(d.cautionElectricite),
     caution_eau: formatFCFA(d.cautionEau),
-    frais: listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)),
-    caution_frais: listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)),
+    frais: listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${tr(f.libelle).toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)),
+    caution_frais: listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${tr(f.libelle).toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)),
     date_effet: formatDate(d.dateDebut),
     date_fin: formatDate(d.dateFin ?? finDeBail(d.dateDebut, b.duree_annees)),
     preavis_mois: String(b.preavis_mois),
@@ -152,7 +168,7 @@ export async function enregistrerModeleContrat(db: SqlDatabase, texte: string | 
     await db.run('DELETE FROM parametres WHERE cle = ?', [CLE_MODELE]);
     return;
   }
-  if (texte.length > 60000) throw new ErreurMetier('Modèle trop long (60 000 caractères au plus).');
+  if (texte.length > 60000) throw new ErreurMetier(tr`Modèle trop long (60 000 caractères au plus).`);
   await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [CLE_MODELE, texte]);
 }
 
@@ -189,16 +205,16 @@ const memeNom = (a: string, b: string) => a.toLocaleLowerCase('fr') === b.toLoca
 /** Crée un modèle, ou remplace celui nommé `ancien`. Les contrats sans signature suivent le nouveau texte. */
 export async function enregistrerModele(db: SqlDatabase, nom: string, texte: string, ancien: string | null = null): Promise<string> {
   const propre = nom.trim();
-  if (!propre) throw new ErreurMetier('Donnez un nom au modèle.');
-  if (propre.length > 60) throw new ErreurMetier('Nom trop long (60 caractères au plus).');
-  if (!texte.trim()) throw new ErreurMetier('Le modèle est vide.');
-  if (texte.length > 60000) throw new ErreurMetier('Modèle trop long (60 000 caractères au plus).');
+  if (!propre) throw new ErreurMetier(tr`Donnez un nom au modèle.`);
+  if (propre.length > 60) throw new ErreurMetier(tr`Nom trop long (60 caractères au plus).`);
+  if (!texte.trim()) throw new ErreurMetier(tr`Le modèle est vide.`);
+  if (texte.length > 60000) throw new ErreurMetier(tr`Modèle trop long (60 000 caractères au plus).`);
   const { modeles, parDefaut } = await listerModeles(db);
-  if (modeles.some((m) => m.nom !== ancien && memeNom(m.nom, propre))) throw new ErreurMetier('Un modèle porte déjà ce nom.');
+  if (modeles.some((m) => m.nom !== ancien && memeNom(m.nom, propre))) throw new ErreurMetier(tr`Un modèle porte déjà ce nom.`);
   const propres = modeles.filter((m) => !m.integre);
   const precedent = propres.find((m) => m.nom === ancien);
-  if (ancien && !precedent) throw new ErreurMetier('Ce modèle ne peut pas être remplacé.');
-  if (!precedent && propres.length >= MODELES_MAX) throw new ErreurMetier(`${MODELES_MAX} modèles au plus.`);
+  if (ancien && !precedent) throw new ErreurMetier(tr`Ce modèle ne peut pas être remplacé.`);
+  if (!precedent && propres.length >= MODELES_MAX) throw new ErreurMetier(tr`${MODELES_MAX} modèles au plus.`);
   await db.transaction(async (tx) => {
     await ecrireModelesPropres(tx, precedent ? propres.map((m) => (m === precedent ? { nom: propre, texte } : m)) : [...propres, { nom: propre, texte }]);
     if (!precedent) return;
@@ -219,96 +235,92 @@ export async function supprimerModele(db: SqlDatabase, nom: string): Promise<voi
 
 const vide = '<span class="vide">………………</span>';
 const v = (valeur: string | number | null | undefined) => (valeur === null || valeur === undefined || valeur === '' ? vide : `<b>${echapper(valeur)}</b>`);
-const mois = (n: number) => `${n} mois`;
+const mois = (n: number) => (n === 1 ? tr`1 mois` : tr`${n} mois`);
 
 /** `annexe` : fragment HTML ajouté sur une nouvelle page (fiche d'état des lieux). */
-export function htmlContrat(d: DonneesContrat, annexe = ''): string {
+export const htmlContrat = (d: DonneesContrat, annexe = ''): string => avecLangue(d.langue, () => rediger(d, annexe));
+
+function rediger(d: DonneesContrat, annexe: string): string {
   const b = d.bail;
   const [annee, m] = premierMoisFacture(d.dateDebut).split('-').map(Number);
   const premierLoyer = dateEcheance(annee, m, d.jourEcheance, d.dateDebut);
   const moisCaution = d.loyer > 0 ? Math.round((d.caution / d.loyer) * 10) / 10 : 0;
   const signatureBailleur = b.signature_bailleur;
   const piece = b.photo_piece && /^data:image\/(png|jpeg);/.test(b.photo_piece) ? b.photo_piece : null;
-  const corpsParDefaut = `<h1>CONTRAT DE BAIL D’HABITATION</h1>
+  const corpsParDefaut = `<h1>${tr`CONTRAT DE BAIL D’HABITATION`}</h1>
 
-<h2>Identification des parties</h2>
+<h2>${tr`Identification des parties`}</h2>
 <div class="parties">
-  <div class="partie"><h3>Le Bailleur</h3>
-    <p>Nom et prénom : ${v(d.bailleur.nom)}</p><p>Adresse : ${v(d.bailleur.adresse)}</p><p>Téléphone : ${v(d.bailleur.telephone)}</p></div>
-  <div class="partie"><h3>Le Locataire</h3>
-    <p>Nom et prénom : ${v(d.locataire.nom)}</p><p>Adresse : ${v(b.locataire_adresse)}</p><p>Téléphone : ${v(d.locataire.telephone)}</p>
-    ${d.locataire.pieceIdentite ? `<p>Pièce d’identité : ${v(d.locataire.pieceIdentite)}</p>` : ''}</div>
+  <div class="partie"><h3>${tr`Le Bailleur`}</h3>
+    <p>${tr`Nom et prénom : ${v(d.bailleur.nom)}`}</p><p>${tr`Adresse : ${v(d.bailleur.adresse)}`}</p><p>${tr`Téléphone : ${v(d.bailleur.telephone)}`}</p></div>
+  <div class="partie"><h3>${tr`Le Locataire`}</h3>
+    <p>${tr`Nom et prénom : ${v(d.locataire.nom)}`}</p><p>${tr`Adresse : ${v(b.locataire_adresse)}`}</p><p>${tr`Téléphone : ${v(d.locataire.telephone)}`}</p>
+    ${d.locataire.pieceIdentite ? `<p>${tr`Pièce d’identité : ${v(d.locataire.pieceIdentite)}`}</p>` : ''}</div>
 </div>
 
-<h2>Article 1 : Objet du contrat</h2>
-<p>Le bailleur donne en location au locataire un logement à usage d’habitation situé à :</p>
-<p>Adresse du logement : ${v(b.adresse_logement)} — logement ${v(d.logement)}</p>
-<p>Description du logement : nombre de chambres : ${v(b.chambres)} · salon : ${v(b.salon)} · cuisine : ${v(b.cuisine)} · salle de bain : ${v(
-    b.salle_de_bain
-  )}${b.autres ? ` · autres : ${v(b.autres)}` : ''}</p>
+<h2>${tr`Article 1 : Objet du contrat`}</h2>
+<p>${tr`Le bailleur donne en location au locataire un logement à usage d’habitation situé à :`}</p>
+<p>${tr`Adresse du logement : ${v(b.adresse_logement)} — logement ${v(d.logement)}`}</p>
+<p>${tr`Description du logement : nombre de chambres : ${v(b.chambres)} · salon : ${v(b.salon)} · cuisine : ${v(b.cuisine)} · salle de bain : ${v(b.salle_de_bain)}`}${b.autres ? tr` · autres : ${v(b.autres)}` : ''}</p>
 
-<h2>Article 2 : Durée du bail</h2>
-<p>Le présent bail est conclu pour une durée de : ${v(b.duree_annees)} année(s). Il peut être renouvelé par accord entre les parties.</p>
+<h2>${tr`Article 2 : Durée du bail`}</h2>
+<p>${tr`Le présent bail est conclu pour une durée de : ${v(b.duree_annees)} année(s). Il peut être renouvelé par accord entre les parties.`}</p>
 
-<h2>Article 3 : Loyer</h2>
-<p>Le loyer mensuel est fixé à : ${v(formatFCFA(d.loyer))}${d.toilettes > 0 ? `, auquel s’ajoute une contribution aux toilettes de ${v(formatFCFA(d.toilettes))}` : ''}.</p>
+<h2>${tr`Article 3 : Loyer`}</h2>
+<p>${tr`Le loyer mensuel est fixé à : ${v(formatFCFA(d.loyer))}`}${d.toilettes > 0 ? tr`, auquel s’ajoute une contribution aux toilettes de ${v(formatFCFA(d.toilettes))}` : ''}.</p>
 ${
   d.frais.some((f) => f.montant > 0)
-    ? `<p>S’ajoutent chaque mois au loyer les frais suivants : ${v(listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)))}.</p>`
+    ? `<p>${tr`S’ajoutent chaque mois au loyer les frais suivants : ${v(listeFrais(d.frais.filter((f) => f.montant > 0).map((f) => `${tr(f.libelle).toLocaleLowerCase('fr')} ${formatFCFA(f.montant)}`)))}.`}</p>`
     : ''
 }
-<p>Le paiement doit être effectué le ${v(d.jourEcheance)} de chaque mois, le premier loyer étant dû le ${v(formatDate(premierLoyer))}.</p>
+<p>${tr`Le paiement doit être effectué le ${v(d.jourEcheance)} de chaque mois, le premier loyer étant dû le ${v(formatDate(premierLoyer))}.`}</p>
 
-<h2>Article 4 : Défaut de paiement du loyer</h2>
-<p>Le non‑paiement de ${v(mois(b.mois_impayes))} de loyer constitue un motif de résiliation du présent contrat. Dans ce cas, le propriétaire peut
-demander la résiliation pure et simple du bail. Le locataire devra libérer le logement après notification conformément aux dispositions légales.</p>
+<h2>${tr`Article 4 : Défaut de paiement du loyer`}</h2>
+<p>${tr`Le non‑paiement de ${v(mois(b.mois_impayes))} de loyer constitue un motif de résiliation du présent contrat. Dans ce cas, le propriétaire peut demander la résiliation pure et simple du bail. Le locataire devra libérer le logement après notification conformément aux dispositions légales.`}</p>
 
-<h2>Article 5 : Charges</h2>
-<p>Les frais de consommation d’eau, d’électricité et les charges courantes d’entretien sont à la charge du locataire.</p>
-${d.prixM3 ? `<p>L’eau est relevée au compteur et payée d’avance au prix de ${v(formatFCFA(d.prixM3))} le m³, comme l’électricité.</p>` : ''}
+<h2>${tr`Article 5 : Charges`}</h2>
+<p>${tr`Les frais de consommation d’eau, d’électricité et les charges courantes d’entretien sont à la charge du locataire.`}</p>
+${d.prixM3 ? `<p>${tr`L’eau est relevée au compteur et payée d’avance au prix de ${v(formatFCFA(d.prixM3))} le m³, comme l’électricité.`}</p>` : ''}
 
-<h2>Article 6 : Caution</h2>
-<p>Le locataire verse une caution de : ${v(formatFCFA(d.caution))}${moisCaution > 0 ? ` (soit ${String(moisCaution).replace('.', ',')} mois de loyer)` : ''}.</p>
+<h2>${tr`Article 6 : Caution`}</h2>
+<p>${tr`Le locataire verse une caution de : ${v(formatFCFA(d.caution))}`}${moisCaution > 0 ? tr` (soit ${formatIndex(moisCaution)} mois de loyer)` : ''}.</p>
 ${
   d.cautionElectricite || d.cautionEau
-    ? `<p>Il verse en outre${d.cautionElectricite ? ` une caution pour l’électricité de ${v(formatFCFA(d.cautionElectricite))}` : ''}${
-        d.cautionElectricite && d.cautionEau ? ' et' : ''
-      }${d.cautionEau ? ` une caution pour l’eau de ${v(formatFCFA(d.cautionEau))}` : ''}, qui garantissent le paiement de ces consommations.</p>`
+    ? `<p>${tr`Il verse en outre ${listeFrais([
+        ...(d.cautionElectricite ? [tr`une caution pour l’électricité de ${v(formatFCFA(d.cautionElectricite))}`] : []),
+        ...(d.cautionEau ? [tr`une caution pour l’eau de ${v(formatFCFA(d.cautionEau))}`] : []),
+      ])}, qui garantissent le paiement de ces consommations.`}</p>`
     : ''
 }
 ${
   d.frais.some((f) => f.caution > 0)
-    ? `<p>Il verse également une caution sur les frais suivants : ${v(listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${f.libelle.toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)))}.</p>`
+    ? `<p>${tr`Il verse également une caution sur les frais suivants : ${v(listeFrais(d.frais.filter((f) => f.caution > 0).map((f) => `${tr(f.libelle).toLocaleLowerCase('fr')} ${formatFCFA(f.caution)}`)))}.`}</p>`
     : ''
 }
-<p>Conformément à la réglementation en vigueur au Bénin, la caution ne peut excéder trois mois de loyer. Elle sera restituée à la fin du bail
-après vérification de l’état du logement.</p>
+<p>${tr`Conformément à la réglementation en vigueur au Bénin, la caution ne peut excéder trois mois de loyer. Elle sera restituée à la fin du bail après vérification de l’état du logement.`}</p>
 
-<h2>Article 7 : Résiliation du bail et préavis</h2>
-<p>Le présent bail prend effet à compter du : ${v(formatDate(d.dateDebut))}.</p>
-<p>Il ne peut être résilié par l’une ou l’autre des parties qu’après un préavis de ${v(mois(b.preavis_mois))} notifié à l’autre partie.
-En cas de non‑respect des obligations du locataire ou de non‑paiement du loyer, le propriétaire peut mettre fin au contrat conformément à la loi.</p>
+<h2>${tr`Article 7 : Résiliation du bail et préavis`}</h2>
+<p>${tr`Le présent bail prend effet à compter du : ${v(formatDate(d.dateDebut))}.`}</p>
+<p>${tr`Il ne peut être résilié par l’une ou l’autre des parties qu’après un préavis de ${v(mois(b.preavis_mois))} notifié à l’autre partie. En cas de non‑respect des obligations du locataire ou de non‑paiement du loyer, le propriétaire peut mettre fin au contrat conformément à la loi.`}</p>
 
-<h2>Article 8 : Obligations du locataire</h2>
-<ul><li>Payer régulièrement le loyer.</li><li>Utiliser le logement en bon père de famille.</li><li>Répondre des dégradations causées.</li>
-<li>Ne pas modifier les lieux sans l’accord du propriétaire.</li></ul>
+<h2>${tr`Article 8 : Obligations du locataire`}</h2>
+<ul><li>${tr`Payer régulièrement le loyer.`}</li><li>${tr`Utiliser le logement en bon père de famille.`}</li><li>${tr`Répondre des dégradations causées.`}</li>
+<li>${tr`Ne pas modifier les lieux sans l’accord du propriétaire.`}</li></ul>
 
-<h2>Article 9 : Obligations du bailleur</h2>
-<ul><li>Mettre le logement à disposition du locataire.</li><li>Garantir une jouissance paisible du logement.</li>
-<li>Effectuer les grosses réparations nécessaires.</li></ul>
+<h2>${tr`Article 9 : Obligations du bailleur`}</h2>
+<ul><li>${tr`Mettre le logement à disposition du locataire.`}</li><li>${tr`Garantir une jouissance paisible du logement.`}</li>
+<li>${tr`Effectuer les grosses réparations nécessaires.`}</li></ul>
 
-<h2>Article 10 : État des lieux</h2>
-<p>Le locataire reconnaît avoir visité le logement et l’accepter dans l’état où il se trouve. Un état des lieux pourra être établi lors de
-l’entrée et de la sortie.</p>
+<h2>${tr`Article 10 : État des lieux`}</h2>
+<p>${tr`Le locataire reconnaît avoir visité le logement et l’accepter dans l’état où il se trouve. Un état des lieux pourra être établi lors de l’entrée et de la sortie.`}</p>
 
-<h2>Article 11 : Activités interdites</h2>
-<p>Le logement est exclusivement destiné à un usage d’habitation. Toute activité commerciale ou illégale est interdite sans autorisation
-écrite du propriétaire.</p>
+<h2>${tr`Article 11 : Activités interdites`}</h2>
+<p>${tr`Le logement est exclusivement destiné à un usage d’habitation. Toute activité commerciale ou illégale est interdite sans autorisation écrite du propriétaire.`}</p>
 
-<h2>Article 12 : Signatures</h2>
-<p>Fait à : ${v(b.fait_a)} &nbsp; Le : ${v(b.signe_le ? formatDate(b.signe_le) : null)}, en deux exemplaires, un pour chaque partie.</p>`;
+<h2>${tr`Article 12 : Signatures`}</h2>
+<p>${tr`Fait à : ${v(b.fait_a)} &nbsp; Le : ${v(b.signe_le ? formatDate(b.signe_le) : null)}, en deux exemplaires, un pour chaque partie.`}</p>`;
 
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Contrat de bail — ${echapper(d.locataire.nom)}</title>
+  return `<!doctype html><html lang="${langueCourante()}"><head><meta charset="utf-8"><title>${tr`Contrat de bail — ${echapper(d.locataire.nom)}`}</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: 'Times New Roman', Georgia, serif; color: #111; margin: 0; padding: 34px 40px; font-size: 13px; line-height: 1.5; }
@@ -328,21 +340,21 @@ l’entrée et de la sortie.</p>
   .annexe img { max-width: 100%; max-height: 520px; border: 1px solid ${colors.border}; border-radius: 8px; }
   .pied { margin-top: 26px; font-family: Arial, sans-serif; font-size: 10px; color: ${colors.muted}; text-align: center; }
 </style></head><body>
-<div class="entete">${SYMBOLE.replace(/width="44" height="44"/, 'width="22" height="22"')} Établi avec Onílé</div>
+<div class="entete">${SYMBOLE.replace(/width="44" height="44"/, 'width="22" height="22"')} ${tr`Établi avec Onílé`}</div>
 ${d.modele ? modeleEnHtml(d.modele, valeursContrat(d)) : corpsParDefaut}
 <div class="signatures">
-  <div class="signature">Le Bailleur<div class="cadre">${imageSignature(signatureBailleur, 76)}</div>${echapper(d.bailleur.nom)}</div>
-  <div class="signature">Le Locataire<div class="cadre">${imageSignature(b.signature_locataire, 76)}</div>${echapper(d.locataire.nom)}</div>
+  <div class="signature">${tr`Le Bailleur`}<div class="cadre">${imageSignature(signatureBailleur, 76)}</div>${echapper(d.bailleur.nom)}</div>
+  <div class="signature">${tr`Le Locataire`}<div class="cadre">${imageSignature(b.signature_locataire, 76)}</div>${echapper(d.locataire.nom)}</div>
 </div>
 ${
   piece
-    ? `<div class="annexe"><h2>Annexe : pièce d’identité du locataire</h2><p>${echapper(d.locataire.nom)}${
+    ? `<div class="annexe"><h2>${tr`Annexe : pièce d’identité du locataire`}</h2><p>${echapper(d.locataire.nom)}${
         d.locataire.pieceIdentite ? ` — ${echapper(d.locataire.pieceIdentite)}` : ''
-      }</p><img src="${echapper(piece)}" alt="Pièce d’identité"></div>`
+      }</p><img src="${echapper(piece)}" alt="${tr`Pièce d’identité`}"></div>`
     : ''
 }
 ${annexe ? `<div class="annexe">${annexe}</div>` : ''}
-<div class="pied">Contrat établi avec Onílé — Gérer aujourd’hui, habiter demain.</div>
+<div class="pied">${tr`Contrat établi avec Onílé — Gérer aujourd’hui, habiter demain.`}</div>
 </body></html>`;
 }
 
@@ -362,9 +374,9 @@ export function htmlApercuModele(texte: string): string {
     salon: '1',
     cuisine: '0',
     salle_de_bain: '1',
-    autres: 'Douche interne',
+    autres: tr`Douche interne`,
     duree_annees: '1',
-    type_logement: 'Boutique',
+    type_logement: tr`Boutique`,
     loyer: '25 000 FCFA',
     duree_mois: '12',
     loyer_trimestre: '75 000 FCFA',
@@ -384,7 +396,7 @@ export function htmlApercuModele(texte: string): string {
     fait_a: 'Cotonou',
     date_signature: '15 oct. 2026',
   };
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Aperçu du modèle de contrat</title>
+  return `<!doctype html><html lang="${langueCourante()}"><head><meta charset="utf-8"><title>${tr`Aperçu du modèle de contrat`}</title>
 <style>
   body { font-family: 'Times New Roman', Georgia, serif; color: #111; margin: 0; padding: 34px 40px; font-size: 13px; line-height: 1.5; }
   h1 { text-align: center; font-size: 22px; text-decoration: underline; margin: 4px 0 18px; }
@@ -394,7 +406,7 @@ export function htmlApercuModele(texte: string): string {
   .vide { color: #999; }
   .note { font-family: Arial, sans-serif; font-size: 11px; color: ${colors.muted}; border: 1px dashed ${colors.border}; padding: 8px 10px; border-radius: 8px; margin-bottom: 16px; }
 </style></head><body>
-<p class="note">Aperçu avec des informations d’exemple. Les signatures et la pièce d’identité sont ajoutées automatiquement à la fin du contrat.</p>
+<p class="note">${tr`Aperçu avec des informations d’exemple. Les signatures et la pièce d’identité sont ajoutées automatiquement à la fin du contrat.`}</p>
 ${modeleEnHtml(texte, exemple)}
 </body></html>`;
 }

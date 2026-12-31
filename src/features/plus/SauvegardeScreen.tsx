@@ -22,15 +22,16 @@ import {
   type EtapeRestauration,
 } from '../../services/sauvegarde';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 const lireDerniere = () => derniereSauvegarde();
 
 const LIBELLES: Record<EtapeRestauration, string> = {
-  dechiffrement: 'Vérification du mot de passe et déchiffrement',
-  extraction: 'Extraction des données',
-  verification: 'Contrôle du contenu de la sauvegarde',
-  remplacement: 'Remplacement des données du téléphone',
-  rappels: 'Mise à jour des rappels',
+  dechiffrement: tr`Vérification du mot de passe et déchiffrement`,
+  extraction: tr`Extraction des données`,
+  verification: tr`Contrôle du contenu de la sauvegarde`,
+  remplacement: tr`Remplacement des données du téléphone`,
+  rappels: tr`Mise à jour des rappels`,
 };
 const OUVERTURE: EtapeRestauration[] = ['dechiffrement', 'extraction', 'verification'];
 const APPLICATION: EtapeRestauration[] = ['remplacement', 'rappels'];
@@ -55,7 +56,7 @@ function Progression({ etapes, actuelle }: { etapes: EtapeRestauration[]; actuel
           </Text>
         </View>
       ))}
-      <Text className="text-xs text-muted">Patientez, ne quittez pas l’application.</Text>
+      <Text className="text-xs text-muted">{tr`Patientez, ne quittez pas l’application.`}</Text>
     </View>
   );
 }
@@ -67,8 +68,8 @@ export function SauvegardeScreen({ onRetour }: { onRetour: () => void }) {
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
       <EnTete
-        titre="Sauvegarde"
-        sousTitre={derniere.donnees ? `Dernière sauvegarde : ${formatDate(derniere.donnees)}` : 'Aucune sauvegarde réalisée'}
+        titre={tr`Sauvegarde`}
+        sousTitre={derniere.donnees ? tr`Dernière sauvegarde : ${formatDate(derniere.donnees)}` : tr`Aucune sauvegarde réalisée`}
       />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Export onExporte={derniere.rafraichir} />
@@ -86,8 +87,8 @@ function Export({ onExporte }: { onExporte: () => void }) {
   const [enCours, setEnCours] = useState(false);
 
   const exporter = async () => {
-    if (mdp.length < LONGUEUR_MIN_MOT_DE_PASSE) return setErreur(`Au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
-    if (mdp !== confirmation) return setErreur('Les deux mots de passe sont différents.');
+    if (mdp.length < LONGUEUR_MIN_MOT_DE_PASSE) return setErreur(tr`Au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
+    if (mdp !== confirmation) return setErreur(tr`Les deux mots de passe sont différents.`);
     setErreur('');
     setEnCours(true);
     try {
@@ -96,7 +97,7 @@ function Export({ onExporte }: { onExporte: () => void }) {
       setConfirmation('');
       onExporte();
     } catch (error) {
-      setErreur(messageErreur(error, error instanceof Error ? error.message : 'Export impossible.'));
+      setErreur(messageErreur(error, error instanceof Error ? error.message : tr`Export impossible.`));
     } finally {
       setEnCours(false);
     }
@@ -106,17 +107,16 @@ function Export({ onExporte }: { onExporte: () => void }) {
     <Carte className="gap-3">
       <View className="flex-row items-center gap-2">
         <Download size={20} color={colors.primary} />
-        <Text className="text-lg font-semibold text-ink">Exporter une sauvegarde</Text>
+        <Text className="text-lg font-semibold text-ink">{tr`Exporter une sauvegarde`}</Text>
       </View>
       <Text className="text-muted">
-        Toutes vos données dans un fichier chiffré. Envoyez-le hors du téléphone (WhatsApp à vous-même, Google Drive, e-mail) : si le
-        téléphone est perdu ou l’application désinstallée, c’est la seule façon de tout récupérer.
+        {tr`Toutes vos données dans un fichier chiffré. Envoyez-le hors du téléphone (WhatsApp à vous-même, Google Drive, e-mail) : si le téléphone est perdu ou l’application désinstallée, c’est la seule façon de tout récupérer.`}
       </Text>
-      <ChampMotDePasse libelle="Mot de passe de la sauvegarde" value={mdp} onChangeText={setMdp} autoCapitalize="none" />
-      <ChampMotDePasse libelle="Confirmer le mot de passe" value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
-      <Text className="text-xs text-muted">Notez ce mot de passe : sans lui, la sauvegarde ne peut pas être ouverte.</Text>
+      <ChampMotDePasse libelle={tr`Mot de passe de la sauvegarde`} value={mdp} onChangeText={setMdp} autoCapitalize="none" />
+      <ChampMotDePasse libelle={tr`Confirmer le mot de passe`} value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
+      <Text className="text-xs text-muted">{tr`Notez ce mot de passe : sans lui, la sauvegarde ne peut pas être ouverte.`}</Text>
       {erreur ? <Text className="text-danger">{erreur}</Text> : null}
-      <Bouton titre="Créer et partager la sauvegarde" onPress={exporter} chargement={enCours} />
+      <Bouton titre={tr`Créer et partager la sauvegarde`} onPress={exporter} chargement={enCours} />
     </Carte>
   );
 }
@@ -142,7 +142,7 @@ function Restauration() {
     try {
       await travail();
     } catch (error) {
-      setErreur(messageErreur(error, error instanceof Error ? error.message : 'Opération impossible.'));
+      setErreur(messageErreur(error, error instanceof Error ? error.message : tr`Opération impossible.`));
     } finally {
       setEnCours(false);
       setProgression(null);
@@ -165,14 +165,14 @@ function Restauration() {
   const confirmerRestauration = () =>
     etape(async () => {
       const ok = await confirmer(
-        'Remplacer toutes les données ?',
-        'Les données actuelles de ce téléphone seront remplacées par celles de la sauvegarde. Si vous n’êtes pas sûr, exportez d’abord une sauvegarde des données actuelles.',
-        'Restaurer',
+        tr`Remplacer toutes les données ?`,
+        tr`Les données actuelles de ce téléphone seront remplacées par celles de la sauvegarde. Si vous n’êtes pas sûr, exportez d’abord une sauvegarde des données actuelles.`,
+        tr`Restaurer`,
         true
       );
       if (!ok) return;
       const r = await restaurer(preparee!.contenu, suivre(APPLICATION));
-      informer('Restauration terminée', `${r.logements} logement(s), ${r.locataires} locataire(s) et ${r.paiements} paiement(s) restaurés.`);
+      informer(tr`Restauration terminée`, tr`${r.logements} logement(s), ${r.locataires} locataire(s) et ${r.paiements} paiement(s) restaurés.`);
       recommencer();
     });
 
@@ -180,36 +180,36 @@ function Restauration() {
     <Carte className="gap-3">
       <View className="flex-row items-center gap-2">
         <Upload size={20} color={colors.primary} />
-        <Text className="text-lg font-semibold text-ink">Restaurer une sauvegarde</Text>
+        <Text className="text-lg font-semibold text-ink">{tr`Restaurer une sauvegarde`}</Text>
       </View>
       {!fichier ? (
         <>
-          <Text className="text-muted">Le fichier est vérifié avant toute modification. En cas de problème, vos données actuelles restent intactes.</Text>
-          <Bouton titre="Choisir le fichier de sauvegarde" variante="secondaire" onPress={choisir} chargement={enCours} />
+          <Text className="text-muted">{tr`Le fichier est vérifié avant toute modification. En cas de problème, vos données actuelles restent intactes.`}</Text>
+          <Bouton titre={tr`Choisir le fichier de sauvegarde`} variante="secondaire" onPress={choisir} chargement={enCours} />
         </>
       ) : (
         <>
-          <LigneInfo libelle="Fichier" valeur={fichier.nom} />
+          <LigneInfo libelle={tr`Fichier`} valeur={fichier.nom} />
           {fichier.chiffree && !preparee && !progression ? (
             <>
-              <ChampMotDePasse libelle="Mot de passe de la sauvegarde" value={mdp} onChangeText={setMdp} autoCapitalize="none" />
-              <Bouton titre="Ouvrir la sauvegarde" onPress={ouvrir} chargement={enCours} />
+              <ChampMotDePasse libelle={tr`Mot de passe de la sauvegarde`} value={mdp} onChangeText={setMdp} autoCapitalize="none" />
+              <Bouton titre={tr`Ouvrir la sauvegarde`} onPress={ouvrir} chargement={enCours} />
             </>
           ) : null}
           {progression ? <Progression etapes={progression.etapes} actuelle={progression.actuelle} /> : null}
           {preparee && !progression ? (
             <>
-              <LigneInfo libelle="Créée le" valeur={formatDate(preparee.resume.exportee_le)} />
-              {preparee.resume.proprietaire ? <LigneInfo libelle="Propriétaire" valeur={preparee.resume.proprietaire} /> : null}
-              <LigneInfo libelle="Logements" valeur={String(preparee.resume.logements)} />
-              <LigneInfo libelle="Locataires" valeur={String(preparee.resume.locataires)} />
-              <LigneInfo libelle="Paiements" valeur={String(preparee.resume.paiements)} />
-              <LigneInfo libelle="Factures" valeur={String(preparee.resume.factures)} />
-              <LigneInfo libelle="Opérations financières" valeur={String(preparee.resume.mouvements)} />
-              <Bouton titre="Restaurer ces données" variante="danger" onPress={confirmerRestauration} chargement={enCours} />
+              <LigneInfo libelle={tr`Créée le`} valeur={formatDate(preparee.resume.exportee_le)} />
+              {preparee.resume.proprietaire ? <LigneInfo libelle={tr`Propriétaire`} valeur={preparee.resume.proprietaire} /> : null}
+              <LigneInfo libelle={tr`Logements`} valeur={String(preparee.resume.logements)} />
+              <LigneInfo libelle={tr`Locataires`} valeur={String(preparee.resume.locataires)} />
+              <LigneInfo libelle={tr`Paiements`} valeur={String(preparee.resume.paiements)} />
+              <LigneInfo libelle={tr`Factures`} valeur={String(preparee.resume.factures)} />
+              <LigneInfo libelle={tr`Opérations financières`} valeur={String(preparee.resume.mouvements)} />
+              <Bouton titre={tr`Restaurer ces données`} variante="danger" onPress={confirmerRestauration} chargement={enCours} />
             </>
           ) : null}
-          <Bouton titre="Choisir un autre fichier" variante="discret" onPress={recommencer} />
+          <Bouton titre={tr`Choisir un autre fichier`} variante="discret" onPress={recommencer} />
         </>
       )}
       {erreur ? <Text className="text-danger">{erreur}</Text> : null}
@@ -225,9 +225,9 @@ function Reinitialisation() {
   const lancer = async () => {
     setErreur('');
     const premier = await confirmer(
-      'Effacer toutes les données ?',
-      'Logements, locataires, loyers, factures, électricité et finances seront supprimés. Votre profil et votre code PIN sont conservés.',
-      'Continuer',
+      tr`Effacer toutes les données ?`,
+      tr`Logements, locataires, loyers, factures, électricité et finances seront supprimés. Votre profil et votre code PIN sont conservés.`,
+      tr`Continuer`,
       true
     );
     if (!premier) return;
@@ -235,14 +235,14 @@ function Reinitialisation() {
     try {
       const verif = await pinService.verify(pin);
       if (verif.status !== 'ok') {
-        setErreur(verif.status === 'locked' ? 'Trop d’essais : saisie du PIN bloquée.' : 'Code PIN incorrect.');
+        setErreur(verif.status === 'locked' ? tr`Trop d’essais : saisie du PIN bloquée.` : tr`Code PIN incorrect.`);
         return;
       }
-      const second = await confirmer('Dernière confirmation', 'Cette action est définitive. Avez-vous exporté une sauvegarde ?', 'Tout effacer', true);
+      const second = await confirmer(tr`Dernière confirmation`, tr`Cette action est définitive. Avez-vous exporté une sauvegarde ?`, tr`Tout effacer`, true);
       if (!second) return;
       await reinitialiser();
       setPin('');
-      informer('Données effacées', 'L’application est vide. Vous pouvez restaurer une sauvegarde ou recommencer la saisie.');
+      informer(tr`Données effacées`, tr`L’application est vide. Vous pouvez restaurer une sauvegarde ou recommencer la saisie.`);
     } catch (error) {
       setErreur(messageErreur(error));
     } finally {
@@ -254,12 +254,12 @@ function Reinitialisation() {
     <Carte className="gap-3 border-danger/40">
       <View className="flex-row items-center gap-2">
         <ShieldAlert size={20} color={colors.danger} />
-        <Text className="text-lg font-semibold text-danger">Réinitialiser</Text>
+        <Text className="text-lg font-semibold text-danger">{tr`Réinitialiser`}</Text>
       </View>
-      <Text className="text-muted">Efface toutes les données de gestion. À utiliser seulement pour repartir de zéro.</Text>
-      <ChampMotDePasse libelle="Votre code PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} />
+      <Text className="text-muted">{tr`Efface toutes les données de gestion. À utiliser seulement pour repartir de zéro.`}</Text>
+      <ChampMotDePasse libelle={tr`Votre code PIN`} value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} />
       {erreur ? <Text className="text-danger">{erreur}</Text> : null}
-      <Bouton titre="Effacer toutes les données" variante="danger" onPress={lancer} chargement={enCours} desactive={pin.length < 4} />
+      <Bouton titre={tr`Effacer toutes les données`} variante="danger" onPress={lancer} chargement={enCours} desactive={pin.length < 4} />
     </Carte>
   );
 }

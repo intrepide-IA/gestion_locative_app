@@ -4,6 +4,7 @@
  */
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, texteOuNull } from '../domain/erreurs';
+import { tr } from '../i18n';
 
 export type TypeEtat = 'entree' | 'sortie';
 export type Note = 'bon' | 'moyen' | 'mauvais';
@@ -75,7 +76,7 @@ export async function getEtatDesLieux(db: SqlDatabase, contratId: number, type: 
   );
   if (ligne) return { ...ligne, enregistre: true, elements: lireElements(ligne.elements) };
   const contrat = await db.get<{ date_debut: string }>('SELECT date_debut FROM contrats WHERE id = ?', [contratId]);
-  if (!contrat) throw new ErreurMetier('Contrat introuvable.');
+  if (!contrat) throw new ErreurMetier(tr`Contrat introuvable.`);
   return {
     contrat_id: contratId,
     type,
@@ -97,11 +98,11 @@ export async function enregistrerEtatDesLieux(
   saisie: { date_etat: string; elements: LigneEtat[]; observations: string | null },
   maintenant = new Date().toISOString()
 ): Promise<void> {
-  exigerDate(saisie.date_etat, 'Date de l’état des lieux');
+  exigerDate(saisie.date_etat, tr`Date de l’état des lieux`);
   const elements = saisie.elements
     .map((l) => ({ element: l.element.trim(), etat: estNote(l.etat) ? l.etat : null }))
     .filter((l) => l.element.length > 0);
-  if (!elements.some((l) => l.etat !== null)) throw new ErreurMetier('Notez au moins un élément.');
+  if (!elements.some((l) => l.etat !== null)) throw new ErreurMetier(tr`Notez au moins un élément.`);
   await db.run(
     `INSERT INTO etats_des_lieux (contrat_id, type, date_etat, elements, observations, cree_le) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (contrat_id, type) DO UPDATE SET date_etat = excluded.date_etat, elements = excluded.elements,
@@ -119,9 +120,9 @@ export async function signerEtatDesLieux(
   image: string,
   jour: string
 ): Promise<void> {
-  if (!/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new ErreurMetier('Signature invalide.');
+  if (!/^data:image\/(png|jpeg|svg\+xml);/.test(image)) throw new ErreurMetier(tr`Signature invalide.`);
   const existe = await db.get('SELECT 1 AS un FROM etats_des_lieux WHERE contrat_id = ? AND type = ?', [contratId, type]);
-  if (!existe) throw new ErreurMetier('Enregistrez d’abord l’état des lieux.');
+  if (!existe) throw new ErreurMetier(tr`Enregistrez d’abord l’état des lieux.`);
   const colonne = qui === 'bailleur' ? 'signature_bailleur' : 'signature_locataire';
   await db.run(
     `UPDATE etats_des_lieux SET ${colonne} = ?,

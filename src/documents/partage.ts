@@ -9,6 +9,7 @@ import { Linking } from 'react-native';
 
 import { PartageWhatsApp } from '../../modules/partage-whatsapp';
 import { versBase64 } from '../domain/chiffrementSauvegarde';
+import { tr } from '../i18n';
 
 /** Génère le PDF dans un dossier neuf (l'application qui reçoit ne peut pas resservir un ancien fichier). */
 async function genererPdf(html: string, nomFichier: string): Promise<string> {
@@ -59,7 +60,7 @@ export function applicationsWhatsApp(): string[] {
 
 export async function partagerPdf(html: string, nomFichier: string, titre: string): Promise<void> {
   const destination = await genererPdf(html, nomFichier);
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Le partage n’est pas disponible sur cet appareil.');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(tr`Le partage n’est pas disponible sur cet appareil.`);
   await Sharing.shareAsync(destination, { mimeType: 'application/pdf', dialogTitle: titre, UTI: 'com.adobe.pdf' });
 }
 
@@ -74,7 +75,7 @@ export async function partagerFichierBinaire(octets: Uint8Array, nomFichier: str
   await FileSystem.makeDirectoryAsync(dossier, { intermediates: true });
   const destination = `${dossier}${nomFichier.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\w.-]+/g, '-')}`;
   await FileSystem.writeAsStringAsync(destination, versBase64(octets), { encoding: FileSystem.EncodingType.Base64 });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Le partage n’est pas disponible sur cet appareil.');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(tr`Le partage n’est pas disponible sur cet appareil.`);
   await Sharing.shareAsync(destination, { mimeType, dialogTitle: titre });
 }
 
@@ -83,6 +84,6 @@ export async function partagerFichierTexte(contenu: string, nomFichier: string, 
   const destination = `${FileSystem.cacheDirectory}${nomFichier.replace(/[^\w.-]+/g, '-')}`;
   // BOM UTF-8 pour les CSV seulement : Excel affiche alors correctement les accents.
   await FileSystem.writeAsStringAsync(destination, mimeType.includes('csv') ? `\uFEFF${contenu}` : contenu);
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Le partage n’est pas disponible sur cet appareil.');
+  if (!(await Sharing.isAvailableAsync())) throw new Error(tr`Le partage n’est pas disponible sur cet appareil.`);
   await Sharing.shareAsync(destination, { mimeType, dialogTitle: titre });
 }

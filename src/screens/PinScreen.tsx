@@ -19,6 +19,7 @@ import { formatDelay } from '../security/format';
 import { PIN_MAX_LENGTH } from '../security/pin';
 import { colors } from '../theme/colors';
 import { RecuperationScreen } from './RecuperationScreen';
+import { tr } from '../i18n';
 
 interface PinScreenProps {
   onSuccess: () => void;
@@ -83,9 +84,9 @@ export function PinScreen({ onSuccess }: PinScreenProps) {
   const proposerBiometrie = async () => {
     if (!(await biometrieAProposer())) return;
     const ok = await confirmer(
-      'Déverrouiller avec votre empreinte ?',
-      'Onílé peut s’ouvrir avec l’empreinte ou le visage déjà enregistrés sur ce téléphone. Le code PIN reste toujours possible.',
-      'Activer'
+      tr`Déverrouiller avec votre empreinte ?`,
+      tr`Onílé peut s’ouvrir avec l’empreinte ou le visage déjà enregistrés sur ce téléphone. Le code PIN reste toujours possible.`,
+      tr`Activer`
     );
     if (ok) await definirBiometrie(true);
     else await marquerBiometrieProposee();
@@ -109,8 +110,8 @@ export function PinScreen({ onSuccess }: PinScreenProps) {
         setRecuperationPossible(false);
         setMessage(
           result.lockedUntil
-            ? 'Trop d’erreurs.'
-            : `Code incorrect. ${result.remainingBeforeLock} essai(s) avant blocage.`
+            ? tr`Trop d’erreurs.`
+            : tr`Code incorrect. ${result.remainingBeforeLock} essai(s) avant blocage.`
         );
       }
     } finally {
@@ -131,11 +132,11 @@ export function PinScreen({ onSuccess }: PinScreenProps) {
     <View className="flex-1 items-center justify-center bg-primary px-6">
       <AnimatedView entering={FadeInDown.duration(300)} className="items-center mb-12">
         <Logo variante="fond-vert" taille={84} />
-        <Text className="text-white mt-6 text-base">{locked ? 'Saisie bloquée' : 'Entrez votre code PIN'}</Text>
+        <Text className="text-white mt-6 text-base">{locked ? tr`Saisie bloquée` : tr`Entrez votre code PIN`}</Text>
         <Text className={`mt-2 text-sm text-center ${locked ? 'text-accent' : 'text-white/80'}`} accessibilityLiveRegion="polite">
-          {locked ? `${message} Réessayez dans ${formatDelay(lockedUntil!, now)}.` : message}
+          {locked ? tr`${message} Réessayez dans ${formatDelay(lockedUntil!, now)}.` : message}
         </Text>
-        {locked && biometrie ? <Text className="mt-1 text-sm text-white/80">Votre empreinte reste utilisable.</Text> : null}
+        {locked && biometrie ? <Text className="mt-1 text-sm text-white/80">{tr`Votre empreinte reste utilisable.`}</Text> : null}
       </AnimatedView>
 
       {length ? (
@@ -147,7 +148,7 @@ export function PinScreen({ onSuccess }: PinScreenProps) {
           shakeStyle={shakeStyle}
           toucheSpeciale={
             biometrie
-              ? { icone: <Fingerprint size={34} color={colors.accent} />, accessibilityLabel: 'Déverrouiller avec l’empreinte', onPress: deverrouillerParBiometrie }
+              ? { icone: <Fingerprint size={34} color={colors.accent} />, accessibilityLabel: tr`Déverrouiller avec l’empreinte`, onPress: deverrouillerParBiometrie }
               : undefined
           }
         />
@@ -155,7 +156,7 @@ export function PinScreen({ onSuccess }: PinScreenProps) {
 
       {recuperationPossible && !locked ? (
         <Pressable onPress={() => setRecuperation(true)} accessibilityRole="button" hitSlop={10} className="mt-6 px-4 py-2">
-          <Text className="text-accent font-semibold text-center">Code oublié ? Récupérer mes données</Text>
+          <Text className="text-accent font-semibold text-center">{tr`Code oublié ? Récupérer mes données`}</Text>
         </Pressable>
       ) : null}
     </View>

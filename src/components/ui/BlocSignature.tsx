@@ -7,6 +7,7 @@ import { confirmer } from './confirmer';
 import { Badge, Bouton } from './kit';
 import { Text } from './Text';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Bloc « signataire » : signature affichée (touchable pour refaire) ou boutons pour signer. */
 export function BlocSignature({
@@ -28,7 +29,7 @@ export function BlocSignature({
   supplement?: ReactNode;
 }) {
   const supprimer = async () => {
-    if (await confirmer('Supprimer cette signature ?', `${nom} devra signer à nouveau.`, 'Supprimer', true)) onSupprimer();
+    if (await confirmer(tr`Supprimer cette signature ?`, tr`${nom} devra signer à nouveau.`, tr`Supprimer`, true)) onSupprimer();
   };
   return (
     <View className="border-t border-border pt-3 mt-1 mb-2 gap-2">
@@ -37,20 +38,20 @@ export function BlocSignature({
           <Text className="text-ink font-semibold">{titre}</Text>
           <Text className="font-semibold text-ink">{nom}</Text>
         </View>
-        {image ? <Badge libelle="Signé" ton="succes" /> : null}
+        {image ? <Badge libelle={tr`Signé`} ton="succes" /> : null}
       </View>
       {image ? (
         <>
-          <Pressable onPress={onSigner} accessibilityRole="button" accessibilityLabel={`Refaire la signature : ${titre}`} className="bg-background rounded-xl p-2">
+          <Pressable onPress={onSigner} accessibilityRole="button" accessibilityLabel={tr`Refaire la signature : ${titre}`} className="bg-background rounded-xl p-2">
             <ApercuSignature image={image} hauteur={70} />
-            <Text className="text-xs text-primary text-center">Toucher pour signer à nouveau</Text>
+            <Text className="text-xs text-primary text-center">{tr`Toucher pour signer à nouveau`}</Text>
           </Pressable>
-          <Bouton titre="Supprimer la signature" variante="discret" icone={<Trash2 size={18} color={colors.danger} />} onPress={() => void supprimer()} />
+          <Bouton titre={tr`Supprimer la signature`} variante="discret" icone={<Trash2 size={18} color={colors.danger} />} onPress={() => void supprimer()} />
         </>
       ) : (
         <>
           {supplement}
-          <Bouton titre="Signer sur place" variante="secondaire" icone={<PenLine size={18} color={colors.primary} />} onPress={onSigner} desactive={desactive} />
+          <Bouton titre={tr`Signer sur place`} variante="secondaire" icone={<PenLine size={18} color={colors.primary} />} onPress={onSigner} desactive={desactive} />
         </>
       )}
     </View>

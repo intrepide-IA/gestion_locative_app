@@ -5,6 +5,7 @@ import { CalendarDays } from 'lucide-react-native';
 import { Text } from './Text';
 import { aujourdhui, formatDate } from '../../domain/format';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Champ date (AAAA-MM-JJ) avec le calendrier natif Android. */
 export function ChampDate({
@@ -38,10 +39,10 @@ export function ChampDate({
       <Pressable
         onPress={ouvrir}
         accessibilityRole="button"
-        accessibilityLabel={`${libelle} : ${valeur ? formatDate(valeur) : 'non renseignée'}`}
+        accessibilityLabel={`${libelle} : ${valeur ? formatDate(valeur) : tr`non renseignée`}`}
         className={`bg-white border rounded-xl px-4 py-3 flex-row items-center justify-between ${erreur ? 'border-danger' : 'border-border'}`}
       >
-        <Text className={`text-base ${valeur ? 'text-ink' : 'text-muted'}`}>{valeur ? formatDate(valeur) : 'Choisir une date'}</Text>
+        <Text className={`text-base ${valeur ? 'text-ink' : 'text-muted'}`}>{valeur ? formatDate(valeur) : tr`Choisir une date`}</Text>
         <CalendarDays size={18} color={colors.muted} />
       </Pressable>
       {erreur ? <Text className="text-danger text-xs mt-1">{erreur}</Text> : null}

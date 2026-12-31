@@ -31,7 +31,7 @@ const appeler = (path, method = 'GET') =>
   });
 
 test('pages sans extension, comme sur Vercel', async () => {
-  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/nouveautes', '/nouveautes.js', '/nouveautes.json', '/icone.png', '/polices/inter-400.woff2', '/captures/accueil.webp']) {
+  for (const p of ['/', '/telecharger', '/admin', '/signer', '/mot-de-passe', '/signer.js', '/langue.js', '/locataire', '/locataire.js', '/locataire.webmanifest', '/nouveautes', '/nouveautes.js', '/nouveautes.json', '/icone.png', '/polices/inter-400.woff2', '/captures/accueil.webp']) {
     assert.equal((await appeler(p)).statut, 200, p);
   }
   const r = await appeler('/telecharger.html?a=1');
@@ -46,6 +46,21 @@ test('les pages du locataire parlent à leur propre adresse', async () => {
     assert.match(entetes['content-security-policy'], /connect-src 'self'/);
     assert.equal(entetes['referrer-policy'], 'no-referrer');
     assert.equal(entetes['cache-control'], 'no-store');
+  }
+});
+
+test('pages du locataire : chaque texte français a sa traduction anglaise', async () => {
+  const cles = new Set([...(await appeler('/langue.js')).corps.matchAll(/^ {4}'([^']+)': '[^']+',$/gm)].map((m) => m[1]));
+  assert.ok(cles.size > 100);
+  for (const page of ['/locataire', '/signer']) {
+    const html = (await appeler(page)).corps.split('<body>')[1].replace(/<!--[^]*?-->|<(script|noscript|svg hidden)[^]*?<\/(script|noscript|svg)>/g, '');
+    const js = (await appeler(`${page}.js`)).corps.replace(/^\s*\/\/.*$/gm, '');
+    const textes = [
+      ...[...html.matchAll(/>([^<>]*\p{L}{2}[^<>]*)</gu), ...html.matchAll(/(?:aria-label|alt|title)="([^"]+)"/g)].map((m) => m[1].trim()),
+      ...[...js.matchAll(/\btr\('([^']+)'\)/g)].map((m) => m[1]),
+      ...[...js.matchAll(/'([A-ZÀÉ][^'\n]*[éèàê’ ][^'\n]*)'/g)].map((m) => m[1]).filter((t) => !/^(Mon logement|Content-Type)$/.test(t)),
+    ].filter((t) => t !== 'Onílé');
+    assert.deepEqual(textes.filter((t) => !cles.has(t)), [], page);
   }
 });
 

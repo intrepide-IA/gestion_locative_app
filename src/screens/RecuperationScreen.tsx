@@ -12,6 +12,7 @@ import { pinService } from '../security/native';
 import { PIN_FORMAT_MESSAGES, PIN_MAX_LENGTH, PIN_MIN_LENGTH, validateNewPin } from '../security/pin';
 import { exporterPourRecuperation } from '../services/sauvegarde';
 import { colors } from '../theme/colors';
+import { tr } from '../i18n';
 
 type Etape = 'explication' | 'choix' | 'nouveau_code' | 'mot_de_passe' | 'termine';
 
@@ -35,14 +36,14 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
   const changerCode = async () => {
     const format = validateNewPin(code);
     if (format) return setErreur(PIN_FORMAT_MESSAGES[format]);
-    if (code !== codeConfirme) return setErreur('Les deux codes sont différents.');
+    if (code !== codeConfirme) return setErreur(tr`Les deux codes sont différents.`);
     setErreur('');
     setEnCours(true);
     try {
       await pinService.replaceForgottenPin(code);
       onDeverrouille();
     } catch (error) {
-      setErreur(error instanceof Error ? error.message : 'Changement du code impossible.');
+      setErreur(error instanceof Error ? error.message : tr`Changement du code impossible.`);
       setEnCours(false);
     }
   };
@@ -60,27 +61,27 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
       if (r === 'ok') setEtape('choix');
       else if (r === 'aucun_verrou')
         setErreur(
-          'Ce téléphone n’a pas de verrouillage d’écran. Ajoutez un code ou un schéma dans les réglages du téléphone (Sécurité → Verrouillage de l’écran), puis revenez ici.'
+          tr`Ce téléphone n’a pas de verrouillage d’écran. Ajoutez un code ou un schéma dans les réglages du téléphone (Sécurité → Verrouillage de l’écran), puis revenez ici.`
         );
-      else setErreur('Confirmation annulée ou refusée. Réessayez avec le code, le schéma ou l’empreinte du téléphone.');
+      else setErreur(tr`Confirmation annulée ou refusée. Réessayez avec le code, le schéma ou l’empreinte du téléphone.`);
     } finally {
       setEnCours(false);
     }
   };
 
   const extraire = async () => {
-    if (mdp.length < LONGUEUR_MIN_MOT_DE_PASSE) return setErreur(`Le mot de passe doit contenir au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
-    if (mdp !== confirmation) return setErreur('Les deux mots de passe sont différents.');
+    if (mdp.length < LONGUEUR_MIN_MOT_DE_PASSE) return setErreur(tr`Le mot de passe doit contenir au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
+    if (mdp !== confirmation) return setErreur(tr`Les deux mots de passe sont différents.`);
     setErreur('');
     setEnCours(true);
     try {
       const n = await exporterPourRecuperation(mdp, (nom, rang, total) =>
-        setProgression(total > 1 ? `Extraction de « ${nom} » (${rang}/${total})…` : `Extraction de vos données…`)
+        setProgression(total > 1 ? tr`Extraction de « ${nom} » (${rang}/${total})…` : tr`Extraction de vos données…`)
       );
       setFichiers(n);
       setEtape('termine');
     } catch (error) {
-      setErreur(messageErreur(error, error instanceof Error ? error.message : 'Extraction impossible.'));
+      setErreur(messageErreur(error, error instanceof Error ? error.message : tr`Extraction impossible.`));
     } finally {
       setEnCours(false);
       setProgression('');
@@ -90,26 +91,24 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
-      <EnTete titre="Code oublié" sousTitre="Récupérer vos données sans le code PIN" />
+      <EnTete titre={tr`Code oublié`} sousTitre={tr`Récupérer vos données sans le code PIN`} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 16 }} keyboardShouldPersistTaps="handled">
         {etape === 'explication' ? (
           <Carte className="gap-3">
             <View className="flex-row items-center gap-2">
               <ShieldCheck size={20} color={colors.primary} />
-              <Text className="text-lg font-semibold text-ink">Vos données ne seront pas perdues</Text>
+              <Text className="text-lg font-semibold text-ink">{tr`Vos données ne seront pas perdues`}</Text>
             </View>
             <Text className="text-muted">
-              Vos données sont gardées uniquement sur ce téléphone. Comme le code PIN est oublié, Onílé va les extraire dans un
-              fichier de sauvegarde protégé par un nouveau mot de passe.
+              {tr`Vos données sont gardées uniquement sur ce téléphone. Comme le code PIN est oublié, Onílé va les extraire dans un fichier de sauvegarde protégé par un nouveau mot de passe.`}
             </Text>
-            <Text className="text-ink font-medium">Comment ça se passe :</Text>
-            <Text className="text-muted">1. Vous confirmez que ce téléphone est le vôtre avec son code, son schéma ou votre empreinte.</Text>
+            <Text className="text-ink font-medium">{tr`Comment ça se passe :`}</Text>
+            <Text className="text-muted">{tr`1. Vous confirmez que ce téléphone est le vôtre avec son code, son schéma ou votre empreinte.`}</Text>
             <Text className="text-muted">
-              2. Vous choisissez un nouveau code PIN et retrouvez tout de suite vos données, ou vous les extrayez dans une sauvegarde
-              pour réinstaller l’application.
+              {tr`2. Vous choisissez un nouveau code PIN et retrouvez tout de suite vos données, ou vous les extrayez dans une sauvegarde pour réinstaller l’application.`}
             </Text>
             {erreur ? <Text className="text-danger">{erreur}</Text> : null}
-            <Bouton titre="Confirmer avec le verrouillage du téléphone" onPress={confirmerTelephone} chargement={enCours} />
+            <Bouton titre={tr`Confirmer avec le verrouillage du téléphone`} onPress={confirmerTelephone} chargement={enCours} />
           </Carte>
         ) : null}
 
@@ -118,20 +117,20 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
             <Carte className="gap-3">
               <View className="flex-row items-center gap-2">
                 <LockKeyhole size={20} color={colors.primary} />
-                <Text className="text-lg font-semibold text-ink">Choisir un nouveau code PIN</Text>
+                <Text className="text-lg font-semibold text-ink">{tr`Choisir un nouveau code PIN`}</Text>
               </View>
-              <Text className="text-muted">Le plus simple : l’ancien code est remplacé et vous retrouvez toutes vos données immédiatement.</Text>
-              <Bouton titre="Choisir un nouveau code" onPress={() => aller('nouveau_code')} />
+              <Text className="text-muted">{tr`Le plus simple : l’ancien code est remplacé et vous retrouvez toutes vos données immédiatement.`}</Text>
+              <Bouton titre={tr`Choisir un nouveau code`} onPress={() => aller('nouveau_code')} />
             </Carte>
             <Carte className="gap-3">
               <View className="flex-row items-center gap-2">
                 <Download size={20} color={colors.primary} />
-                <Text className="text-lg font-semibold text-ink">Extraire mes données</Text>
+                <Text className="text-lg font-semibold text-ink">{tr`Extraire mes données`}</Text>
               </View>
               <Text className="text-muted">
-                Une sauvegarde chiffrée à envoyer hors du téléphone, pour désinstaller puis réinstaller Onílé et tout restaurer.
+                {tr`Une sauvegarde chiffrée à envoyer hors du téléphone, pour désinstaller puis réinstaller Onílé et tout restaurer.`}
               </Text>
-              <Bouton titre="Extraire mes données" variante="secondaire" onPress={() => aller('mot_de_passe')} />
+              <Bouton titre={tr`Extraire mes données`} variante="secondaire" onPress={() => aller('mot_de_passe')} />
             </Carte>
           </>
         ) : null}
@@ -140,28 +139,28 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
           <Carte className="gap-3">
             <View className="flex-row items-center gap-2">
               <LockKeyhole size={20} color={colors.primary} />
-              <Text className="text-lg font-semibold text-ink">Nouveau code PIN</Text>
+              <Text className="text-lg font-semibold text-ink">{tr`Nouveau code PIN`}</Text>
             </View>
             <Text className="text-muted">
-              {PIN_MIN_LENGTH} à {PIN_MAX_LENGTH} chiffres, sans suite évidente (1234, 0000…).
+              {tr`${PIN_MIN_LENGTH} à ${PIN_MAX_LENGTH} chiffres, sans suite évidente (1234, 0000…).`}
             </Text>
             <ChampMotDePasse
-              libelle="Nouveau code"
+              libelle={tr`Nouveau code`}
               value={code}
               onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
               keyboardType="number-pad"
               maxLength={PIN_MAX_LENGTH}
             />
             <ChampMotDePasse
-              libelle="Confirmer le code"
+              libelle={tr`Confirmer le code`}
               value={codeConfirme}
               onChangeText={(v) => setCodeConfirme(v.replace(/\D/g, ''))}
               keyboardType="number-pad"
               maxLength={PIN_MAX_LENGTH}
             />
             {erreur ? <Text className="text-danger">{erreur}</Text> : null}
-            <Bouton titre="Enregistrer et ouvrir Onílé" onPress={changerCode} chargement={enCours} />
-            <Bouton titre="Extraire mes données à la place" variante="discret" onPress={() => aller('choix')} />
+            <Bouton titre={tr`Enregistrer et ouvrir Onílé`} onPress={changerCode} chargement={enCours} />
+            <Bouton titre={tr`Extraire mes données à la place`} variante="discret" onPress={() => aller('choix')} />
           </Carte>
         ) : null}
 
@@ -169,14 +168,14 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
           <Carte className="gap-3">
             <View className="flex-row items-center gap-2">
               <KeyRound size={20} color={colors.primary} />
-              <Text className="text-lg font-semibold text-ink">Mot de passe de la sauvegarde</Text>
+              <Text className="text-lg font-semibold text-ink">{tr`Mot de passe de la sauvegarde`}</Text>
             </View>
-            <Text className="text-muted">Il vous sera demandé pour restaurer vos données. Notez-le bien : sans lui, la sauvegarde ne peut pas être ouverte.</Text>
-            <ChampMotDePasse libelle="Mot de passe" value={mdp} onChangeText={setMdp} autoCapitalize="none" />
-            <ChampMotDePasse libelle="Confirmer le mot de passe" value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
+            <Text className="text-muted">{tr`Il vous sera demandé pour restaurer vos données. Notez-le bien : sans lui, la sauvegarde ne peut pas être ouverte.`}</Text>
+            <ChampMotDePasse libelle={tr`Mot de passe`} value={mdp} onChangeText={setMdp} autoCapitalize="none" />
+            <ChampMotDePasse libelle={tr`Confirmer le mot de passe`} value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
             {progression ? <Text className="text-primary font-medium">{progression}</Text> : null}
             {erreur ? <Text className="text-danger">{erreur}</Text> : null}
-            <Bouton titre="Extraire mes données" onPress={extraire} chargement={enCours} />
+            <Bouton titre={tr`Extraire mes données`} onPress={extraire} chargement={enCours} />
           </Carte>
         ) : null}
 
@@ -184,16 +183,16 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
           <Carte className="gap-3">
             <View className="flex-row items-center gap-2">
               <CheckCircle2 size={20} color={colors.secondary} />
-              <Text className="text-lg font-semibold text-ink">Données extraites</Text>
+              <Text className="text-lg font-semibold text-ink">{tr`Données extraites`}</Text>
             </View>
             <Text className="text-muted">
-              {fichiers > 1 ? `${fichiers} fichiers de sauvegarde ont été créés (un par maison).` : 'Le fichier de sauvegarde a été créé.'}
+              {fichiers > 1 ? tr`${fichiers} fichiers de sauvegarde ont été créés (un par maison).` : tr`Le fichier de sauvegarde a été créé.`}
             </Text>
-            <Text className="text-ink font-medium">Avant de désinstaller, vérifiez que le fichier est bien arrivé hors du téléphone.</Text>
-            <Text className="text-muted">1. Désinstallez Onílé.</Text>
-            <Text className="text-muted">2. Réinstallez-le depuis le site et créez un nouveau code PIN.</Text>
-            <Text className="text-muted">3. Paramètres → Sauvegarde → Restaurer une sauvegarde, avec le mot de passe choisi.</Text>
-            <Bouton titre="Envoyer à nouveau le fichier" variante="secondaire" onPress={extraire} chargement={enCours} />
+            <Text className="text-ink font-medium">{tr`Avant de désinstaller, vérifiez que le fichier est bien arrivé hors du téléphone.`}</Text>
+            <Text className="text-muted">{tr`1. Désinstallez Onílé.`}</Text>
+            <Text className="text-muted">{tr`2. Réinstallez-le depuis le site et créez un nouveau code PIN.`}</Text>
+            <Text className="text-muted">{tr`3. Paramètres → Sauvegarde → Restaurer une sauvegarde, avec le mot de passe choisi.`}</Text>
+            <Bouton titre={tr`Envoyer à nouveau le fichier`} variante="secondaire" onPress={extraire} chargement={enCours} />
           </Carte>
         ) : null}
       </ScrollView>

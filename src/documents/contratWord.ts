@@ -4,7 +4,8 @@
  */
 import { strToU8, zipSync } from 'fflate';
 
-import { MODELE_PAR_DEFAUT } from '../domain/modeleContrat';
+import { MODELE_PAR_DEFAUT, MODELE_PAR_DEFAUT_EN } from '../domain/modeleContrat';
+import { avecLangue, tr } from '../i18n';
 import { valeursContrat, type DonneesContrat } from './contrat';
 import { xml } from './tableur';
 
@@ -34,7 +35,7 @@ export function contratDocx(d: DonneesContrat): Uint8Array {
       .map((t, i) => (i % 2 ? texteWord(valeurs[t] || '………………', Boolean(valeurs[t])) : t ? texteWord(t) : ''))
       .join('');
 
-  const corps = (d.modele ?? MODELE_PAR_DEFAUT)
+  const corps = (d.modele ?? (d.langue === 'en' ? MODELE_PAR_DEFAUT_EN : MODELE_PAR_DEFAUT))
     .split(/\r\n?|\n/)
     .map((l) => l.trim())
     .filter(Boolean)
@@ -45,11 +46,12 @@ export function contratDocx(d: DonneesContrat): Uint8Array {
       return paragraphe(remplir(l), /^article\s+\d+/i.test(l) ? 'Titre2' : undefined);
     });
 
+  const role = (r: string) => avecLangue(d.langue, () => tr(r));
   const signature = (role: string, nom: string) =>
     `<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>${paragraphe(texteWord(role, true), 'Signature')}${paragraphe('', 'Signature').repeat(4)}${paragraphe(texteWord(nom), 'Signature')}</w:tc>`;
 
   const document = `${ENTETE}<w:document ${W}><w:body>${corps.join('')}${paragraphe('')}
-<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${signature('Le Bailleur', d.bailleur.nom)}${signature('Le Locataire', d.locataire.nom)}</w:tr></w:tbl>${paragraphe('')}
+<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${signature(role('Le Bailleur'), d.bailleur.nom)}${signature(role('Le Locataire'), d.locataire.nom)}</w:tr></w:tbl>${paragraphe('')}
 <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
   const TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
@@ -65,7 +67,7 @@ export function contratDocx(d: DonneesContrat): Uint8Array {
       'word/_rels/document.xml.rels': strToU8(
         `${ENTETE}<Relationships ${RELS}><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL}/numbering" Target="numbering.xml"/></Relationships>`
       ),
-      'word/styles.xml': strToU8(STYLES),
+      'word/styles.xml': strToU8(d.langue === 'en' ? STYLES.replace('fr-FR', 'en-GB') : STYLES),
       'word/numbering.xml': strToU8(PUCES),
     },
     { level: 6 }

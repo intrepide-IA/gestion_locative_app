@@ -11,20 +11,21 @@ import { messageErreur } from '../../domain/erreurs';
 import { definirImage } from '../../repositories/proprietaireRepository';
 import { importerImage } from '../../services/images';
 import { reglerProfil } from './reglerProfil';
+import { tr } from '../../i18n';
 
 const TEXTES = {
   logo: {
-    explication: 'Il remplace le logo Onílé en haut de vos reçus et factures. Vous pouvez aussi mettre votre photo.',
-    vide: 'Aucun logo enregistré',
-    conseil: 'Image conseillée : carrée, bien nette, PNG ou JPEG.',
-    retirer: 'Retirer le logo',
+    explication: tr`Il remplace le logo Onílé en haut de vos reçus et factures. Vous pouvez aussi mettre votre photo.`,
+    vide: tr`Aucun logo enregistré`,
+    conseil: tr`Image conseillée : carrée, bien nette, PNG ou JPEG.`,
+    retirer: tr`Retirer le logo`,
   },
   cachet: {
-    explication: 'Il est apposé en bas de vos reçus et factures, à côté de la signature.',
-    vide: 'Aucun cachet enregistré',
+    explication: tr`Il est apposé en bas de vos reçus et factures, à côté de la signature.`,
+    vide: tr`Aucun cachet enregistré`,
     conseil:
-      'Le mieux est une image sans fond (PNG transparent). Si votre image a un fond, Onílé le retire : photographiez alors le cachet à plat, sur une feuille blanche et sans ombre.',
-    retirer: 'Retirer le cachet',
+      tr`Le mieux est une image sans fond (PNG transparent). Si votre image a un fond, Onílé le retire : photographiez alors le cachet à plat, sur une feuille blanche et sans ombre.`,
+    retirer: tr`Retirer le cachet`,
   },
 } as const;
 
@@ -41,7 +42,7 @@ export function ImageProfilForm({ laquelle, actuelle, nom, onModifiee }: { laque
       await reglerProfil((db) => definirImage(db, laquelle, image));
       onModifiee();
     } catch (error) {
-      informer('Enregistrement impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Enregistrement impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
       setEnCours(false);
     }
   };
@@ -56,14 +57,14 @@ export function ImageProfilForm({ laquelle, actuelle, nom, onModifiee }: { laque
         setADetourer(image);
       }
     } catch (error) {
-      informer('Import impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Import impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     }
   };
 
   const detourageFini = useCallback((image: string | null) => {
     setADetourer(null);
     if (image) setNouvelle(image);
-    else informer('Fond non retiré', 'Le cachet n’a pas été reconnu sur cette image. Reprenez la photo à plat, sur une feuille blanche et sans ombre.');
+    else informer(tr`Fond non retiré`, tr`Le cachet n’a pas été reconnu sur cette image. Reprenez la photo à plat, sur une feuille blanche et sans ombre.`);
   }, []);
 
   const visible = nouvelle ?? actuelle;
@@ -72,7 +73,7 @@ export function ImageProfilForm({ laquelle, actuelle, nom, onModifiee }: { laque
       <Text className="text-muted">{textes.explication}</Text>
       <View className={`bg-white rounded-2xl p-4 items-center ${visible ? '' : 'border border-dashed border-border'}`}>
         {aDetourer ? (
-          <Text className="text-muted py-6">Retrait du fond…</Text>
+          <Text className="text-muted py-6">{tr`Retrait du fond…`}</Text>
         ) : visible ? (
           <View className="self-stretch">
             <ApercuSignature image={visible} hauteur={140} />
@@ -82,15 +83,15 @@ export function ImageProfilForm({ laquelle, actuelle, nom, onModifiee }: { laque
         )}
       </View>
       {aDetourer ? <Detourage image={aDetourer} onFini={detourageFini} /> : null}
-      {nouvelle ? <Bouton titre="Enregistrer" onPress={() => enregistrer(nouvelle)} chargement={enCours} /> : null}
+      {nouvelle ? <Bouton titre={tr`Enregistrer`} onPress={() => enregistrer(nouvelle)} chargement={enCours} /> : null}
       <Bouton
-        titre={visible ? 'Choisir une autre image' : 'Choisir une image'}
+        titre={visible ? tr`Choisir une autre image` : tr`Choisir une image`}
         variante={nouvelle ? 'secondaire' : undefined}
         onPress={importer}
         chargement={!!aDetourer}
       />
       {laquelle === 'cachet' && nom ? (
-        <Bouton titre="Utiliser le cachet Onílé à mon nom" variante="secondaire" onPress={() => setNouvelle(cachetParDefaut(nom))} />
+        <Bouton titre={tr`Utiliser le cachet Onílé à mon nom`} variante="secondaire" onPress={() => setNouvelle(cachetParDefaut(nom))} />
       ) : null}
       <Text className="text-muted text-xs">{textes.conseil}</Text>
       {actuelle && !nouvelle ? <Bouton titre={textes.retirer} variante="danger" onPress={() => enregistrer(null)} chargement={enCours} /> : null}

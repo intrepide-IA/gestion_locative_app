@@ -3,6 +3,7 @@ import { formatDate, formatFCFA, formatMois } from '../domain/format';
 import type { EcheanceDetaillee, PrevisionMois } from '../repositories/loyerRepository';
 import { colors } from '../theme/colors';
 import { blocSignature, echapper, identifiants, logo, telephones, type Emetteur } from './commun';
+import { langueCourante, tr } from '../i18n';
 
 export interface LigneRapport {
   locataire: string;
@@ -35,10 +36,10 @@ export function htmlRapportMensuel(d: DonneesRapport): string {
   const F = formatFCFA;
   const attendu = d.lignes.reduce((t, l) => t + l.attendu, 0);
   const paye = d.lignes.reduce((t, l) => t + l.paye, 0);
-  const statut = (l: LigneRapport) => (l.paye >= l.attendu ? 'Payé' : l.paye > 0 ? 'Partiel' : 'Non payé');
+  const statut = (l: LigneRapport) => (l.paye >= l.attendu ? tr`Payé` : l.paye > 0 ? tr`Partiel` : tr`Non payé`);
   const case_ = (libelle: string, montant: number, couleur: string) =>
     `<td><div>${libelle}</div><b style="color:${couleur}">${F(montant)}</b></td>`;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Rapport mensuel</title><style>
+  return `<!doctype html><html lang="${langueCourante()}"><head><meta charset="utf-8"><title>${tr`Rapport mensuel`}</title><style>
 @page{size:A4;margin:14mm}
 *{box-sizing:border-box}
 body{font-family:Inter,Roboto,Arial,sans-serif;color:${colors.ink};font-size:14px;line-height:1.45;margin:0;padding:28px;background:#fff}
@@ -54,20 +55,20 @@ table{width:100%;border-collapse:collapse}
 <div class="tete">${logo(d.emetteur)}<div><b style="font-size:18px">${echapper(d.emetteur.nom)}</b><div>${echapper(
     [d.emetteur.adresse, telephones(d.emetteur)].filter(Boolean).join(' · ')
   )}</div><div>${echapper(identifiants(d.emetteur))}</div></div></div>
-<h1>Rapport de ${echapper(formatMois(d.periode.mois, d.periode.annee))}</h1>
-<div>${echapper(d.maison)} · établi le ${formatDate(d.date)}</div>
-<table class="synthese"><tr>${case_('Attendu', attendu, colors.ink)}${case_('Payé', paye, '#1E7A46')}${case_('Reste à payer', attendu - paye, attendu > paye ? colors.danger : colors.ink)}</tr></table>
+<h1>${tr`Rapport de ${echapper(formatMois(d.periode.mois, d.periode.annee))}`}</h1>
+<div>${tr`${echapper(d.maison)} · établi le ${formatDate(d.date)}`}</div>
+<table class="synthese"><tr>${case_(tr`Attendu`, attendu, colors.ink)}${case_(tr`Payé`, paye, '#1E7A46')}${case_(tr`Reste à payer`, attendu - paye, attendu > paye ? colors.danger : colors.ink)}</tr></table>
 ${
   d.lignes.length
-    ? `<table class="liste"><thead><tr><th>Logement</th><th>Locataire</th><th class="n">Attendu</th><th class="n">Payé</th><th class="n">Reste</th><th>Situation</th></tr></thead><tbody>${d.lignes
+    ? `<table class="liste"><thead><tr><th>${tr`Logement`}</th><th>${tr`Locataire`}</th><th class="n">${tr`Attendu`}</th><th class="n">${tr`Payé`}</th><th class="n">${tr`Reste`}</th><th>${tr`Situation`}</th></tr></thead><tbody>${d.lignes
         .map(
           (l) =>
             `<tr><td>${echapper(l.logement)}</td><td>${echapper(l.locataire)}</td><td class="n">${F(l.attendu)}</td><td class="n">${F(l.paye)}</td><td class="n">${F(l.attendu - l.paye)}</td><td>${statut(l)}</td></tr>`
         )
-        .join('')}<tr class="total"><td colspan="2">Total</td><td class="n">${F(attendu)}</td><td class="n">${F(paye)}</td><td class="n">${F(attendu - paye)}</td><td></td></tr></tbody></table>`
-    : '<p>Aucun loyer pour ce mois.</p>'
+        .join('')}<tr class="total"><td colspan="2">${tr`Total`}</td><td class="n">${F(attendu)}</td><td class="n">${F(paye)}</td><td class="n">${F(attendu - paye)}</td><td></td></tr></tbody></table>`
+    : tr`<p>Aucun loyer pour ce mois.</p>`
 }
-<p>Argent reçu pendant le mois, avances et retards compris : <b>${F(d.encaisse)}</b></p>
+<p>${tr`Argent reçu pendant le mois, avances et retards compris : <b>${F(d.encaisse)}</b>`}</p>
 <div style="display:flex;justify-content:flex-end;margin-top:26px">${blocSignature(d.emetteur)}</div>
 </body></html>`;
 }

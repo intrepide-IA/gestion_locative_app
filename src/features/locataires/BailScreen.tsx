@@ -31,8 +31,9 @@ import { creerLien, recevoirSignatures, recommencerSignature } from '../../servi
 import { colors } from '../../theme/colors';
 import { SignatureDistance } from './SignatureDistance';
 import { SignerPapier } from './SignerPapier';
+import { tr } from '../../i18n';
 
-const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.');
+const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`);
 
 interface Donnees {
   d: DonneesContrat;
@@ -119,14 +120,14 @@ export function BailScreen({
         await definirPhotoPiece(await getDatabase(), contratId, image);
         setCamera(false);
       },
-      'Photo impossible'
+      tr`Photo impossible`
     );
 
   const importerPhoto = async () => {
     try {
       await enregistrerPhoto(await importerImage({ largeur: 1200, format: 'jpeg' }));
     } catch (error) {
-      informer('Import impossible', erreurTexte(error));
+      informer(tr`Import impossible`, erreurTexte(error));
     }
   };
 
@@ -141,23 +142,23 @@ export function BailScreen({
         if (qui === 'bailleur' && !d?.bailleur.signatureProfil) await definirSignature(db, image);
         setSignataire(null);
       },
-      'Signature impossible'
+      tr`Signature impossible`
     );
 
   const supprimerSignature = (qui: Signataire) =>
-    void action(`supprimer-${qui}`, async () => retirerSignature(await getDatabase(), contratId, qui), 'Suppression impossible');
+    void action(`supprimer-${qui}`, async () => retirerSignature(await getDatabase(), contratId, qui), tr`Suppression impossible`);
 
   const supprimerPhoto = async () => {
-    if (await confirmer('Supprimer cette photo ?', 'La pièce d’identité ne sera plus jointe au contrat.', 'Supprimer', true))
-      await action('supprimer-photo', async () => definirPhotoPiece(await getDatabase(), contratId, null), 'Suppression impossible');
+    if (await confirmer(tr`Supprimer cette photo ?`, tr`La pièce d’identité ne sera plus jointe au contrat.`, tr`Supprimer`, true))
+      await action('supprimer-photo', async () => definirPhotoPiece(await getDatabase(), contratId, null), tr`Suppression impossible`);
   };
 
   const changerModele = async (m: ModeleContrat) => {
     if (d?.bail.signature_bailleur || d?.bail.signature_locataire) {
       const accord = await confirmer(
-        'Changer le modèle d’un contrat signé ?',
-        'Les signatures portaient sur l’ancien texte : elles seront effacées et il faudra signer à nouveau.',
-        'Changer',
+        tr`Changer le modèle d’un contrat signé ?`,
+        tr`Les signatures portaient sur l’ancien texte : elles seront effacées et il faudra signer à nouveau.`,
+        tr`Changer`,
         true
       );
       if (!accord) return;
@@ -168,7 +169,7 @@ export function BailScreen({
         await choisirModeleBail(await getDatabase(), contratId, m.texte);
         setChoixModele(false);
       },
-      'Changement impossible'
+      tr`Changement impossible`
     );
   };
 
@@ -179,9 +180,9 @@ export function BailScreen({
 
   const recommencer = async () => {
     const accord = await confirmer(
-      'Refaire signer à distance ?',
-      `La signature de ${d?.locataire.nom} (contrat et état des lieux d’entrée) et la photo de sa pièce seront effacées, l’ancien lien aussi. Un nouveau lien sera prêt à envoyer.`,
-      'Effacer et créer le lien',
+      tr`Refaire signer à distance ?`,
+      tr`La signature de ${d?.locataire.nom} (contrat et état des lieux d’entrée) et la photo de sa pièce seront effacées, l’ancien lien aussi. Un nouveau lien sera prêt à envoyer.`,
+      tr`Effacer et créer le lien`,
       true
     );
     if (!accord) return;
@@ -192,7 +193,7 @@ export function BailScreen({
         rafraichir();
         await envoyerNouveauLien();
       },
-      'Nouveau lien impossible'
+      tr`Nouveau lien impossible`
     );
   };
 
@@ -226,7 +227,7 @@ export function BailScreen({
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
-      <EnTete titre="Contrat de bail" sousTitre={`${d.locataire.nom} · ${d.logement}`} />
+      <EnTete titre={tr`Contrat de bail`} sousTitre={`${d.locataire.nom} · ${d.logement}`} />
       <ScrollView
         ref={attacher}
         onScroll={onScroll}
@@ -237,50 +238,57 @@ export function BailScreen({
           {signe ? <CheckCircle2 size={22} color={colors.white} /> : <FileSignature size={22} color={colors.attention} />}
           <View className="flex-1 ml-3">
             <Text className={`font-bold ${signe ? 'text-white' : 'text-ink'}`}>
-              {signe ? `Signé${papier ? ' sur papier' : ''} le ${formatDate(signeLe)}` : b.enregistre ? 'En attente des signatures' : 'À préparer'}
+              {signe ? tr`Signé${papier ? tr` sur papier` : ''} le ${formatDate(signeLe)}` : b.enregistre ? tr`En attente des signatures` : tr`À préparer`}
             </Text>
             <Text className={`text-sm ${signe ? 'text-white/80' : 'text-muted'}`}>
-              {papier ? 'Le papier signé est gardé ici. C’est lui qui fait foi.' : signe ? 'Partagez le PDF au locataire : chacun garde son exemplaire.' : 'Vérifiez les clauses, photographiez la pièce, puis signez.'}
+              {papier ? tr`Le papier signé est gardé ici. C’est lui qui fait foi.` : signe ? tr`Partagez le PDF au locataire : chacun garde son exemplaire.` : tr`Vérifiez les clauses, photographiez la pièce, puis signez.`}
             </Text>
           </View>
         </View>
 
-        <Etape numero={1} titre="Clauses du contrat" fait={b.enregistre}>
-          <LigneInfo libelle="Loyer · jour de paiement" valeur={`${formatFCFA(d.loyer)} · le ${d.jourEcheance}`} />
-          <LigneInfo libelle="Caution" valeur={formatFCFA(d.caution)} />
-          <LigneInfo libelle="Prise d’effet" valeur={formatDate(d.dateDebut)} />
-          <LigneInfo libelle="Durée · préavis" valeur={`${b.duree_annees} an(s) · ${b.preavis_mois} mois`} />
-          <LigneInfo libelle="Résiliation après" valeur={`${b.mois_impayes} mois d’impayés`} />
-          <LigneInfo libelle="Adresse du logement" valeur={b.adresse_logement ?? 'À compléter'} />
-          <LigneInfo libelle="Modèle de contrat" valeur={nomModele(modeles, d.modele)} />
+        <Etape numero={1} titre={tr`Clauses du contrat`} fait={b.enregistre}>
+          <LigneInfo libelle={tr`Loyer · jour de paiement`} valeur={tr`${formatFCFA(d.loyer)} · le ${d.jourEcheance}`} />
+          <LigneInfo libelle={tr`Caution`} valeur={formatFCFA(d.caution)} />
+          <LigneInfo libelle={tr`Prise d’effet`} valeur={formatDate(d.dateDebut)} />
+          <LigneInfo libelle={tr`Durée · préavis`} valeur={tr`${b.duree_annees} an(s) · ${b.preavis_mois} mois`} />
+          <LigneInfo libelle={tr`Résiliation après`} valeur={tr`${b.mois_impayes} mois d’impayés`} />
+          <LigneInfo libelle={tr`Adresse du logement`} valeur={b.adresse_logement ?? tr`À compléter`} />
+          <LigneInfo libelle={tr`Modèle de contrat`} valeur={nomModele(modeles, d.modele)} />
+          {d.locataire.langue === 'en' && d.langue !== 'en' ? (
+            <Text className="text-xs text-muted">
+              {b.signature_bailleur || b.signature_locataire
+                ? tr`Ce locataire est anglophone, mais ce contrat a été signé en français : il reste en français.`
+                : tr`Ce locataire est anglophone, mais ce modèle est rédigé en français. Pour un contrat en anglais, choisissez le modèle Habitation (Onílé).`}
+            </Text>
+          ) : null}
           <View className="mt-3 gap-3">
-            <Bouton titre={b.enregistre ? 'Modifier les clauses' : 'Vérifier et enregistrer'} variante={b.enregistre ? 'secondaire' : 'principal'} onPress={() => setClauses(true)} />
-            {b.enregistre ? <Bouton titre="Changer de modèle" variante="secondaire" onPress={() => setChoixModele(true)} /> : null}
+            <Bouton titre={b.enregistre ? tr`Modifier les clauses` : tr`Vérifier et enregistrer`} variante={b.enregistre ? 'secondaire' : 'principal'} onPress={() => setClauses(true)} />
+            {b.enregistre ? <Bouton titre={tr`Changer de modèle`} variante="secondaire" onPress={() => setChoixModele(true)} /> : null}
           </View>
           {b.enregistre && (b.signature_bailleur || b.signature_locataire) ? (
-            <Text className="text-xs text-muted mt-2">Les signatures restent enregistrées. Seul un changement réel des clauses les efface.</Text>
+            <Text className="text-xs text-muted mt-2">{tr`Les signatures restent enregistrées. Seul un changement réel des clauses les efface.`}</Text>
           ) : null}
         </Etape>
 
-        <Etape numero={2} titre="Pièce d’identité du locataire" fait={Boolean(b.photo_piece)} facultatif>
+        <Etape numero={2} titre={tr`Pièce d’identité du locataire`} fait={Boolean(b.photo_piece)} facultatif>
           {b.photo_piece ? (
             <>
               <Image
                 source={{ uri: b.photo_piece }}
                 style={{ width: '100%', aspectRatio: 1.586, borderRadius: 12, backgroundColor: colors.background }}
                 resizeMode="contain"
-                accessibilityLabel="Pièce d’identité"
+                accessibilityLabel={tr`Pièce d’identité`}
               />
               <Bouton
-                titre="Enregistrer / partager la photo"
+                titre={tr`Enregistrer / partager la photo`}
                 variante="discret"
                 icone={<Download size={18} color={colors.primary} />}
                 onPress={() =>
-                  partagerImage(b.photo_piece!, `Piece-identite-${d.locataire.nom}`).catch((error: unknown) => informer('Partage impossible', erreurTexte(error)))
+                  partagerImage(b.photo_piece!, `Piece-identite-${d.locataire.nom}`).catch((error: unknown) => informer(tr`Partage impossible`, erreurTexte(error)))
                 }
               />
               <Bouton
-                titre="Supprimer la photo"
+                titre={tr`Supprimer la photo`}
                 variante="discret"
                 icone={<Trash2 size={18} color={colors.danger} />}
                 onPress={() => void supprimerPhoto()}
@@ -288,11 +296,11 @@ export function BailScreen({
               />
             </>
           ) : (
-            <Text className="text-muted text-sm">Photographiez la carte d’identité (ou le passeport) : elle est jointe au contrat en annexe.</Text>
+            <Text className="text-muted text-sm">{tr`Photographiez la carte d’identité (ou le passeport) : elle est jointe au contrat en annexe.`}</Text>
           )}
           <View className="flex-row gap-3 mt-3">
             <Bouton
-              titre="Photographier"
+              titre={tr`Photographier`}
               className="flex-1"
               variante="secondaire"
               icone={<Camera size={18} color={colors.primary} />}
@@ -300,7 +308,7 @@ export function BailScreen({
               chargement={enCours === 'photo'}
             />
             <Bouton
-              titre="Galerie"
+              titre={tr`Galerie`}
               className="flex-1"
               variante="secondaire"
               icone={<ImageIcon size={18} color={colors.primary} />}
@@ -309,21 +317,21 @@ export function BailScreen({
           </View>
         </Etape>
 
-        <Etape numero={3} titre="Signatures" fait={signe}>
+        <Etape numero={3} titre={tr`Signatures`} fait={signe}>
           <BlocSignature
-            titre="Le locataire"
+            titre={tr`Le locataire`}
             nom={d.locataire.nom}
             image={b.signature_locataire}
             onSupprimer={() => supprimerSignature('locataire')}
             // Le locataire lit d'abord le contrat complet, puis signe depuis l'aperçu.
             onSigner={() =>
-              ouvrirApercu(() => preparerContrat(contratId), { titre: 'Lu et approuvé : signer', onPress: () => setSignataire('locataire') })
+              ouvrirApercu(() => preparerContrat(contratId), { titre: tr`Lu et approuvé : signer`, onPress: () => setSignataire('locataire') })
             }
             supplement={
               <>
                 {donnees?.signatureEtat ? (
                   <Bouton
-                    titre="Utiliser la signature de l’état des lieux"
+                    titre={tr`Utiliser la signature de l’état des lieux`}
                     icone={<PenLine size={18} color={colors.white} />}
                     onPress={() => signer('locataire', donnees.signatureEtat!)}
                     chargement={enCours === 'signer-locataire'}
@@ -348,7 +356,7 @@ export function BailScreen({
           {aRefaire ? (
             <View className="mb-3 gap-2">
               <Bouton
-                titre="Refaire signer par lien"
+                titre={tr`Refaire signer par lien`}
                 variante="secondaire"
                 icone={<Link2 size={18} color={colors.primary} />}
                 onPress={() => void recommencer()}
@@ -356,13 +364,13 @@ export function BailScreen({
               />
               <Text className="text-xs text-muted">
                 {enCours === 'recommencer'
-                  ? 'Préparation du lien. Cela peut prendre une minute.'
-                  : 'Efface la signature et la photo du locataire, puis prépare un nouveau lien. Votre signature reste.'}
+                  ? tr`Préparation du lien. Cela peut prendre une minute.`
+                  : tr`Efface la signature et la photo du locataire, puis prépare un nouveau lien. Votre signature reste.`}
               </Text>
             </View>
           ) : null}
           <BlocSignature
-            titre="Le bailleur"
+            titre={tr`Le bailleur`}
             nom={d.bailleur.nom}
             image={b.signature_bailleur}
             onSupprimer={() => supprimerSignature('bailleur')}
@@ -370,7 +378,7 @@ export function BailScreen({
             supplement={
               d.bailleur.signatureProfil && !b.signature_bailleur ? (
                 <Bouton
-                  titre="Apposer ma signature enregistrée"
+                  titre={tr`Apposer ma signature enregistrée`}
                   icone={<PenLine size={18} color={colors.white} />}
                   onPress={() => signer('bailleur', d.bailleur.signatureProfil!)}
                   chargement={enCours === 'signer-bailleur'}
@@ -380,28 +388,28 @@ export function BailScreen({
           />
         </Etape>
 
-        <Etape numero={4} titre="État des lieux" fait={false} facultatif>
-          <Text className="text-muted text-sm">Faites le tour du logement avec le locataire : chaque élément est noté bon, moyen ou mauvais, puis signé.</Text>
+        <Etape numero={4} titre={tr`État des lieux`} fait={false} facultatif>
+          <Text className="text-muted text-sm">{tr`Faites le tour du logement avec le locataire : chaque élément est noté bon, moyen ou mauvais, puis signé.`}</Text>
           <View className="flex-row gap-3 mt-3">
-            <Bouton titre="Entrée" className="flex-1" variante="secondaire" icone={<ClipboardCheck size={18} color={colors.primary} />} onPress={() => onEtatDesLieux('entree')} />
-            <Bouton titre="Sortie" className="flex-1" variante="secondaire" icone={<ClipboardCheck size={18} color={colors.primary} />} onPress={() => onEtatDesLieux('sortie')} />
+            <Bouton titre={tr`Entrée`} className="flex-1" variante="secondaire" icone={<ClipboardCheck size={18} color={colors.primary} />} onPress={() => onEtatDesLieux('entree')} />
+            <Bouton titre={tr`Sortie`} className="flex-1" variante="secondaire" icone={<ClipboardCheck size={18} color={colors.primary} />} onPress={() => onEtatDesLieux('sortie')} />
           </View>
         </Etape>
 
         <SignerPapier contratId={contratId} type="contrat" papier={papier} preparer={assurerClauses} onChange={rafraichir} />
 
         <Bouton
-          titre={signe && !papier ? 'Voir et partager le contrat signé' : 'Lire le contrat'}
+          titre={signe && !papier ? tr`Voir et partager le contrat signé` : tr`Lire le contrat`}
           variante={signe && !papier ? 'action' : 'secondaire'}
           icone={<Share2 size={18} color={signe && !papier ? colors.ink : colors.primary} />}
           onPress={() => ouvrirApercu(() => preparerContrat(contratId))}
         />
         {donnees?.aEtatDesLieux ? (
           <View>
-            <Text className="text-muted text-sm mb-2">L’état des lieux est joint au contrat. Pour les imprimer ou les envoyer à part :</Text>
+            <Text className="text-muted text-sm mb-2">{tr`L’état des lieux est joint au contrat. Pour les imprimer ou les envoyer à part :`}</Text>
             <View className="flex-row gap-3">
-              <Bouton titre="Contrat seul" className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerContrat(contratId, false))} />
-              <Bouton titre="État des lieux" className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerEtatDesLieux(contratId))} />
+              <Bouton titre={tr`Contrat seul`} className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerContrat(contratId, false))} />
+              <Bouton titre={tr`État des lieux`} className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerEtatDesLieux(contratId))} />
             </View>
           </View>
         ) : null}
@@ -411,16 +419,16 @@ export function BailScreen({
         ouverte={camera}
         onFermer={() => setCamera(false)}
         onPhoto={(image) => void enregistrerPhoto(image)}
-        consigne="Placez la carte d’identité dans le cadre, bien éclairée, puis appuyez sur le bouton."
+        consigne={tr`Placez la carte d’identité dans le cadre, bien éclairée, puis appuyez sur le bouton.`}
       />
-      <Feuille ouverte={choixModele} onFermer={() => setChoixModele(false)} titre="Modèle de ce contrat">
-        <Text className="text-muted">Pour lire ou modifier un modèle : Plus, puis Modèles de contrat.</Text>
+      <Feuille ouverte={choixModele} onFermer={() => setChoixModele(false)} titre={tr`Modèle de ce contrat`}>
+        <Text className="text-muted">{tr`Pour lire ou modifier un modèle : Plus, puis Modèles de contrat.`}</Text>
         {modeles.map((m) => {
           const actuel = nomModele(modeles, d.modele) === m.nom;
           return (
             <Bouton
               key={m.nom}
-              titre={actuel ? `${m.nom} (actuel)` : m.nom}
+              titre={actuel ? tr`${m.nom} (actuel)` : m.nom}
               variante="secondaire"
               onPress={() => changerModele(m)}
               desactive={actuel}
@@ -429,7 +437,7 @@ export function BailScreen({
           );
         })}
       </Feuille>
-      <Feuille ouverte={clauses} onFermer={() => setClauses(false)} titre="Clauses du contrat">
+      <Feuille ouverte={clauses} onFermer={() => setClauses(false)} titre={tr`Clauses du contrat`}>
         <FormClauses
           contratId={contratId}
           initial={b}
@@ -442,14 +450,14 @@ export function BailScreen({
       <Feuille
         ouverte={signataire !== null}
         onFermer={() => setSignataire(null)}
-        titre={signataire === 'bailleur' ? 'Signature du bailleur' : 'Signature du locataire'}
+        titre={signataire === 'bailleur' ? tr`Signature du bailleur` : tr`Signature du locataire`}
       >
         {signataire ? (
           <>
             <Text className="text-muted">
               {signataire === 'locataire'
-                ? `${d.locataire.nom} a lu le contrat : il signe ci-dessous, au doigt.`
-                : 'Signez sur place, au doigt.'}
+                ? tr`${d.locataire.nom} a lu le contrat : il signe ci-dessous, au doigt.`
+                : tr`Signez sur place, au doigt.`}
             </Text>
             <PadSignature
               nom={signataire === 'bailleur' ? d.bailleur.nom : d.locataire.nom}
@@ -471,7 +479,7 @@ function Etape({ numero, titre, fait, facultatif, children }: { numero: number; 
           {fait ? <CheckCircle2 size={16} color={colors.white} /> : <Text className="text-primary font-bold text-sm">{numero}</Text>}
         </View>
         <Text className="font-bold text-ink ml-2 flex-1">{titre}</Text>
-        {facultatif ? <Badge libelle="Conseillé" ton="neutre" /> : null}
+        {facultatif ? <Badge libelle={tr`Conseillé`} ton="neutre" /> : null}
       </View>
       {children}
     </Carte>
@@ -503,7 +511,7 @@ function FormClauses({ contratId, initial, onEnregistre }: { contratId: number; 
     if (
       (initial.signature_bailleur || initial.signature_locataire) &&
       JSON.stringify(v) !== JSON.stringify(depart) &&
-      !(await confirmer('Modifier un contrat signé ?', 'Les signatures portaient sur l’ancien texte : elles seront effacées et il faudra signer à nouveau.', 'Modifier', true))
+      !(await confirmer(tr`Modifier un contrat signé ?`, tr`Les signatures portaient sur l’ancien texte : elles seront effacées et il faudra signer à nouveau.`, tr`Modifier`, true))
     )
       return;
     setEnCours(true);
@@ -537,26 +545,26 @@ function FormClauses({ contratId, initial, onEnregistre }: { contratId: number; 
 
   return (
     <>
-      <Text className="text-muted">Loyer, caution, jour de paiement et date d’entrée viennent du contrat de location (fiche locataire).</Text>
-      <Champ libelle="Adresse du logement" placeholder="Quartier, ville" {...champ('adresse_logement')} />
+      <Text className="text-muted">{tr`Loyer, caution, jour de paiement et date d’entrée viennent du contrat de location (fiche locataire).`}</Text>
+      <Champ libelle={tr`Adresse du logement`} placeholder={tr`Quartier, ville`} {...champ('adresse_logement')} />
       <View className="flex-row gap-3">
-        {petit('Chambres', 'chambres')}
-        {petit('Salon', 'salon')}
+        {petit(tr`Chambres`, 'chambres')}
+        {petit(tr`Salon`, 'salon')}
       </View>
       <View className="flex-row gap-3">
-        {petit('Cuisine', 'cuisine')}
-        {petit('Salle de bain', 'salle_de_bain')}
+        {petit(tr`Cuisine`, 'cuisine')}
+        {petit(tr`Salle de bain`, 'salle_de_bain')}
       </View>
-      <Champ libelle="Autres (facultatif)" placeholder="Ex. douche interne, compteur" {...champ('autres')} />
-      <Champ libelle="Adresse du locataire" placeholder="Adresse actuelle (facultatif)" {...champ('locataire_adresse')} />
+      <Champ libelle={tr`Autres (facultatif)`} placeholder={tr`Ex. douche interne, compteur`} {...champ('autres')} />
+      <Champ libelle={tr`Adresse du locataire`} placeholder={tr`Adresse actuelle (facultatif)`} {...champ('locataire_adresse')} />
       <View className="flex-row gap-3">
-        {petit('Durée (années)', 'duree_annees')}
-        {petit('Préavis (mois)', 'preavis_mois')}
+        {petit(tr`Durée (années)`, 'duree_annees')}
+        {petit(tr`Préavis (mois)`, 'preavis_mois')}
       </View>
-      <Champ libelle="Mois d’impayés avant résiliation" keyboardType="number-pad" {...champ('mois_impayes')} />
-      <Champ libelle="Fait à" placeholder="Ville" {...champ('fait_a')} />
+      <Champ libelle={tr`Mois d’impayés avant résiliation`} keyboardType="number-pad" {...champ('mois_impayes')} />
+      <Champ libelle={tr`Fait à`} placeholder={tr`Ville`} {...champ('fait_a')} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer les clauses" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer les clauses`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }

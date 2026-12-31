@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Feuille } from './Feuille';
 import { Bouton, Champ, Choix } from './kit';
 import { Text } from './Text';
+import { tr } from '../../i18n';
 
-const MOTIFS_COURANTS = ['Erreur de saisie', 'Doublon', 'Montant erroné', 'Annulé à la demande du locataire'];
+const MOTIFS_COURANTS = [tr`Erreur de saisie`, tr`Doublon`, tr`Montant erroné`, tr`Annulé à la demande du locataire`];
 
 /**
  * Demande le motif d'une annulation (obligatoire pour la traçabilité), puis exécute l'action.
@@ -41,13 +42,13 @@ function Formulaire({ explication, libelleAction, onValider }: { explication: st
 
   const valider = async () => {
     const motif = choix === 'autre' ? autre.trim() : choix;
-    if (!motif) return setErreur('Précisez le motif.');
+    if (!motif) return setErreur(tr`Précisez le motif.`);
     setEnCours(true);
     setErreur('');
     try {
       await onValider(motif);
     } catch (error) {
-      setErreur(error instanceof Error ? error.message : 'Action impossible.');
+      setErreur(error instanceof Error ? error.message : tr`Action impossible.`);
       setEnCours(false);
     }
   };
@@ -56,12 +57,12 @@ function Formulaire({ explication, libelleAction, onValider }: { explication: st
     <>
       <Text className="text-muted">{explication}</Text>
       <Choix
-        libelle="Motif"
-        options={[...MOTIFS_COURANTS.map((m) => ({ valeur: m, libelle: m })), { valeur: 'autre', libelle: 'Autre motif…' }]}
+        libelle={tr`Motif`}
+        options={[...MOTIFS_COURANTS.map((m) => ({ valeur: m, libelle: m })), { valeur: 'autre', libelle: tr`Autre motif…` }]}
         valeur={choix}
         onChange={setChoix}
       />
-      {choix === 'autre' ? <Champ libelle="Motif" value={autre} onChangeText={setAutre} placeholder="Décrivez la raison" /> : null}
+      {choix === 'autre' ? <Champ libelle={tr`Motif`} value={autre} onChangeText={setAutre} placeholder={tr`Décrivez la raison`} /> : null}
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
       <Bouton titre={libelleAction} variante="danger" onPress={valider} chargement={enCours} />
     </>

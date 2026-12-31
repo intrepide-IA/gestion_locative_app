@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { estImageDetourable, SOURCE_DETOURAGE } from '../../domain/detourage';
+import { tr } from '../../i18n';
 
 const DELAI_MS = 15_000;
 
@@ -18,7 +19,7 @@ export function Detourage({ image, onFini }: { image: string; onFini: (image: st
     <View style={{ width: 1, height: 1, opacity: 0 }} pointerEvents="none">
       <WebView
         source={{
-          html: `<!doctype html><script>${SOURCE_DETOURAGE}
+          html: tr`<!doctype html><script>${SOURCE_DETOURAGE}
 detourerImage('${image}', function (r) { window.ReactNativeWebView.postMessage(r || ''); });</script>`,
         }}
         originWhitelist={['about:*', 'data:*']}

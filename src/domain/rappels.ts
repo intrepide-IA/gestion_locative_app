@@ -4,6 +4,7 @@
  */
 import { formatDate, formatFCFA, formatMois } from './format';
 import { ajouterJours, LIBELLES_STOCK, type EtatStock } from './electricite';
+import { langueCourante, tr } from '../i18n';
 
 export interface RappelSouhaite {
   cle: string;
@@ -56,9 +57,9 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
   for (const e of d.echeancesImpayees) {
     const montant = `${formatFCFA(e.reste)} (${e.logement_reference})`;
     const qui = e.locataire_nom;
-    futur({ cle: `loyer-${e.id}-j-3`, type: 'loyer', titre: qui, corps: `Loyer de ${montant} attendu dans 3 jours.`, date: aHeure(e.date_echeance, -3) });
-    futur({ cle: `loyer-${e.id}-j`, type: 'loyer', titre: qui, corps: `Loyer de ${montant} attendu aujourd’hui.`, date: aHeure(e.date_echeance) });
-    futur({ cle: `loyer-${e.id}-j+3`, type: 'loyer', titre: qui, corps: `Loyer de ${montant} toujours pas réglé, 3 jours après l’échéance.`, date: aHeure(e.date_echeance, 3) });
+    futur({ cle: `loyer-${e.id}-j-3`, type: 'loyer', titre: qui, corps: tr`Loyer de ${montant} attendu dans 3 jours.`, date: aHeure(e.date_echeance, -3) });
+    futur({ cle: `loyer-${e.id}-j`, type: 'loyer', titre: qui, corps: tr`Loyer de ${montant} attendu aujourd’hui.`, date: aHeure(e.date_echeance) });
+    futur({ cle: `loyer-${e.id}-j+3`, type: 'loyer', titre: qui, corps: tr`Loyer de ${montant} toujours pas réglé, 3 jours après l’échéance.`, date: aHeure(e.date_echeance, 3) });
   }
 
   for (const c of d.contratsAvecFin) {
@@ -66,7 +67,7 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
       cle: `fin-${c.id}-${c.date_fin}`,
       type: 'fin_contrat',
       titre: c.locataire_nom,
-      corps: `Son contrat (${c.logement_reference}) se termine dans 7 jours.`,
+      corps: tr`Son contrat (${c.logement_reference}) se termine dans 7 jours.`,
       date: aHeure(c.date_fin, -7),
     });
   }
@@ -81,10 +82,10 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
       titre: s.locataire_nom,
       corps:
         s.etat === 'bas'
-          ? `Plus que ${String(s.stock).replace('.', ',')} kWh d’électricité.`
+          ? tr`Plus que ${String(s.stock).replace('.', ',')} kWh d’électricité.`
           : s.etat === 'epuise'
-            ? 'Crédit d’électricité épuisé.'
-            : `Électricité consommée sans crédit : ${String(-s.stock).replace('.', ',')} kWh.`,
+            ? tr`Crédit d’électricité épuisé.`
+            : tr`Électricité consommée sans crédit : ${String(-s.stock).replace('.', ',')} kWh.`,
       date: new Date(maintenant.getTime() + 5000),
     });
   }
@@ -93,20 +94,20 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
   const kwh = (n: number) => String(n).replace('.', ',');
   for (const s of d.stocks) {
     if (s.achetes === 0 || s.stock <= 0 || !s.epuisement_estime) continue;
-    const coupure = s.index_coupure !== undefined ? ` Index de coupure : ${kwh(s.index_coupure)}.` : '';
+    const coupure = s.index_coupure !== undefined ? tr` Index de coupure : ${kwh(s.index_coupure)}.` : '';
     const base = `kwh-verif-${s.contrat_id}-${s.achetes}-${s.consommes}`;
     futur({
       cle: `${base}-j-1`,
       type: 'electricite',
       titre: s.locataire_nom,
-      corps: `Son crédit d’électricité devrait s’épuiser demain.${coupure}`,
+      corps: tr`Son crédit d’électricité devrait s’épuiser demain.${coupure}`,
       date: aHeure(s.epuisement_estime, -1, 18),
     });
     futur({
       cle: `${base}-j`,
       type: 'electricite',
       titre: s.locataire_nom,
-      corps: `Son crédit d’électricité devrait s’épuiser aujourd’hui : passez voir le compteur.${coupure}`,
+      corps: tr`Son crédit d’électricité devrait s’épuiser aujourd’hui : passez voir le compteur.${coupure}`,
       date: aHeure(s.epuisement_estime),
     });
   }
@@ -118,7 +119,7 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
       cle: `releve-${s.contrat_id}-${s.dernier_releve_le}`,
       type: 'electricite',
       titre: s.locataire_nom,
-      corps: 'Pas de relevé de compteur depuis une semaine.',
+      corps: tr`Pas de relevé de compteur depuis une semaine.`,
       date: aHeure(ajouterJours(s.dernier_releve_le, 7)),
     });
   }
@@ -130,8 +131,8 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
     rappels.push({
       cle: `sauvegarde-${mois.getFullYear()}-${String(mois.getMonth() + 1).padStart(2, '0')}`,
       type: 'sauvegarde',
-      titre: 'Sauvegarde du mois',
-      corps: 'Téléphone perdu, volé ou en panne : sans sauvegarde, vos données sont perdues. Faites votre sauvegarde du mois. Touchez ici.',
+      titre: tr`Sauvegarde du mois`,
+      corps: tr`Téléphone perdu, volé ou en panne : sans sauvegarde, vos données sont perdues. Faites votre sauvegarde du mois. Touchez ici.`,
       date: mois,
     });
   }
@@ -169,8 +170,8 @@ export function ecartJours(de: string, a: string): number {
 }
 
 const ORDRE: Record<GraviteAlerte, number> = { urgent: 0, attention: 1, info: 2 };
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-const kwh = (n: number) => `${String(Math.round(n * 10) / 10).replace('.', ',')} kWh`;
+const enJours = (n: number) => (n > 1 ? tr`${n} jours` : tr`${n} jour`);
+const kwh = (n: number) => `${String(Math.round(n * 10) / 10).replace('.', langueCourante() === 'en' ? '.' : ',')} kWh`;
 const prenom = (nom: string) => nom.trim().split(/\s+/)[0];
 
 /**
@@ -183,8 +184,8 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
   for (const e of d.echeancesImpayees) {
     const ecart = ecartJours(jour, e.date_echeance);
     const qui = e.locataire_nom;
-    const leLoyer = e.mois && e.annee ? `Le loyer de ${formatMois(e.mois, e.annee)}` : 'Le loyer';
-    const dejaVerse = e.montant_du && e.montant_du > e.reste ? ` ${formatFCFA(e.montant_du - e.reste)} déjà versés sur ${formatFCFA(e.montant_du)}.` : '';
+    const leLoyer = e.mois && e.annee ? tr`Le loyer de ${formatMois(e.mois, e.annee)}` : tr`Le loyer`;
+    const dejaVerse = e.montant_du && e.montant_du > e.reste ? tr` ${formatFCFA(e.montant_du - e.reste)} déjà versés sur ${formatFCFA(e.montant_du)}.` : '';
     const commun = { qui, locataireId: e.locataire_id, contratId: e.contrat_id, jour: e.date_echeance, detail: `${formatFCFA(e.reste)} · ${e.logement_reference}` };
     if (ecart < 0) {
       alertes.push({
@@ -192,8 +193,8 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
         cle: `loyer-${e.id}`,
         type: 'loyer',
         gravite: 'urgent',
-        titre: `Loyer en retard de ${pluriel(-ecart, 'jour')}`,
-        description: `${leLoyer} (${e.logement_reference}) était attendu le ${formatDate(e.date_echeance)}. Il reste ${formatFCFA(e.reste)} à payer.${dejaVerse} Relancez ${prenom(qui)} ou encaissez le paiement depuis sa fiche.`,
+        titre: tr`Loyer en retard de ${enJours(-ecart)}`,
+        description: tr`${leLoyer} (${e.logement_reference}) était attendu le ${formatDate(e.date_echeance)}. Il reste ${formatFCFA(e.reste)} à payer.${dejaVerse} Relancez ${prenom(qui)} ou encaissez le paiement depuis sa fiche.`,
       });
     } else if (ecart <= 3) {
       alertes.push({
@@ -201,8 +202,8 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
         cle: `loyer-${e.id}`,
         type: 'loyer',
         gravite: 'attention',
-        titre: ecart === 0 ? 'Loyer à percevoir aujourd’hui' : `Loyer attendu dans ${pluriel(ecart, 'jour')}`,
-        description: `${leLoyer} (${e.logement_reference}) est attendu le ${formatDate(e.date_echeance)} : ${formatFCFA(e.reste)}.${dejaVerse} Vous pouvez envoyer un petit rappel à ${prenom(qui)} sur WhatsApp.`,
+        titre: ecart === 0 ? tr`Loyer à percevoir aujourd’hui` : tr`Loyer attendu dans ${enJours(ecart)}`,
+        description: tr`${leLoyer} (${e.logement_reference}) est attendu le ${formatDate(e.date_echeance)} : ${formatFCFA(e.reste)}.${dejaVerse} Vous pouvez envoyer un petit rappel à ${prenom(qui)} sur WhatsApp.`,
       });
     }
   }
@@ -214,13 +215,13 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
       cle: `fin-${c.id}`,
       type: 'fin_contrat',
       gravite: ecart <= 7 ? 'urgent' : 'attention',
-      titre: ecart < 0 ? 'Contrat arrivé à échéance' : ecart === 0 ? 'Le contrat se termine aujourd’hui' : `Fin de contrat dans ${pluriel(ecart, 'jour')}`,
+      titre: ecart < 0 ? tr`Contrat arrivé à échéance` : ecart === 0 ? tr`Le contrat se termine aujourd’hui` : tr`Fin de contrat dans ${enJours(ecart)}`,
       qui: c.locataire_nom,
       detail: c.logement_reference,
       description:
         ecart < 0
-          ? `Le contrat de ${c.locataire_nom} pour ${c.logement_reference} a pris fin le ${formatDate(c.date_fin)}. Prolongez-le, ou enregistrez la sortie avec l’état des lieux.`
-          : `Le contrat de ${c.locataire_nom} pour ${c.logement_reference} se termine le ${formatDate(c.date_fin)}. Voyez avec ${prenom(c.locataire_nom)} s’il renouvelle, sinon préparez l’état des lieux de sortie.`,
+          ? tr`Le contrat de ${c.locataire_nom} pour ${c.logement_reference} a pris fin le ${formatDate(c.date_fin)}. Prolongez-le, ou enregistrez la sortie avec l’état des lieux.`
+          : tr`Le contrat de ${c.locataire_nom} pour ${c.logement_reference} se termine le ${formatDate(c.date_fin)}. Voyez avec ${prenom(c.locataire_nom)} s’il renouvelle, sinon préparez l’état des lieux de sortie.`,
       jour: c.date_fin,
       locataireId: c.locataire_id,
       contratId: c.id,
@@ -229,7 +230,7 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
 
   for (const s of d.stocks) {
     const ou = s.logement_reference ? ` (${s.logement_reference})` : '';
-    const coupure = s.index_coupure !== undefined ? ` Coupure à l’index ${String(s.index_coupure).replace('.', ',')}.` : '';
+    const coupure = s.index_coupure !== undefined ? tr` Coupure à l’index ${String(s.index_coupure).replace('.', ',')}.` : '';
     const commun = { qui: s.locataire_nom, locataireId: s.locataire_id, contratId: s.contrat_id };
     if (s.etat === 'ok' && s.achetes > 0 && s.epuisement_estime) {
       const reste = ecartJours(jour, s.epuisement_estime);
@@ -239,10 +240,10 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
           cle: `kwh-${s.contrat_id}`,
           type: 'electricite',
           gravite: 'attention',
-          titre: reste <= 0 ? 'Électricité : crédit estimé épuisé' : `Électricité : épuisement estimé dans ${pluriel(reste, 'jour')}`,
-          detail: s.index_coupure !== undefined ? `Coupure à l’index ${String(s.index_coupure).replace('.', ',')}` : '',
-          description: `D’après sa consommation, le crédit de ${s.locataire_nom}${ou} devrait finir ${
-            reste <= 0 ? 'aujourd’hui' : `le ${formatDate(s.epuisement_estime)}`
+          titre: reste <= 0 ? tr`Électricité : crédit estimé épuisé` : tr`Électricité : épuisement estimé dans ${enJours(reste)}`,
+          detail: s.index_coupure !== undefined ? tr`Coupure à l’index ${String(s.index_coupure).replace('.', ',')}` : '',
+          description: tr`D’après sa consommation, le crédit de ${s.locataire_nom}${ou} devrait finir ${
+            reste <= 0 ? tr`aujourd’hui` : tr`le ${formatDate(s.epuisement_estime)}`
           } (${kwh(s.stock)} restants au dernier relevé).${coupure} Passez relever le compteur ou prévenez votre locataire.`,
           jour: s.epuisement_estime,
         });
@@ -256,14 +257,14 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
       cle: `kwh-${s.contrat_id}`,
       type: 'electricite',
       gravite: s.etat === 'bas' ? 'attention' : 'urgent',
-      titre: `Électricité : ${LIBELLES_STOCK[s.etat].toLowerCase()}`,
-      detail: `${kwh(s.stock)} restants${s.index_coupure !== undefined ? ` · coupure à l’index ${String(s.index_coupure).replace('.', ',')}` : ''}`,
+      titre: tr`Électricité : ${tr(LIBELLES_STOCK[s.etat]).toLowerCase()}`,
+      detail: tr`${kwh(s.stock)} restants${s.index_coupure !== undefined ? tr` · coupure à l’index ${String(s.index_coupure).replace('.', ',')}` : ''}`,
       description:
         s.etat === 'bas'
-          ? `Il ne reste que ${kwh(s.stock)} à ${s.locataire_nom}${ou} sur ${kwh(s.achetes)} achetés.${coupure} Prévenez votre locataire pour qu’une recharge soit faite à temps.`
+          ? tr`Il ne reste que ${kwh(s.stock)} à ${s.locataire_nom}${ou} sur ${kwh(s.achetes)} achetés.${coupure} Prévenez votre locataire pour qu’une recharge soit faite à temps.`
           : s.etat === 'epuise'
-            ? `Le crédit d’électricité de ${s.locataire_nom}${ou} est épuisé.${coupure} Une recharge est nécessaire avant de continuer à consommer.`
-            : `${s.locataire_nom}${ou} a consommé ${kwh(-s.stock)} de plus que ce qui a été payé${du ? `, soit ${formatFCFA(du)} à régler` : ''}.${coupure} Envoyez-lui l’avis d’électricité depuis le compteur.`,
+            ? tr`Le crédit d’électricité de ${s.locataire_nom}${ou} est épuisé.${coupure} Une recharge est nécessaire avant de continuer à consommer.`
+            : tr`${s.locataire_nom}${ou} a consommé ${kwh(-s.stock)} de plus que ce qui a été payé${du ? tr`, soit ${formatFCFA(du)} à régler` : ''}.${coupure} Envoyez-lui l’avis d’électricité depuis le compteur.`,
       jour,
     });
   }
@@ -274,11 +275,11 @@ export function alertesEnCours(d: DonneesRappels & { derniereSauvegarde: string 
       cle: 'sauvegarde',
       type: 'sauvegarde',
       gravite: 'info',
-      titre: ancienne === null ? 'Aucune sauvegarde de vos données' : `Dernière sauvegarde il y a ${ancienne} jours`,
+      titre: ancienne === null ? tr`Aucune sauvegarde de vos données` : tr`Dernière sauvegarde il y a ${ancienne} jours`,
       qui: null,
-      detail: 'Exportez une copie et gardez-la hors du téléphone.',
-      description: `${
-        ancienne === null ? 'Vous n’avez encore jamais sauvegardé vos données.' : `Votre dernière sauvegarde date du ${formatDate(d.derniereSauvegarde!.slice(0, 10))}.`
+      detail: tr`Exportez une copie et gardez-la hors du téléphone.`,
+      description: tr`${
+        ancienne === null ? tr`Vous n’avez encore jamais sauvegardé vos données.` : tr`Votre dernière sauvegarde date du ${formatDate(d.derniereSauvegarde!.slice(0, 10))}.`
       } Si le téléphone est perdu, volé ou en panne, la sauvegarde est le seul moyen de tout récupérer. Envoyez-la sur WhatsApp à vous-même ou sur Google Drive.`,
       jour,
     });

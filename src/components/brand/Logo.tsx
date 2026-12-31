@@ -3,6 +3,7 @@ import { Text } from '../ui/Text';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /** Vert de la bande du symbole (légèrement plus clair que le vert principal, comme sur le guide de marque). */
 const VERT_BANDE = '#17885A';
@@ -14,7 +15,7 @@ export function LogoSymbole({ taille = 64, variante = 'couleur' }: { taille?: nu
   const surFondVert = variante === 'fond-vert';
   const trait = surFondVert ? colors.white : colors.primary;
   return (
-    <Svg width={taille} height={taille} viewBox="0 0 512 512" accessibilityLabel="Logo Onílé">
+    <Svg width={taille} height={taille} viewBox="0 0 512 512" accessibilityLabel={tr`Logo Onílé`}>
       <Path
         d="M118 392V214L252 96l134 116v26"
         fill="none"
@@ -62,11 +63,11 @@ export function Logo({ variante = 'couleur', disposition = 'verticale', taille =
           className={`${couleurNom} font-bold`}
           style={{ fontSize: Math.round(taille * (horizontal ? 0.5 : 0.48)), letterSpacing: -0.5 }}
         >
-          Onílé
+          {tr`Onílé`}
         </Text>
         {avecSignature ? (
           <Text className={`${couleurSignature} font-medium`} style={{ fontSize: Math.max(11, Math.round(taille * 0.17)) }}>
-            Gérer aujourd’hui, habiter demain
+            {tr`Gérer aujourd’hui, habiter demain`}
           </Text>
         ) : null}
       </View>

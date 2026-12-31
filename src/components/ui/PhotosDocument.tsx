@@ -7,6 +7,7 @@ import { Check, X } from 'lucide-react-native';
 import { Text } from './Text';
 import { Bouton } from './kit';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /**
  * Appareil photo pour un document de plusieurs pages (contrat, état des lieux) : une photo par page,
@@ -31,10 +32,10 @@ export function PhotosDocument({ ouverte, onFermer, onTermine }: { ouverte: bool
     setErreur('');
     try {
       const photo = await camera.current.takePictureAsync({ quality: 0.9, skipProcessing: false });
-      if (!photo?.uri) throw new Error('Photo non prise.');
+      if (!photo?.uri) throw new Error(tr`Photo non prise.`);
       setPages((p) => [...p, photo.uri]);
     } catch (error) {
-      setErreur(error instanceof Error ? error.message : 'Photo impossible.');
+      setErreur(error instanceof Error ? error.message : tr`Photo impossible.`);
     } finally {
       setEnCours(false);
     }
@@ -54,38 +55,38 @@ export function PhotosDocument({ ouverte, onFermer, onTermine }: { ouverte: bool
             <ActivityIndicator color={colors.white} />
           ) : !permission.granted ? (
             <View style={styles.permission}>
-              <Text style={styles.texte}>Onílé a besoin de l’appareil photo pour photographier votre document.</Text>
-              <Bouton titre="Autoriser l’appareil photo" onPress={() => void demander()} />
-              <Bouton titre="Annuler" variante="discret" onPress={fermer} />
+              <Text style={styles.texte}>{tr`Onílé a besoin de l’appareil photo pour photographier votre document.`}</Text>
+              <Bouton titre={tr`Autoriser l’appareil photo`} onPress={() => void demander()} />
+              <Bouton titre={tr`Annuler`} variante="discret" onPress={fermer} />
             </View>
           ) : (
             <>
               <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" autofocus="on" />
               <View pointerEvents="none" style={[styles.haut, { paddingTop: insets.top + 16 }]}>
-                <Text style={styles.titre}>{`Page ${pages.length + 1}`}</Text>
+                <Text style={styles.titre}>{tr`Page ${pages.length + 1}`}</Text>
                 <Text style={styles.texte}>
-                  Posez la page à plat, bien éclairée, sans ombre. Tenez le téléphone au-dessus, toute la page dans l’écran.
+                  {tr`Posez la page à plat, bien éclairée, sans ombre. Tenez le téléphone au-dessus, toute la page dans l’écran.`}
                 </Text>
                 {erreur ? <Text style={[styles.texte, { color: colors.accent, marginTop: 6 }]}>{erreur}</Text> : null}
               </View>
-              <Pressable onPress={fermer} accessibilityRole="button" accessibilityLabel="Annuler" style={[styles.fermer, { top: insets.top + 12 }]}>
+              <Pressable onPress={fermer} accessibilityRole="button" accessibilityLabel={tr`Annuler`} style={[styles.fermer, { top: insets.top + 12 }]}>
                 <X size={22} color={colors.white} />
               </Pressable>
               <View style={[styles.bas, { paddingBottom: insets.bottom + 24 }]}>
-                <View style={styles.cote}>{pages.length ? <Text style={styles.compte}>{pages.length} page(s)</Text> : null}</View>
+                <View style={styles.cote}>{pages.length ? <Text style={styles.compte}>{tr`${pages.length} page(s)`}</Text> : null}</View>
                 <Pressable
                   onPress={prendre}
                   accessibilityRole="button"
-                  accessibilityLabel={`Photographier la page ${pages.length + 1}`}
+                  accessibilityLabel={tr`Photographier la page ${pages.length + 1}`}
                   style={styles.declencheur}
                 >
                   {enCours ? <ActivityIndicator color={colors.primary} /> : <View style={styles.declencheurInterieur} />}
                 </Pressable>
                 <View style={styles.cote}>
                   {pages.length ? (
-                    <Pressable onPress={terminer} accessibilityRole="button" accessibilityLabel="Terminer" style={styles.terminer}>
+                    <Pressable onPress={terminer} accessibilityRole="button" accessibilityLabel={tr`Terminer`} style={styles.terminer}>
                       <Check size={20} color={colors.white} />
-                      <Text style={styles.terminerTexte}>Terminer</Text>
+                      <Text style={styles.terminerTexte}>{tr`Terminer`}</Text>
                     </Pressable>
                   ) : null}
                 </View>

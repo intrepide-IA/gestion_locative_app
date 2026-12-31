@@ -24,6 +24,7 @@ import {
 } from '../repositories/sauvegardeRepository';
 import { choisirFichierTexte } from './fichiers';
 import { annulerRappelsDeLaMaison, synchroniserNotifications } from './notifications';
+import { tr } from '../i18n';
 
 export const aesExpo: Aes = {
   async chiffrer(cle, clair) {
@@ -50,7 +51,7 @@ export async function exporterEtPartager(motDePasse: string): Promise<void> {
   const db = await getDatabase();
   const json = JSON.stringify(await exporterSauvegarde(db));
   const fichier = await chiffrerSauvegarde(json, motDePasse, aesExpo);
-  await partagerFichierTexte(JSON.stringify(fichier), `Onile-${(await maisons.active()).nom}-${aujourdhui()}.json`, 'application/json', 'Enregistrer la sauvegarde');
+  await partagerFichierTexte(JSON.stringify(fichier), `Onile-${(await maisons.active()).nom}-${aujourdhui()}.json`, 'application/json', tr`Enregistrer la sauvegarde`);
   await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
     CLE_DERNIERE,
     aujourdhui(),
@@ -65,7 +66,7 @@ export async function choisirSauvegarde(): Promise<{ nom: string; brut: unknown;
   try {
     brut = lireTexteSauvegarde(f.contenu);
   } catch {
-    throw new ErreurMetier('Ce fichier n’est pas une sauvegarde Onílé (contenu illisible).');
+    throw new ErreurMetier(tr`Ce fichier n’est pas une sauvegarde Onílé (contenu illisible).`);
   }
   return { nom: f.nom, brut, chiffree: estFichierChiffre(brut) };
 }
@@ -84,7 +85,7 @@ export async function preparerRestauration(
 ): Promise<{ contenu: unknown; resume: ResumeSauvegarde }> {
   let contenu = brut;
   if (estFichierChiffre(brut)) {
-    if (!motDePasse) throw new ErreurMetier('Saisissez le mot de passe de la sauvegarde.');
+    if (!motDePasse) throw new ErreurMetier(tr`Saisissez le mot de passe de la sauvegarde.`);
     onEtape('dechiffrement');
     await laisserAfficher();
     const clair = await dechiffrerSauvegarde(brut, motDePasse, aesExpo);
@@ -93,7 +94,7 @@ export async function preparerRestauration(
     try {
       contenu = lireTexteSauvegarde(clair);
     } catch {
-      throw new ErreurMetier('Le contenu déchiffré de cette sauvegarde est illisible.');
+      throw new ErreurMetier(tr`Le contenu déchiffré de cette sauvegarde est illisible.`);
     }
   }
   onEtape('verification');
@@ -126,7 +127,7 @@ export async function exporterPourRecuperation(motDePasse: string, onMaison: (no
     await laisserAfficher();
     const json = JSON.stringify(await exporterSauvegarde(await maisons.basePour(maison)));
     const fichier = await chiffrerSauvegarde(json, motDePasse, aesExpo);
-    await partagerFichierTexte(JSON.stringify(fichier), `Onile-${maison.nom}-${aujourdhui()}.json`, 'application/json', `Enregistrer la sauvegarde « ${maison.nom} »`);
+    await partagerFichierTexte(JSON.stringify(fichier), `Onile-${maison.nom}-${aujourdhui()}.json`, 'application/json', tr`Enregistrer la sauvegarde « ${maison.nom} »`);
   }
   return liste.length;
 }

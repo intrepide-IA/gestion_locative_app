@@ -25,6 +25,7 @@ import { VISITES } from '../visite/visites';
 import { partagerImage } from '../../services/images';
 import { Capture } from './Capture';
 import { VueHtml } from './VueHtml';
+import { tr } from '../../i18n';
 
 export interface ActionApercu {
   titre: string;
@@ -73,8 +74,8 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
       (error: unknown) => {
         setEtat(null);
         informer(
-          'Document indisponible',
-          messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.')
+          tr`Document indisponible`,
+          messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`)
         );
       }
     );
@@ -90,7 +91,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
     try {
       await partagerDocument(etat.doc);
     } catch (error) {
-      informer('Partage impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Partage impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     } finally {
       setPartage(false);
     }
@@ -102,7 +103,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
     try {
       await imprimerDocument(etat.doc);
     } catch (error) {
-      informer('Impression impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Impression impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     } finally {
       setImpression(false);
     }
@@ -115,10 +116,10 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
     async (image: string | null) => {
       setCapture(false);
       try {
-        if (!image) throw new Error('L’image n’a pas pu être créée. Partagez plutôt le PDF.');
+        if (!image) throw new Error(tr`L’image n’a pas pu être créée. Partagez plutôt le PDF.`);
         await partagerImage(image, etat?.doc?.nomFichier ?? 'document');
       } catch (error) {
-        informer('Image impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+        informer(tr`Image impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
       }
     },
     [etat]
@@ -131,10 +132,10 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
       await Clipboard.setStringAsync(message).catch(() => undefined);
       const resultat = await envoyerDocumentWhatsApp(etat.doc, message, appli);
       if (resultat === 'texte') {
-        informer('Message préparé', 'WhatsApp n’a pas pu recevoir le PDF directement : le message est ouvert. Joignez le PDF avec « Partager ».');
+        informer(tr`Message préparé`, tr`WhatsApp n’a pas pu recevoir le PDF directement : le message est ouvert. Joignez le PDF avec « Partager ».`);
       }
     } catch (error) {
-      informer('Envoi impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Envoi impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     } finally {
       setEnvoiWhatsApp(false);
     }
@@ -145,7 +146,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
     try {
       await ouvrirDiscussionDocument(etat.doc, message, appli);
     } catch (error) {
-      informer('Ouverture impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Ouverture impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     }
   };
 
@@ -158,12 +159,12 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
           <View className="flex-1 bg-background" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
             <View className="flex-row items-center px-4 py-3">
               <Text className="flex-1 text-lg font-bold text-ink" numberOfLines={1}>
-                {etat?.doc?.titre ?? 'Préparation du document…'}
+                {etat?.doc?.titre ?? tr`Préparation du document…`}
               </Text>
               <Pressable
                 onPress={fermer}
                 accessibilityRole="button"
-                accessibilityLabel="Fermer l’aperçu"
+                accessibilityLabel={tr`Fermer l’aperçu`}
                 className="w-10 h-10 rounded-full bg-white items-center justify-center"
               >
                 <X size={20} color={colors.ink} />
@@ -195,35 +196,35 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                     <Cible id="apercu.message">
                     <View className="bg-white border border-border rounded-xl px-3 pt-2 pb-1">
                       <View className="flex-row items-center">
-                        <Text className="flex-1 text-base font-bold text-ink tracking-[-0.2px]">Message envoyé avec le document</Text>
+                        <Text className="flex-1 text-base font-bold text-ink tracking-[-0.2px]">{tr`Message envoyé avec le document`}</Text>
                         <Pressable
                           onPress={() =>
                             Clipboard.setStringAsync(message).then(
-                              () => informer('Message copié', 'Vous pouvez le coller dans n’importe quelle discussion.'),
+                              () => informer(tr`Message copié`, tr`Vous pouvez le coller dans n’importe quelle discussion.`),
                               () => undefined
                             )
                           }
                           accessibilityRole="button"
-                          accessibilityLabel="Copier le message"
+                          accessibilityLabel={tr`Copier le message`}
                           hitSlop={8}
                           className="flex-row items-center"
                         >
                           <Copy size={14} color={colors.primary} />
-                          <Text className="text-primary text-xs font-semibold ml-1">Copier</Text>
+                          <Text className="text-primary text-xs font-semibold ml-1">{tr`Copier`}</Text>
                         </Pressable>
                       </View>
                       <TextInput
                         value={message}
                         onChangeText={setMessage}
                         multiline
-                        accessibilityLabel="Message WhatsApp, modifiable"
+                        accessibilityLabel={tr`Message WhatsApp, modifiable`}
                         style={{ maxHeight: 120, minHeight: 64, color: colors.ink, fontSize: 14, paddingVertical: 6, textAlignVertical: 'top' }}
                       />
                     </View>
                     </Cible>
                     {applis.length > 1 ? (
                       <View className="flex-row items-center gap-2">
-                        <Text className="text-xs text-muted">Envoyer avec :</Text>
+                        <Text className="text-xs text-muted">{tr`Envoyer avec :`}</Text>
                         {applis.map((a) => (
                           <Pressable
                             key={a}
@@ -233,7 +234,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                             className={`px-3 py-1.5 rounded-full border ${appli === a ? 'bg-primary border-primary' : 'bg-white border-border'}`}
                           >
                             <Text className={`text-xs font-semibold ${appli === a ? 'text-white' : 'text-ink'}`}>
-                              {a === 'com.whatsapp.w4b' ? 'WhatsApp Business' : 'WhatsApp'}
+                              {a === 'com.whatsapp.w4b' ? tr`WhatsApp Business` : 'WhatsApp'}
                             </Text>
                           </Pressable>
                         ))}
@@ -241,7 +242,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                     ) : null}
                     <Cible id="apercu.whatsapp">
                     <Bouton
-                      titre="Envoyer le PDF sur WhatsApp"
+                      titre={tr`Envoyer le PDF sur WhatsApp`}
                       icone={<MessageCircle size={18} color={colors.white} />}
                       onPress={envoyerWhatsApp}
                       chargement={envoiWhatsApp}
@@ -249,24 +250,22 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                     />
                     </Cible>
                     <Text className="text-muted text-xs text-center">
-                      WhatsApp affiche la liste de vos discussions : choisissez celle de {numeroLisible(numero)}, puis envoyez. Le message
-                      accompagne le PDF et il est aussi copié, pour le coller si besoin.
+                      {tr`WhatsApp affiche la liste de vos discussions : choisissez celle de ${numeroLisible(numero)}, puis envoyez. Le message accompagne le PDF et il est aussi copié, pour le coller si besoin.`}
                     </Text>
                     <Bouton
-                      titre={`Écrire directement à ${numeroLisible(numero)}`}
+                      titre={tr`Écrire directement à ${numeroLisible(numero)}`}
                       variante="discret"
                       icone={<MessageCircle size={18} color={colors.primary} />}
                       onPress={ecrireDirectement}
                       desactive={!etat?.doc}
                     />
                     <Text className="text-muted text-xs text-center -mt-1">
-                      Ouvre directement sa discussion avec le message, même s’il n’est pas dans vos contacts (sans le PDF). Sa discussion
-                      apparaît alors en haut de la liste quand vous envoyez le PDF.
+                      {tr`Ouvre directement sa discussion avec le message, même s’il n’est pas dans vos contacts (sans le PDF). Sa discussion apparaît alors en haut de la liste quand vous envoyez le PDF.`}
                     </Text>
                   </>
                 ) : (
                   <Text className="text-muted text-xs text-center">
-                    Ajoutez le numéro WhatsApp du locataire sur sa fiche pour lui écrire directement.
+                    {tr`Ajoutez le numéro WhatsApp du locataire sur sa fiche pour lui écrire directement.`}
                   </Text>
                 )
               ) : null}
@@ -274,7 +273,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
               <View className="flex-row gap-2">
               <Cible id="apercu.partager" style={{ flex: 1 }}>
               <Bouton
-                titre="Partager"
+                titre={tr`Partager`}
                 variante={etat?.action || numero ? 'secondaire' : 'action'}
                 icone={etat?.doc?.largeurImage ? undefined : <Share2 size={18} color={etat?.action || numero ? colors.primary : colors.ink} />}
                 onPress={partager}
@@ -285,7 +284,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
               {etat?.doc?.largeurImage ? (
                 <Bouton
                   className="flex-1"
-                  titre="Image"
+                  titre={tr`Image`}
                   variante="secondaire"
                   onPress={() => setCapture(true)}
                   chargement={capture}
@@ -293,7 +292,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
               ) : null}
               <Bouton
                 className="flex-1"
-                titre="Imprimer"
+                titre={tr`Imprimer`}
                 variante="secondaire"
                 icone={etat?.doc?.largeurImage ? undefined : <Printer size={18} color={colors.primary} />}
                 onPress={imprimer}
@@ -313,5 +312,5 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
 /** `ouvrirApercu(() => preparerRecu(id))` affiche le document, avec le bouton « Partager ». */
 export function useApercu(): Ouvrir {
   const ouvrir = useContext(Contexte);
-  return useMemo(() => ouvrir ?? (() => informer('Aperçu indisponible', 'Relancez l’application.')), [ouvrir]);
+  return useMemo(() => ouvrir ?? (() => informer(tr`Aperçu indisponible`, tr`Relancez l’application.`)), [ouvrir]);
 }

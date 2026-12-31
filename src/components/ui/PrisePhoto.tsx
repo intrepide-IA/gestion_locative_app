@@ -8,6 +8,7 @@ import { Text } from './Text';
 import { Bouton } from './kit';
 import { recadrerImage, zonePhoto, type Zone } from '../../services/images';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /**
  * Appareil photo intégré (sans passer par l'application photo d'Android) avec un cadre au format
@@ -29,11 +30,11 @@ export function PrisePhoto({ ouverte, onFermer, onPhoto, consigne }: { ouverte: 
     setErreur('');
     try {
       const photo = await camera.current.takePictureAsync({ quality: 0.9, skipProcessing: false });
-      if (!photo?.uri || !cadre) throw new Error('Photo non prise.');
+      if (!photo?.uri || !cadre) throw new Error(tr`Photo non prise.`);
       const zone = zonePhoto(ecran, cadre, { largeur: photo.width, hauteur: photo.height });
       onPhoto(await recadrerImage(photo.uri, zone, { largeur: 1400, format: 'jpeg' }));
     } catch (error) {
-      setErreur(error instanceof Error ? error.message : 'Photo impossible.');
+      setErreur(error instanceof Error ? error.message : tr`Photo impossible.`);
     } finally {
       setEnCours(false);
     }
@@ -47,9 +48,9 @@ export function PrisePhoto({ ouverte, onFermer, onPhoto, consigne }: { ouverte: 
             <ActivityIndicator color={colors.white} />
           ) : !permission.granted ? (
             <View style={styles.permission}>
-              <Text style={styles.texte}>Onílé a besoin de l’appareil photo pour photographier la pièce d’identité.</Text>
-              <Bouton titre="Autoriser l’appareil photo" onPress={() => void demander()} />
-              <Bouton titre="Annuler" variante="discret" onPress={onFermer} />
+              <Text style={styles.texte}>{tr`Onílé a besoin de l’appareil photo pour photographier la pièce d’identité.`}</Text>
+              <Bouton titre={tr`Autoriser l’appareil photo`} onPress={() => void demander()} />
+              <Bouton titre={tr`Annuler`} variante="discret" onPress={onFermer} />
             </View>
           ) : (
             <>
@@ -68,13 +69,13 @@ export function PrisePhoto({ ouverte, onFermer, onPhoto, consigne }: { ouverte: 
               <Pressable
                 onPress={onFermer}
                 accessibilityRole="button"
-                accessibilityLabel="Fermer l’appareil photo"
+                accessibilityLabel={tr`Fermer l’appareil photo`}
                 style={[styles.fermer, { top: insets.top + 12 }]}
               >
                 <X size={22} color={colors.white} />
               </Pressable>
               <View style={[styles.bas, { paddingBottom: insets.bottom + 24 }]}>
-                <Pressable onPress={prendre} accessibilityRole="button" accessibilityLabel="Prendre la photo" style={styles.declencheur}>
+                <Pressable onPress={prendre} accessibilityRole="button" accessibilityLabel={tr`Prendre la photo`} style={styles.declencheur}>
                   {enCours ? <ActivityIndicator color={colors.primary} /> : <View style={styles.declencheurInterieur} />}
                 </Pressable>
               </View>

@@ -34,12 +34,13 @@ import {
 import { genererEcheances, LIBELLES_MODE } from '../../repositories/loyerRepository';
 import { colors } from '../../theme/colors';
 import { MouvementForm } from './MouvementForm';
+import { langueCourante, tr } from '../../i18n';
 
 type Vue = 'mois' | 'annee';
 type Filtre = 'toutes' | 'entrees' | 'sorties' | 'prevues' | 'annulees';
 
 const MOIS_COURTS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-const MOIS_ABREGES = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
+const MOIS_ABREGES = langueCourante() === 'en' ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] : ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
 
 /** Fenêtre de la courbe : les 6 mois jusqu'au mois choisi, ou toute l'année. */
 function bornesTendance(vue: Vue, annee: number, mois: number) {
@@ -120,10 +121,10 @@ export function FinancesScreen() {
         mouvementsEnCsv(donnees.mouvements),
         `Onile-operations-${p.debut}-au-${p.fin}.csv`,
         'text/csv',
-        'Exporter les opérations'
+        tr`Exporter les opérations`
       );
     } catch (error) {
-      informer('Export impossible', messageErreur(error, error instanceof Error ? error.message : 'Erreur inconnue.'));
+      informer(tr`Export impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));
     }
   };
 
@@ -133,7 +134,7 @@ export function FinancesScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
-      <EnTete titre="Finances" outils={<OutilsEnTete />} />
+      <EnTete titre={tr`Finances`} outils={<OutilsEnTete />} />
       <ScrollView
         ref={attacherDefilement}
         onScroll={suivreDefilement}
@@ -145,21 +146,21 @@ export function FinancesScreen() {
         <View className="bg-primary rounded-3xl p-5">
           <View className="flex-row justify-between items-start">
             <View className="flex-1">
-              <Text className="text-white/80">Trésorerie aujourd’hui</Text>
+              <Text className="text-white/80">{tr`Trésorerie aujourd’hui`}</Text>
               <Text className="text-white text-3xl font-bold mt-1">{formatFCFA(donnees.tresorerie)}</Text>
             </View>
-            <Pressable onPress={() => setEditionSolde(true)} accessibilityRole="button" accessibilityLabel="Modifier le solde de départ" className="p-2">
+            <Pressable onPress={() => setEditionSolde(true)} accessibilityRole="button" accessibilityLabel={tr`Modifier le solde de départ`} className="p-2">
               <Pencil size={18} color={colors.white} />
             </Pressable>
           </View>
           <Text className="text-white/70 text-sm mt-1">
-            Solde de départ {formatFCFA(donnees.soldeDepart)} + encaissements − dépenses payées
+            {tr`Solde de départ ${formatFCFA(donnees.soldeDepart)} + encaissements − dépenses payées`}
           </Text>
         </View>
 
         <View className="flex-row gap-3">
-          <Bouton titre="Dépense" variante="secondaire" className="flex-1" icone={<Minus size={18} color={colors.primary} />} onPress={() => setSaisie('sortie')} />
-          <Bouton titre="Recette" variante="secondaire" className="flex-1" icone={<Plus size={18} color={colors.primary} />} onPress={() => setSaisie('entree')} />
+          <Bouton titre={tr`Dépense`} variante="secondaire" className="flex-1" icone={<Minus size={18} color={colors.primary} />} onPress={() => setSaisie('sortie')} />
+          <Bouton titre={tr`Recette`} variante="secondaire" className="flex-1" icone={<Plus size={18} color={colors.primary} />} onPress={() => setSaisie('entree')} />
         </View>
 
         <View className="flex-row items-center justify-between">
@@ -172,16 +173,16 @@ export function FinancesScreen() {
                 accessibilityState={{ selected: vue === v }}
                 className={`px-3 py-1.5 rounded-full ${vue === v ? 'bg-primary' : ''}`}
               >
-                <Text className={`text-sm font-medium ${vue === v ? 'text-white' : 'text-ink'}`}>{v === 'mois' ? 'Mois' : 'Année'}</Text>
+                <Text className={`text-sm font-medium ${vue === v ? 'text-white' : 'text-ink'}`}>{v === 'mois' ? tr`Mois` : tr`Année`}</Text>
               </Pressable>
             ))}
           </View>
           <View className="flex-row items-center bg-white rounded-full">
-            <Pressable onPress={() => decaler(-1)} accessibilityLabel="Période précédente" className="p-2">
+            <Pressable onPress={() => decaler(-1)} accessibilityLabel={tr`Période précédente`} className="p-2">
               <ChevronLeft size={18} color={colors.ink} />
             </Pressable>
             <Text className="text-sm font-semibold text-ink">{libellePeriode}</Text>
-            <Pressable onPress={() => decaler(1)} accessibilityLabel="Période suivante" className="p-2">
+            <Pressable onPress={() => decaler(1)} accessibilityLabel={tr`Période suivante`} className="p-2">
               <ChevronRight size={18} color={colors.ink} />
             </Pressable>
           </View>
@@ -192,12 +193,12 @@ export function FinancesScreen() {
             <View className="flex-row gap-3">
               <Carte className="flex-1">
                 <ArrowDownLeft size={18} color={colors.secondary} />
-                <Text className="text-muted text-sm mt-1">Entrées</Text>
+                <Text className="text-muted text-sm mt-1">{tr`Entrées`}</Text>
                 <Text className="text-lg font-bold text-ink">{formatFCFA(r.entrees)}</Text>
               </Carte>
               <Carte className="flex-1">
                 <ArrowUpRight size={18} color={colors.danger} />
-                <Text className="text-muted text-sm mt-1">Sorties</Text>
+                <Text className="text-muted text-sm mt-1">{tr`Sorties`}</Text>
                 <Text className="text-lg font-bold text-ink">{formatFCFA(r.sorties)}</Text>
               </Carte>
             </View>
@@ -205,12 +206,12 @@ export function FinancesScreen() {
               <Cible id="finances.courbe">
               <Carte>
                 <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-3">
-                  {vue === 'annee' ? `Évolution ${periode.annee}` : 'Évolution sur 6 mois'}
+                  {vue === 'annee' ? tr`Évolution ${periode.annee}` : tr`Évolution sur 6 mois`}
                 </Text>
                 <Courbe
                   series={[
-                    { libelle: 'Entrées', couleur: colors.secondary, valeurs: tendance.map((m) => m.entrees) },
-                    { libelle: 'Sorties', couleur: colors.danger, valeurs: tendance.map((m) => m.sorties) },
+                    { libelle: tr`Entrées`, couleur: colors.secondary, valeurs: tendance.map((m) => m.entrees) },
+                    { libelle: tr`Sorties`, couleur: colors.danger, valeurs: tendance.map((m) => m.sorties) },
                   ]}
                   etiquettes={tendance.map((m) => (vue === 'annee' ? MOIS_COURTS[m.mois - 1] : MOIS_ABREGES[m.mois - 1]))}
                   surligne={surligne !== undefined && surligne >= 0 ? surligne : undefined}
@@ -220,21 +221,21 @@ export function FinancesScreen() {
             ) : null}
             <Carte>
               <LigneInfo
-                libelle="Résultat de la période"
+                libelle={tr`Résultat de la période`}
                 valeur={<Text className={`font-bold ${r.resultat < 0 ? 'text-danger' : 'text-primary'}`}>{formatFCFA(r.resultat)}</Text>}
               />
-              <LigneInfo libelle="Loyers facturés" valeur={formatFCFA(r.loyersFactures)} />
-              <LigneInfo libelle="Loyers encaissés" valeur={formatFCFA(r.loyersEncaisses)} />
-              <LigneInfo libelle="Loyers impayés (à percevoir)" valeur={formatFCFA(r.impayes)} />
-              {r.cautions ? <LigneInfo libelle="Cautions reçues" valeur={formatFCFA(r.cautions)} /> : null}
-              {r.depensesPrevues ? <LigneInfo libelle="Dépenses prévues (non payées)" valeur={formatFCFA(r.depensesPrevues)} /> : null}
-              <Text className="text-muted text-xs pt-2">Les impayés sont des sommes dues, pas de l’argent disponible.</Text>
+              <LigneInfo libelle={tr`Loyers facturés`} valeur={formatFCFA(r.loyersFactures)} />
+              <LigneInfo libelle={tr`Loyers encaissés`} valeur={formatFCFA(r.loyersEncaisses)} />
+              <LigneInfo libelle={tr`Loyers impayés (à percevoir)`} valeur={formatFCFA(r.impayes)} />
+              {r.cautions ? <LigneInfo libelle={tr`Cautions reçues`} valeur={formatFCFA(r.cautions)} /> : null}
+              {r.depensesPrevues ? <LigneInfo libelle={tr`Dépenses prévues (non payées)`} valeur={formatFCFA(r.depensesPrevues)} /> : null}
+              <Text className="text-muted text-xs pt-2">{tr`Les impayés sont des sommes dues, pas de l’argent disponible.`}</Text>
             </Carte>
 
 
             {r.parCategorie.length ? (
               <Carte>
-                <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">Par catégorie</Text>
+                <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Par catégorie`}</Text>
                 {r.parCategorie.map((c) => (
                   <LigneInfo
                     key={`${c.sens}-${c.categorie}`}
@@ -253,28 +254,28 @@ export function FinancesScreen() {
         ) : null}
 
         <View className="flex-row items-center justify-between mt-2">
-          <Text className="text-base font-bold text-ink tracking-[-0.2px]">Opérations</Text>
+          <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Opérations`}</Text>
           {donnees.mouvements.length ? (
             <Pressable onPress={exporter} accessibilityRole="button" className="flex-row items-center">
               <Download size={16} color={colors.primary} />
-              <Text className="text-primary font-medium ml-1">Exporter (CSV)</Text>
+              <Text className="text-primary font-medium ml-1">{tr`Exporter (CSV)`}</Text>
             </Pressable>
           ) : null}
         </View>
         <Cible id="finances.filtres" style={{ marginHorizontal: -20 }}>
           <Filtres
             options={[
-              { valeur: 'toutes', libelle: 'Toutes' },
-              { valeur: 'entrees', libelle: 'Entrées' },
-              { valeur: 'sorties', libelle: 'Sorties' },
-              { valeur: 'prevues', libelle: 'Prévues' },
-              { valeur: 'annulees', libelle: 'Annulées' },
+              { valeur: 'toutes', libelle: tr`Toutes` },
+              { valeur: 'entrees', libelle: tr`Entrées` },
+              { valeur: 'sorties', libelle: tr`Sorties` },
+              { valeur: 'prevues', libelle: tr`Prévues` },
+              { valeur: 'annulees', libelle: tr`Annulées` },
             ]}
             valeur={filtre}
             onChange={setFiltre}
           />
         </Cible>
-        {visibles.length === 0 ? <Text className="text-muted text-center py-6">Aucune opération sur cette période.</Text> : null}
+        {visibles.length === 0 ? <Text className="text-muted text-center py-6">{tr`Aucune opération sur cette période.`}</Text> : null}
         {visibles.map((m) => (
           <Carte key={m.id} onPress={() => setSelection(m)}>
             <View className="flex-row items-center">
@@ -297,7 +298,7 @@ export function FinancesScreen() {
                   {m.sens === 'entree' ? '+' : '−'}
                   {formatFCFA(m.montant)}
                 </Text>
-                {m.statut !== 'valide' ? <Badge libelle={m.statut === 'brouillon' ? 'Prévue' : 'Annulée'} ton={m.statut === 'brouillon' ? 'attention' : 'neutre'} /> : null}
+                {m.statut !== 'valide' ? <Badge libelle={m.statut === 'brouillon' ? tr`Prévue` : tr`Annulée`} ton={m.statut === 'brouillon' ? 'attention' : 'neutre'} /> : null}
               </View>
             </View>
           </Carte>
@@ -313,7 +314,7 @@ export function FinancesScreen() {
         }}
       />
 
-      <Feuille ouverte={selection !== null} onFermer={() => setSelection(null)} titre="Opération">
+      <Feuille ouverte={selection !== null} onFermer={() => setSelection(null)} titre={tr`Opération`}>
         {selection ? (
           <DetailMouvement
             mouvement={selection}
@@ -325,7 +326,7 @@ export function FinancesScreen() {
         ) : null}
       </Feuille>
 
-      <Feuille ouverte={editionSolde} onFermer={() => setEditionSolde(false)} titre="Solde de départ">
+      <Feuille ouverte={editionSolde} onFermer={() => setEditionSolde(false)} titre={tr`Solde de départ`}>
         <FormSoldeDepart
           initial={donnees.soldeDepart}
           onEnregistre={() => {
@@ -339,10 +340,10 @@ export function FinancesScreen() {
 }
 
 const ORIGINES: Record<string, string> = {
-  paiement: 'Paiement de loyer (à corriger depuis l’onglet Loyers)',
-  achat_electricite: 'Vente d’électricité (à corriger depuis Électricité)',
-  caution: 'Caution reçue à l’entrée du locataire',
-  reservation: 'Réservation d’un logement (à corriger depuis le logement réservé)',
+  paiement: tr`Paiement de loyer (à corriger depuis l’onglet Loyers)`,
+  achat_electricite: tr`Vente d’électricité (à corriger depuis Électricité)`,
+  caution: tr`Caution reçue à l’entrée du locataire`,
+  reservation: tr`Réservation d’un logement (à corriger depuis le logement réservé)`,
 };
 
 function DetailMouvement({ mouvement: m, onModifie }: { mouvement: Mouvement; onModifie: () => void }) {
@@ -356,7 +357,7 @@ function DetailMouvement({ mouvement: m, onModifie }: { mouvement: Mouvement; on
       await travail();
       onModifie();
     } catch (error) {
-      informer('Action impossible', messageErreur(error));
+      informer(tr`Action impossible`, messageErreur(error));
     } finally {
       setEnCours(false);
     }
@@ -365,30 +366,30 @@ function DetailMouvement({ mouvement: m, onModifie }: { mouvement: Mouvement; on
   return (
     <>
       <Carte>
-        <LigneInfo libelle="Catégorie" valeur={m.categorie_nom} />
-        <LigneInfo libelle="Montant" valeur={`${m.sens === 'entree' ? '+' : '−'}${formatFCFA(m.montant)}`} />
-        <LigneInfo libelle="Date" valeur={formatDate(m.date_operation)} />
-        <LigneInfo libelle="Enregistrée le" valeur={formatDateHeure(m.cree_le)} />
-        {m.reference ? <LigneInfo libelle="Référence" valeur={m.reference} /> : null}
-        {m.mode ? <LigneInfo libelle="Moyen" valeur={LIBELLES_MODE[m.mode]} /> : null}
-        {m.beneficiaire ? <LigneInfo libelle="Bénéficiaire" valeur={m.beneficiaire} /> : null}
-        {m.logement_reference ? <LigneInfo libelle="Logement" valeur={m.logement_reference} /> : null}
+        <LigneInfo libelle={tr`Catégorie`} valeur={m.categorie_nom} />
+        <LigneInfo libelle={tr`Montant`} valeur={`${m.sens === 'entree' ? '+' : '−'}${formatFCFA(m.montant)}`} />
+        <LigneInfo libelle={tr`Date`} valeur={formatDate(m.date_operation)} />
+        <LigneInfo libelle={tr`Enregistrée le`} valeur={formatDateHeure(m.cree_le)} />
+        {m.reference ? <LigneInfo libelle={tr`Référence`} valeur={m.reference} /> : null}
+        {m.mode ? <LigneInfo libelle={tr`Moyen de paiement`} valeur={LIBELLES_MODE[m.mode]} /> : null}
+        {m.beneficiaire ? <LigneInfo libelle={tr`Bénéficiaire`} valeur={m.beneficiaire} /> : null}
+        {m.logement_reference ? <LigneInfo libelle={tr`Logement`} valeur={m.logement_reference} /> : null}
         <LigneInfo
-          libelle="État"
-          valeur={<Badge libelle={m.statut === 'valide' ? 'Validée' : m.statut === 'brouillon' ? 'Prévue' : 'Annulée'} ton={m.statut === 'valide' ? 'succes' : m.statut === 'brouillon' ? 'attention' : 'neutre'} />}
+          libelle={tr`État`}
+          valeur={<Badge libelle={m.statut === 'valide' ? tr`Validée` : m.statut === 'brouillon' ? tr`Prévue` : tr`Annulée`} ton={m.statut === 'valide' ? 'succes' : m.statut === 'brouillon' ? 'attention' : 'neutre'} />}
         />
         {m.description ? <Text className="text-muted pt-3">{m.description}</Text> : null}
-        {m.motif_annulation ? <Text className="text-danger text-sm pt-2">Motif d’annulation : {m.motif_annulation}</Text> : null}
+        {m.motif_annulation ? <Text className="text-danger text-sm pt-2">{tr`Motif d’annulation : ${m.motif_annulation}`}</Text> : null}
         {m.origine_type || m.reservation_liee ? (
           <Text className="text-muted text-sm pt-3">{ORIGINES[m.origine_type ?? 'reservation']}</Text>
         ) : null}
       </Carte>
       {manuel && m.statut === 'brouillon' ? (
-        <Bouton titre="Marquer comme payée aujourd’hui" chargement={enCours} onPress={() => agir(async () => validerMouvement(await getDatabase(), m.id, aujourdhui()))} />
+        <Bouton titre={tr`Marquer comme payée aujourd’hui`} chargement={enCours} onPress={() => agir(async () => validerMouvement(await getDatabase(), m.id, aujourdhui()))} />
       ) : null}
       {manuel && m.statut !== 'annule' ? (
         <Bouton
-          titre="Annuler l’opération"
+          titre={tr`Annuler l’opération`}
           variante="danger"
           chargement={enCours}
           onPress={() => setMotif(true)}
@@ -396,9 +397,9 @@ function DetailMouvement({ mouvement: m, onModifie }: { mouvement: Mouvement; on
       ) : null}
       <DemandeMotif
         ouverte={motif}
-        titre="Annuler l’opération"
-        explication="Elle restera visible, marquée annulée, et ne comptera plus dans la trésorerie."
-        libelleAction="Annuler l’opération"
+        titre={tr`Annuler l’opération`}
+        explication={tr`Elle restera visible, marquée annulée, et ne comptera plus dans la trésorerie.`}
+        libelleAction={tr`Annuler l’opération`}
         onFermer={() => setMotif(false)}
         onValider={async (raison) => {
           await annulerMouvement(await getDatabase(), m.id, raison);
@@ -416,7 +417,7 @@ function FormSoldeDepart({ initial, onEnregistre }: { initial: number; onEnregis
   const [enCours, setEnCours] = useState(false);
   const enregistrer = async () => {
     const n = Number(valeur.replace(/[\s ]/g, ''));
-    if (!Number.isInteger(n)) return setErreur('Montant entier en FCFA (négatif autorisé).');
+    if (!Number.isInteger(n)) return setErreur(tr`Montant entier en FCFA (négatif autorisé).`);
     setEnCours(true);
     try {
       await definirSoldeInitial(await getDatabase(), n);
@@ -429,11 +430,11 @@ function FormSoldeDepart({ initial, onEnregistre }: { initial: number; onEnregis
   return (
     <>
       <Text className="text-muted">
-        L’argent dont vous disposiez pour la maison avant d’utiliser Onílé. La trésorerie part de ce montant.
+        {tr`L’argent dont vous disposiez pour la maison avant d’utiliser Onílé. La trésorerie part de ce montant.`}
       </Text>
-      <Champ libelle="Solde de départ (FCFA)" value={valeur} onChangeText={setValeur} keyboardType="numbers-and-punctuation" />
+      <Champ libelle={tr`Solde de départ (FCFA)`} value={valeur} onChangeText={setValeur} keyboardType="numbers-and-punctuation" />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
-      <Bouton titre="Enregistrer" onPress={enregistrer} chargement={enCours} />
+      <Bouton titre={tr`Enregistrer`} onPress={enregistrer} chargement={enCours} />
     </>
   );
 }

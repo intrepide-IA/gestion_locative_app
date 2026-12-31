@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '../db/types';
+import { tr } from '../i18n';
 
 export type CleParametreNombre =
   | 'jour_echeance_defaut'
@@ -30,6 +31,6 @@ export async function lireParametreNombre(db: SqlDatabase, cle: CleParametreNomb
 
 /** Enregistre un réglage numérique (entier positif ou nul). */
 export async function ecrireParametreNombre(db: SqlDatabase, cle: CleParametreNombre, valeur: number): Promise<void> {
-  if (!Number.isInteger(valeur) || valeur < 0) throw new Error(`Valeur invalide pour ${cle}.`);
+  if (!Number.isInteger(valeur) || valeur < 0) throw new Error(tr`Valeur invalide pour ${cle}.`);
   await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [cle, String(valeur)]);
 }

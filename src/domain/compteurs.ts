@@ -2,6 +2,8 @@
  * Compteurs suivis par le propriétaire : électricité (kWh) et eau (m³). Les deux se gèrent de la même
  * manière (crédit acheté, relevés, index de coupure) ; seuls les mots et l'unité changent.
  */
+import { langueCourante, tr } from '../i18n';
+
 export type Compteur = 'electricite' | 'eau';
 
 export interface DescriptionCompteur {
@@ -24,22 +26,39 @@ export interface DescriptionCompteur {
   };
 }
 
+// Accesseurs : le mot suit la langue au moment où on le lit.
 export const COMPTEURS: Record<Compteur, DescriptionCompteur> = {
   electricite: {
-    nom: 'Électricité',
-    le: 'l’électricité',
-    de: 'd’électricité',
+    get nom() {
+      return tr`Électricité`;
+    },
+    get le() {
+      return tr`l’électricité`;
+    },
+    get de() {
+      return tr`d’électricité`;
+    },
     unite: 'kWh',
-    coupure: 'le courant',
+    get coupure() {
+      return tr`le courant`;
+    },
     categorie: 'electricite',
     parametres: { prix: 'prix_kwh_defaut', seuil: 'seuil_kwh_bas', decimales: 'decimales_electricite' },
   },
   eau: {
-    nom: 'Eau',
-    le: 'l’eau',
-    de: 'd’eau',
+    get nom() {
+      return tr`Eau`;
+    },
+    get le() {
+      return tr`l’eau`;
+    },
+    get de() {
+      return tr`d’eau`;
+    },
     unite: 'm³',
-    coupure: 'l’eau',
+    get coupure() {
+      return tr`l’eau`;
+    },
     categorie: 'eau',
     parametres: { prix: 'prix_m3_defaut', seuil: 'seuil_m3_bas', decimales: 'decimales_eau' },
   },
@@ -47,8 +66,8 @@ export const COMPTEURS: Record<Compteur, DescriptionCompteur> = {
 
 export const estCompteur = (v: unknown): v is Compteur => v === 'electricite' || v === 'eau';
 
-/** Nombre lisible à la française : 362,3. */
-export const formatIndex = (n: number) => String(n).replace('.', ',');
+/** Nombre lisible : 362,3 (362.3 en anglais). */
+export const formatIndex = (n: number) => (langueCourante() === 'en' ? String(n) : String(n).replace('.', ','));
 
 /** Quantité avec son unité : « 12,5 kWh », « 3 m³ ». */
 export const formatQuantite = (n: number, compteur: Compteur = 'electricite') =>

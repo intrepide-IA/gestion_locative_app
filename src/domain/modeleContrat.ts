@@ -102,6 +102,59 @@ Le logement est exclusivement destiné à un usage d’habitation. Toute activit
 Article 12 : Signatures
 Fait à {{fait_a}}, le {{date_signature}}, en deux exemplaires, un pour chaque partie.`;
 
+/** Traduction fidèle du modèle Onílé, pour les locataires anglophones. */
+export const MODELE_PAR_DEFAUT_EN = `# RESIDENTIAL TENANCY AGREEMENT
+
+## Parties
+The Landlord: {{bailleur_nom}}, residing at {{bailleur_adresse}}, telephone {{bailleur_telephone}}.
+
+The Tenant: {{locataire_nom}}, residing at {{locataire_adresse}}, telephone {{locataire_telephone}}, identity document {{locataire_piece}}.
+
+Article 1: Purpose of the agreement
+The landlord lets to the tenant a dwelling for residential use located at: {{adresse_logement}} (unit {{logement}}).
+Description of the dwelling: number of bedrooms: {{chambres}}, living room: {{salon}}, kitchen: {{cuisine}}, bathroom: {{salle_de_bain}}. Other: {{autres}}.
+
+Article 2: Term of the tenancy
+This tenancy is granted for a term of {{duree_annees}} year(s). It may be renewed by agreement between the parties.
+
+Article 3: Rent
+The monthly rent is set at {{loyer}}, plus a contribution of {{toilettes}} for the toilets.
+Payment is due on day {{jour_paiement}} of each month, the first rent being due on {{premier_loyer}}.
+
+Article 4: Failure to pay the rent
+Failure to pay {{mois_impayes}} month(s) of rent is a ground for terminating this agreement. In that case, the owner may request the outright termination of the tenancy. The tenant must vacate the dwelling after notice, in accordance with the law.
+
+Article 5: Charges
+Water and electricity consumption and routine maintenance charges are payable by the tenant.
+
+Article 6: Deposit
+The tenant pays a deposit of {{caution}} ({{caution_mois}} month(s) of rent), an electricity deposit of {{caution_electricite}} and a water deposit of {{caution_eau}}.
+In accordance with the regulations in force in Benin, the deposit may not exceed three months of rent. It will be returned at the end of the tenancy after the condition of the dwelling has been checked.
+
+Article 7: Termination and notice
+This tenancy takes effect on {{date_effet}}.
+It may be terminated by either party only after {{preavis_mois}} month(s) of notice given to the other party. If the tenant fails to meet their obligations or to pay the rent, the owner may end the agreement in accordance with the law.
+
+Article 8: Tenant’s obligations
+- Pay the rent regularly.
+- Take reasonable care of the dwelling.
+- Answer for any damage caused.
+- Make no changes to the premises without the owner’s consent.
+
+Article 9: Landlord’s obligations
+- Make the dwelling available to the tenant.
+- Guarantee the tenant’s quiet enjoyment of the dwelling.
+- Carry out the necessary major repairs.
+
+Article 10: Inventory of condition
+The tenant acknowledges having visited the dwelling and accepts it in its present condition. An inventory of condition may be drawn up on moving in and on moving out.
+
+Article 11: Prohibited activities
+The dwelling is intended exclusively for residential use. Any commercial or illegal activity is prohibited without the owner’s written authorisation.
+
+Article 12: Signatures
+Done at {{fait_a}}, on {{date_signature}}, in two copies, one for each party.`;
+
 /** Bail commercial, d'après le contrat d'un gestionnaire : données personnelles remplacées par des variables. */
 export const MODELE_COMMERCIAL = `# CONTRAT DE BAIL COMMERCIAL
 

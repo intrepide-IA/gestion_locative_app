@@ -2,7 +2,9 @@ import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { prochainNumero } from './numerotation';
 import { enregistrerPaiementDans, libererMoisAVenir, LIBELLES_MODE, situationLocataire, type ModePaiement } from './loyerRepository';
+import type { Langue } from '../i18n';
 import { rattacherReservationAuContrat, repartirVersement } from './reservationRepository';
+import { tr } from '../i18n';
 
 export type StatutLocataire = 'actif' | 'contrat_termine' | 'parti';
 
@@ -12,6 +14,8 @@ export interface Locataire {
   telephone: string | null;
   piece_identite: string | null;
   notes: string | null;
+  /** Langue de ses documents et de ses messages. */
+  langue: Langue;
   statut: StatutLocataire;
   archive: 0 | 1;
   cree_le: string;
@@ -111,6 +115,8 @@ export interface FicheLocataire {
   telephone?: string | null;
   piece_identite?: string | null;
   notes?: string | null;
+  /** Absente : français à l'entrée, inchangée à la modification. */
+  langue?: Langue;
 }
 
 export interface ConditionsContrat {
@@ -157,42 +163,43 @@ const SELECT_AVEC_CONTRAT = `
 
 function validerFiche(fiche: FicheLocataire) {
   const nom = fiche.nom_complet.trim();
-  if (!nom) throw new ErreurMetier('Le nom du locataire est obligatoire.');
+  if (!nom) throw new ErreurMetier(tr`Le nom du locataire est obligatoire.`);
   return {
     nom_complet: nom,
     telephone: texteOuNull(fiche.telephone),
     piece_identite: texteOuNull(fiche.piece_identite),
     notes: texteOuNull(fiche.notes),
+    langue: fiche.langue ?? null,
   };
 }
 
 function validerConditions(c: ConditionsContrat) {
-  const date_debut = exigerDate(c.date_debut, 'Date d’entrée');
-  const date_fin = c.date_fin ? exigerDate(c.date_fin, 'Date de fin') : null;
-  if (date_fin && date_fin < date_debut) throw new ErreurMetier('La date de fin précède la date d’entrée.');
+  const date_debut = exigerDate(c.date_debut, tr`Date d’entrée`);
+  const date_fin = c.date_fin ? exigerDate(c.date_fin, tr`Date de fin`) : null;
+  if (date_fin && date_fin < date_debut) throw new ErreurMetier(tr`La date de fin précède la date d’entrée.`);
   if (!Number.isInteger(c.jour_echeance) || c.jour_echeance < 1 || c.jour_echeance > 28) {
-    throw new ErreurMetier('Le jour d’échéance doit être compris entre 1 et 28.');
+    throw new ErreurMetier(tr`Le jour d’échéance doit être compris entre 1 et 28.`);
   }
   if (!Number.isFinite(c.releve_initial) || c.releve_initial < 0) {
-    throw new ErreurMetier('Relevé initial du compteur invalide.');
+    throw new ErreurMetier(tr`Relevé initial du compteur invalide.`);
   }
   const releveEau = c.releve_initial_eau ?? 0;
-  if (!Number.isFinite(releveEau) || releveEau < 0) throw new ErreurMetier('Index initial du compteur d’eau invalide.');
+  if (!Number.isFinite(releveEau) || releveEau < 0) throw new ErreurMetier(tr`Index initial du compteur d’eau invalide.`);
   const charges = validerCharges(c.charges ?? []);
   return {
     charges,
     charges_mensuelles: charges.reduce((s, x) => s + x.montant, 0),
     caution_charges: charges.reduce((s, x) => s + x.caution, 0),
-    prix_m3: c.prix_m3 === null || c.prix_m3 === undefined ? null : exigerMontant(c.prix_m3, 'Prix du m³', { strictementPositif: true }),
+    prix_m3: c.prix_m3 === null || c.prix_m3 === undefined ? null : exigerMontant(c.prix_m3, tr`Prix du m³`, { strictementPositif: true }),
     releve_initial_eau: Math.round(releveEau * 10) / 10,
     date_debut,
     date_fin,
-    loyer: exigerMontant(c.loyer, 'Loyer'),
-    toilettes: exigerMontant(c.toilettes, 'Toilettes'),
-    caution: exigerMontant(c.caution, 'Caution'),
-    caution_electricite: exigerMontant(c.caution_electricite ?? 0, 'Caution électricité'),
-    caution_eau: exigerMontant(c.caution_eau ?? 0, 'Caution eau'),
-    prix_kwh: exigerMontant(c.prix_kwh, 'Prix du kWh', { strictementPositif: true }),
+    loyer: exigerMontant(c.loyer, tr`Loyer`),
+    toilettes: exigerMontant(c.toilettes, tr`Toilettes`),
+    caution: exigerMontant(c.caution, tr`Caution`),
+    caution_electricite: exigerMontant(c.caution_electricite ?? 0, tr`Caution électricité`),
+    caution_eau: exigerMontant(c.caution_eau ?? 0, tr`Caution eau`),
+    prix_kwh: exigerMontant(c.prix_kwh, tr`Prix du kWh`, { strictementPositif: true }),
     releve_initial: c.releve_initial,
     jour_echeance: c.jour_echeance,
   };
@@ -205,17 +212,17 @@ export function validerCharges(charges: ChargeSaisie[]): ChargeSaisie[] {
   for (const brut of charges) {
     const libelle = (brut.libelle ?? '').trim().replace(/\s+/g, ' ');
     if (!libelle && !brut.montant && !brut.caution) continue;
-    if (!libelle) throw new ErreurMetier('Donnez un nom à chaque frais (ex. Poubelle).');
-    if (libelle.length > 60) throw new ErreurMetier(`Nom de frais trop long : ${libelle.slice(0, 20)}…`);
+    if (!libelle) throw new ErreurMetier(tr`Donnez un nom à chaque frais (ex. Poubelle).`);
+    if (libelle.length > 60) throw new ErreurMetier(tr`Nom de frais trop long : ${libelle.slice(0, 20)}…`);
     const cle = libelle.toLocaleLowerCase('fr');
-    if (vus.has(cle) || cle === 'loyer' || cle === 'toilettes') throw new ErreurMetier(`Le frais « ${libelle} » est déjà indiqué.`);
+    if (vus.has(cle) || cle === 'loyer' || cle === 'toilettes') throw new ErreurMetier(tr`Le frais « ${libelle} » est déjà indiqué.`);
     vus.add(cle);
-    const montant = exigerMontant(brut.montant, `Montant de « ${libelle} »`);
-    const caution = exigerMontant(brut.caution, `Caution de « ${libelle} »`);
-    if (!montant && !caution) throw new ErreurMetier(`Indiquez le montant mensuel ou la caution de « ${libelle} ».`);
+    const montant = exigerMontant(brut.montant, tr`Montant de « ${libelle} »`);
+    const caution = exigerMontant(brut.caution, tr`Caution de « ${libelle} »`);
+    if (!montant && !caution) throw new ErreurMetier(tr`Indiquez le montant mensuel ou la caution de « ${libelle} ».`);
     resultat.push({ libelle, montant, caution });
   }
-  if (resultat.length > CHARGES_MAX) throw new ErreurMetier(`${CHARGES_MAX} frais au plus par contrat.`);
+  if (resultat.length > CHARGES_MAX) throw new ErreurMetier(tr`${CHARGES_MAX} frais au plus par contrat.`);
   return resultat;
 }
 
@@ -292,34 +299,34 @@ export async function entrerLocataire(
   const v = options.versement;
   const moisAvance = v?.moisAvance ?? 0;
   if (v) {
-    exigerDate(v.date, 'Date du versement');
-    if (!(v.mode in LIBELLES_MODE)) throw new ErreurMetier('Mode de paiement inconnu.');
+    exigerDate(v.date, tr`Date du versement`);
+    if (!(v.mode in LIBELLES_MODE)) throw new ErreurMetier(tr`Mode de paiement inconnu.`);
     if (!Number.isInteger(moisAvance) || moisAvance < 0 || moisAvance > MOIS_AVANCE_MAX) {
-      throw new ErreurMetier(`Le nombre de mois payés d’avance doit être compris entre 0 et ${MOIS_AVANCE_MAX}.`);
+      throw new ErreurMetier(tr`Le nombre de mois payés d’avance doit être compris entre 0 et ${MOIS_AVANCE_MAX}.`);
     }
   }
   return db.transaction(async (tx) => {
     const logement = await tx.get<{ archive: number; usage: string }>('SELECT archive, usage FROM logements WHERE id = ?', [logementId]);
-    if (!logement || logement.usage !== 'location') throw new ErreurMetier('Logement introuvable.');
-    if (logement.archive) throw new ErreurMetier('Ce logement est archivé.');
+    if (!logement || logement.usage !== 'location') throw new ErreurMetier(tr`Logement introuvable.`);
+    if (logement.archive) throw new ErreurMetier(tr`Ce logement est archivé.`);
     const occupe = await tx.get<{ n: number }>(
       "SELECT count(*) AS n FROM contrats WHERE logement_id = ? AND statut = 'actif'",
       [logementId]
     );
-    if ((occupe?.n ?? 0) > 0) throw new ErreurMetier('Ce logement est déjà occupé.');
+    if ((occupe?.n ?? 0) > 0) throw new ErreurMetier(tr`Ce logement est déjà occupé.`);
     const reserve = await tx.get<{ id: number; nom_complet: string }>(
       "SELECT id, nom_complet FROM reservations WHERE logement_id = ? AND statut = 'en_attente'",
       [logementId]
     );
     if (reserve && reserve.id !== options.reservationId) {
-      throw new ErreurMetier(`Ce logement est réservé par ${reserve.nom_complet} : faites entrer cette personne depuis sa réservation, ou annulez la réservation.`);
+      throw new ErreurMetier(tr`Ce logement est réservé par ${reserve.nom_complet} : faites entrer cette personne depuis sa réservation, ou annulez la réservation.`);
     }
-    if (options.reservationId && !reserve) throw new ErreurMetier('Cette réservation n’est plus en attente sur ce logement.');
+    if (options.reservationId && !reserve) throw new ErreurMetier(tr`Cette réservation n’est plus en attente sur ce logement.`);
 
     const now = maintenant();
     const { lastInsertRowId: locataireId } = await tx.run(
-      "INSERT INTO locataires (nom_complet, telephone, piece_identite, notes, statut, cree_le) VALUES (?, ?, ?, ?, 'actif', ?)",
-      [f.nom_complet, f.telephone, f.piece_identite, f.notes, now]
+      "INSERT INTO locataires (nom_complet, telephone, piece_identite, notes, langue, statut, cree_le) VALUES (?, ?, ?, ?, ?, 'actif', ?)",
+      [f.nom_complet, f.telephone, f.piece_identite, f.notes, f.langue ?? 'fr', now]
     );
     const { lastInsertRowId: contratId } = await tx.run(
       `INSERT INTO contrats (locataire_id, logement_id, date_debut, date_fin, loyer, toilettes, caution, caution_electricite, caution_eau,
@@ -397,10 +404,10 @@ export async function entrerLocataire(
 export async function modifierFicheLocataire(db: SqlDatabase, id: number, fiche: FicheLocataire): Promise<void> {
   const f = validerFiche(fiche);
   const { changes } = await db.run(
-    'UPDATE locataires SET nom_complet = ?, telephone = ?, piece_identite = ?, notes = ? WHERE id = ?',
-    [f.nom_complet, f.telephone, f.piece_identite, f.notes, id]
+    'UPDATE locataires SET nom_complet = ?, telephone = ?, piece_identite = ?, notes = ?, langue = COALESCE(?, langue) WHERE id = ?',
+    [f.nom_complet, f.telephone, f.piece_identite, f.notes, f.langue, id]
   );
-  if (changes === 0) throw new ErreurMetier('Locataire introuvable.');
+  if (changes === 0) throw new ErreurMetier(tr`Locataire introuvable.`);
 }
 
 /**
@@ -415,8 +422,8 @@ export async function modifierConditionsContrat(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const contrat = await tx.get<Contrat>('SELECT * FROM contrats WHERE id = ?', [contratId]);
-    if (!contrat) throw new ErreurMetier('Contrat introuvable.');
-    if (contrat.statut !== 'actif') throw new ErreurMetier('Ce contrat est terminé.');
+    if (!contrat) throw new ErreurMetier(tr`Contrat introuvable.`);
+    if (contrat.statut !== 'actif') throw new ErreurMetier(tr`Ce contrat est terminé.`);
     // Frais et index d'eau non fournis : on garde ceux du contrat.
     const charges = conditions.charges ?? (await chargesDuContrat(tx, contratId));
     const c = validerConditions({
@@ -433,14 +440,14 @@ export async function modifierConditionsContrat(
         "SELECT (SELECT count(*) FROM releves WHERE contrat_id = ? AND compteur = 'eau') + (SELECT count(*) FROM achats_electricite WHERE contrat_id = ? AND compteur = 'eau') AS n",
         [contratId, contratId]
       );
-      if ((usage?.n ?? 0) > 0) throw new ErreurMetier('L’index de départ du compteur d’eau ne peut plus changer : des relevés ou des ventes existent.');
+      if ((usage?.n ?? 0) > 0) throw new ErreurMetier(tr`L’index de départ du compteur d’eau ne peut plus changer : des relevés ou des ventes existent.`);
     }
     if (c.prix_m3 === null && contrat.prix_m3 !== null) {
       const ventes = await tx.get<{ n: number }>(
         "SELECT count(*) AS n FROM achats_electricite WHERE contrat_id = ? AND compteur = 'eau' AND annule_le IS NULL",
         [contratId]
       );
-      if ((ventes?.n ?? 0) > 0) throw new ErreurMetier('Des ventes d’eau existent : gardez un prix du m³ (vous pouvez le modifier).');
+      if ((ventes?.n ?? 0) > 0) throw new ErreurMetier(tr`Des ventes d’eau existent : gardez un prix du m³ (vous pouvez le modifier).`);
     }
     await tx.run(
       `UPDATE contrats SET date_fin = ?, loyer = ?, toilettes = ?, caution = ?, caution_electricite = ?, caution_eau = ?, prix_kwh = ?,
@@ -506,9 +513,9 @@ export async function emettreRecuEntree(db: SqlDatabase, contratId: number): Pro
        FROM contrats WHERE id = ? AND type = 'bail'`,
       [contratId]
     );
-    if (!c) throw new ErreurMetier('Contrat introuvable.');
+    if (!c) throw new ErreurMetier(tr`Contrat introuvable.`);
     if (c.recu_entree) return c.recu_entree;
-    if (c.total <= 0) throw new ErreurMetier('Aucune caution ni avance enregistrée à l’entrée de ce locataire.');
+    if (c.total <= 0) throw new ErreurMetier(tr`Aucune caution ni avance enregistrée à l’entrée de ce locataire.`);
     const numero = await prochainNumero(tx, 'REC', Number(c.date.slice(0, 4)));
     await tx.run('UPDATE contrats SET recu_entree = ? WHERE id = ?', [numero, contratId]);
     return numero;
@@ -552,26 +559,26 @@ export async function terminerContrat(
   solde: SoldeCaution | number = 0,
   maintenant = new Date().toISOString()
 ): Promise<void> {
-  const sortie = exigerDate(dateSortie, 'Date de sortie');
+  const sortie = exigerDate(dateSortie, tr`Date de sortie`);
   const d: SoldeCaution = typeof solde === 'number' ? { cautionRendue: solde } : solde;
-  const retenueImpayes = exigerMontant(d.retenueImpayes ?? 0, 'Retenue pour impayés');
-  const retenueReparations = exigerMontant(d.retenueReparations ?? 0, 'Retenue pour réparations');
-  const retenueCharges = exigerMontant(d.retenueCharges ?? 0, 'Retenue pour charges');
-  if (retenueCharges > 0 && !texteOuNull(d.motifCharges)) throw new ErreurMetier('Précisez les charges retenues sur la caution (électricité, eau…).');
-  const cautionRestituee = exigerMontant(d.cautionRendue ?? 0, 'Caution restituée');
-  if (retenueReparations > 0 && !texteOuNull(d.motifReparations)) throw new ErreurMetier('Précisez les réparations retenues sur la caution.');
+  const retenueImpayes = exigerMontant(d.retenueImpayes ?? 0, tr`Retenue pour impayés`);
+  const retenueReparations = exigerMontant(d.retenueReparations ?? 0, tr`Retenue pour réparations`);
+  const retenueCharges = exigerMontant(d.retenueCharges ?? 0, tr`Retenue pour charges`);
+  if (retenueCharges > 0 && !texteOuNull(d.motifCharges)) throw new ErreurMetier(tr`Précisez les charges retenues sur la caution (électricité, eau…).`);
+  const cautionRestituee = exigerMontant(d.cautionRendue ?? 0, tr`Caution restituée`);
+  if (retenueReparations > 0 && !texteOuNull(d.motifReparations)) throw new ErreurMetier(tr`Précisez les réparations retenues sur la caution.`);
   await db.transaction(async (tx) => {
     const contrat = await tx.get<Contrat>('SELECT * FROM contrats WHERE id = ?', [contratId]);
-    if (!contrat) throw new ErreurMetier('Contrat introuvable.');
-    if (contrat.statut !== 'actif') throw new ErreurMetier('Ce contrat est déjà terminé.');
-    if (sortie < contrat.date_debut) throw new ErreurMetier('La date de sortie précède la date d’entrée.');
+    if (!contrat) throw new ErreurMetier(tr`Contrat introuvable.`);
+    if (contrat.statut !== 'actif') throw new ErreurMetier(tr`Ce contrat est déjà terminé.`);
+    if (sortie < contrat.date_debut) throw new ErreurMetier(tr`La date de sortie précède la date d’entrée.`);
     const fonds = cautionTotale(contrat);
     if (retenueImpayes + retenueCharges + retenueReparations + cautionRestituee > fonds) {
-      throw new ErreurMetier(`Retenues et somme rendue dépassent les cautions reçues (${fonds} FCFA).`);
+      throw new ErreurMetier(tr`Retenues et somme rendue dépassent les cautions reçues (${fonds} FCFA).`);
     }
     if (retenueImpayes > 0) {
       const dette = await situationLocataire(tx, contrat.locataire_id);
-      if (retenueImpayes > dette.dette) throw new ErreurMetier('La retenue pour impayés dépasse ce que le locataire doit.');
+      if (retenueImpayes > dette.dette) throw new ErreurMetier(tr`La retenue pour impayés dépasse ce que le locataire doit.`);
       await enregistrerPaiementDans(
         tx,
         { locataireId: contrat.locataire_id, montant: retenueImpayes, mode: 'autre', datePaiement: sortie, note: 'Retenue sur la caution' },
@@ -621,7 +628,7 @@ export async function retirerLocataire(db: SqlDatabase, id: number): Promise<'su
       "SELECT count(*) AS n FROM contrats WHERE locataire_id = ? AND statut = 'actif'",
       [id]
     );
-    if ((actif?.n ?? 0) > 0) throw new ErreurMetier('Ce locataire a un contrat en cours : enregistrez d’abord son départ.');
+    if ((actif?.n ?? 0) > 0) throw new ErreurMetier(tr`Ce locataire a un contrat en cours : enregistrez d’abord son départ.`);
     const contrats = await tx.get<{ n: number }>('SELECT count(*) AS n FROM contrats WHERE locataire_id = ?', [id]);
     if ((contrats?.n ?? 0) === 0) {
       await tx.run('DELETE FROM locataires WHERE id = ?', [id]);

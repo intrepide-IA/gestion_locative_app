@@ -15,6 +15,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { lireNotificationsLues, listerAlertes, marquerNotifications, signatureAlerte } from '../../repositories/rappelsRepository';
 import { nouvelleVersion } from '../../services/miseAJour';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 type Filtre = 'toutes' | 'non_lues' | 'lues' | TypeAlerte;
 
@@ -37,9 +38,9 @@ const lire = async (db: SqlDatabase): Promise<Donnees> => {
       type: 'mise_a_jour',
       gravite: 'attention',
       qui: null,
-      titre: `Onílé ${version.version} est disponible`,
-      detail: 'Touchez pour mettre à jour',
-      description: notes.length ? `Nouveautés : ${notes.join(' · ')}` : 'Corrections et améliorations. Vos données sont conservées pendant la mise à jour.',
+      titre: tr`Onílé ${version.version} est disponible`,
+      detail: tr`Touchez pour mettre à jour`,
+      description: notes.length ? tr`Nouveautés : ${notes.join(' · ')}` : tr`Corrections et améliorations. Vos données sont conservées pendant la mise à jour.`,
       jour,
     });
   }
@@ -57,27 +58,27 @@ const ICONES: Record<TypeAlerte, ComponentType<{ size: number; color: string }>>
 };
 
 const LIBELLES_TYPE: Record<TypeAlerte, string> = {
-  loyer: 'Loyers et factures',
-  electricite: 'Électricité',
-  fin_contrat: 'Contrats',
-  sauvegarde: 'Sauvegarde',
-  mise_a_jour: 'Mises à jour',
+  loyer: tr`Loyers et factures`,
+  electricite: tr`Électricité`,
+  fin_contrat: tr`Contrats`,
+  sauvegarde: tr`Sauvegarde`,
+  mise_a_jour: tr`Mises à jour`,
 };
 
 /** Couleur de la pastille d'icône selon l'urgence. */
 const TEINTE: Record<GraviteAlerte, { fond: string; icone: string; libelle: string }> = {
-  urgent: { fond: '#FDECEA', icone: colors.danger, libelle: 'Urgent' },
-  attention: { fond: '#FCF0CF', icone: colors.attention, libelle: 'À surveiller' },
-  info: { fond: colors.background, icone: colors.muted, libelle: 'Conseil' },
+  urgent: { fond: '#FDECEA', icone: colors.danger, libelle: tr`Urgent` },
+  attention: { fond: '#FCF0CF', icone: colors.attention, libelle: tr`À surveiller` },
+  info: { fond: colors.background, icone: colors.muted, libelle: tr`Conseil` },
 };
 
 /** « il y a 3 jours », « aujourd'hui », « dans 2 jours » (par rapport à la date de l'alerte). */
 function quand(jourAlerte: string, jour: string): string {
   const e = ecartJours(jour, jourAlerte);
-  if (e === 0) return 'Aujourd’hui';
-  if (e === -1) return 'Hier';
-  if (e === 1) return 'Demain';
-  return e < 0 ? `Depuis le ${formatDate(jourAlerte)}` : `Le ${formatDate(jourAlerte)}`;
+  if (e === 0) return tr`Aujourd’hui`;
+  if (e === -1) return tr`Hier`;
+  if (e === 1) return tr`Demain`;
+  return e < 0 ? tr`Depuis le ${formatDate(jourAlerte)}` : tr`Le ${formatDate(jourAlerte)}`;
 }
 
 /**
@@ -106,9 +107,9 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
     const parType = (t: TypeAlerte) => alertes.filter((a) => a.type === t).length;
     const types = (Object.keys(LIBELLES_TYPE) as TypeAlerte[]).map((t) => ({ valeur: t as Filtre, libelle: `${LIBELLES_TYPE[t]} (${parType(t)})` }));
     return [
-      { valeur: 'toutes' as Filtre, libelle: `Toutes (${alertes.length})` },
-      { valeur: 'non_lues' as Filtre, libelle: `Non lues (${nonLues})` },
-      { valeur: 'lues' as Filtre, libelle: `Lues (${alertes.length - nonLues})` },
+      { valeur: 'toutes' as Filtre, libelle: tr`Toutes (${alertes.length})` },
+      { valeur: 'non_lues' as Filtre, libelle: tr`Non lues (${nonLues})` },
+      { valeur: 'lues' as Filtre, libelle: tr`Lues (${alertes.length - nonLues})` },
       ...types,
     ];
   }, [alertes, nonLues]);
@@ -131,12 +132,12 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
       <BoutonRetour onPress={onRetour} />
       <EnTete
-        titre="Notifications"
-        sousTitre={alertes.length ? (nonLues ? `${nonLues} non lue(s) sur ${alertes.length}` : 'Tout est lu') : undefined}
+        titre={tr`Notifications`}
+        sousTitre={alertes.length ? (nonLues ? tr`${nonLues} non lue(s) sur ${alertes.length}` : tr`Tout est lu`) : undefined}
         droite={
           nonLues ? (
             <Pressable onPress={() => marquer(alertes, true)} accessibilityRole="button" hitSlop={8}>
-              <Text className="text-primary font-medium">Tout marquer comme lu</Text>
+              <Text className="text-primary font-medium">{tr`Tout marquer comme lu`}</Text>
             </Pressable>
           ) : undefined
         }
@@ -153,9 +154,9 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30, gap: 10 }}
           ListEmptyComponent={
             <View className="px-8 py-16 items-center">
-              <Text className="text-ink font-semibold text-base">{alertes.length ? 'Aucune notification ici' : 'Rien à signaler'}</Text>
+              <Text className="text-ink font-semibold text-base">{alertes.length ? tr`Aucune notification ici` : tr`Rien à signaler`}</Text>
               <Text className="text-muted text-center mt-1">
-                {alertes.length ? 'Choisissez un autre filtre pour voir les autres notifications.' : 'Tous les loyers sont à jour et aucun compteur n’est à vérifier.'}
+                {alertes.length ? tr`Choisissez un autre filtre pour voir les autres notifications.` : tr`Tous les loyers sont à jour et aucun compteur n’est à vérifier.`}
               </Text>
             </View>
           }
@@ -168,8 +169,8 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
                 onPress={() => ouvrir(a)}
                 onLongPress={() => marquer([a], !lu)}
                 accessibilityRole="button"
-                accessibilityHint="Appui long pour marquer comme lue ou non lue"
-                accessibilityLabel={`${lu ? '' : 'Non lue. '}${a.qui ? `${a.qui}, ` : ''}${a.titre}. ${a.description}`}
+                accessibilityHint={tr`Appui long pour marquer comme lue ou non lue`}
+                accessibilityLabel={`${lu ? '' : tr`Non lue. `}${a.qui ? `${a.qui}, ` : ''}${a.titre}. ${a.description}`}
                 className="rounded-2xl bg-white p-4 active:scale-[0.98] active:opacity-80"
               >
                 <View className="flex-row">

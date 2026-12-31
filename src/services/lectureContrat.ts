@@ -7,24 +7,25 @@ import * as DocumentPicker from 'expo-document-picker';
 import { LectureTexte, type PageLue } from '../../modules/lecture-texte';
 import { ErreurMetier } from '../domain/erreurs';
 import { miseEnFormeContrat, type ContratReconnu } from '../domain/miseEnFormeContrat';
+import { tr } from '../i18n';
 
 export const PAGES_MAX = 15;
 
 function lecteur() {
-  if (!LectureTexte) throw new ErreurMetier('La lecture des photos et des PDF n’est disponible que dans l’application Android.');
+  if (!LectureTexte) throw new ErreurMetier(tr`La lecture des photos et des PDF n’est disponible que dans l’application Android.`);
   return LectureTexte;
 }
 
 const expliquer = (error: unknown) => {
   const texte = error instanceof Error ? error.message : String(error);
   return /téléchargement|MODELE_INDISPONIBLE/i.test(texte)
-    ? 'Le module de lecture se télécharge (Google Play). Connectez-vous à Internet et réessayez dans une minute.'
-    : `Lecture impossible : ${texte}`;
+    ? tr`Le module de lecture se télécharge (Google Play). Connectez-vous à Internet et réessayez dans une minute.`
+    : tr`Lecture impossible : ${texte}`;
 };
 
 function resultat(pages: PageLue[]): ContratReconnu {
   const r = miseEnFormeContrat(pages);
-  if (!r.texte.trim()) throw new ErreurMetier('Aucun texte n’a été reconnu. Reprenez une photo plus nette, bien éclairée et sans ombre.');
+  if (!r.texte.trim()) throw new ErreurMetier(tr`Aucun texte n’a été reconnu. Reprenez une photo plus nette, bien éclairée et sans ombre.`);
   return r;
 }
 

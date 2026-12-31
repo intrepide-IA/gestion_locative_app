@@ -5,6 +5,7 @@ import { X } from 'lucide-react-native';
 
 import { Text } from './Text';
 import { colors } from '../../theme/colors';
+import { tr } from '../../i18n';
 
 /**
  * Hauteur du clavier affiché (0 s'il est fermé). Android 15+ affiche l'application bord à bord : la fenêtre
@@ -68,7 +69,7 @@ export function Feuille({
             setHauteurs((p) => ({ pleine: Math.max(p.pleine, h), actuelle: h }));
           }}
         >
-          <Pressable className="flex-1" onPress={onFermer} accessibilityLabel="Fermer" />
+          <Pressable className="flex-1" onPress={onFermer} accessibilityLabel={tr`Fermer`} />
           <View className="bg-background rounded-t-3xl" style={{ maxHeight: '92%', paddingBottom: clavier ? 0 : insets.bottom }}>
             <View className="flex-row items-center justify-between px-5 pt-5 pb-3">
               <Text className="text-[22px] font-bold text-ink flex-1 tracking-[-0.4px]" accessibilityRole="header">
@@ -77,7 +78,7 @@ export function Feuille({
               <Pressable
                 onPress={onFermer}
                 accessibilityRole="button"
-                accessibilityLabel="Fermer"
+                accessibilityLabel={tr`Fermer`}
                 className="w-9 h-9 rounded-full bg-white active:scale-95 items-center justify-center"
               >
                 <X size={18} color={colors.ink} />

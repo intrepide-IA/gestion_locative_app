@@ -4,6 +4,7 @@
  */
 import { ErreurMetier } from './erreurs';
 import { pbkdf2Sha256 } from './pbkdf2';
+import { tr } from '../i18n';
 
 export const FORMAT_CHIFFRE = 'onile-sauvegarde-chiffree';
 export const ITERATIONS = 30000;
@@ -92,7 +93,7 @@ export function deriverCle(motDePasse: string, sel: Uint8Array, iterations = ITE
 
 export async function chiffrerSauvegarde(json: string, motDePasse: string, aes: Aes, iterations = ITERATIONS): Promise<FichierChiffre> {
   if (motDePasse.length < LONGUEUR_MIN_MOT_DE_PASSE) {
-    throw new ErreurMetier(`Le mot de passe doit contenir au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
+    throw new ErreurMetier(tr`Le mot de passe doit contenir au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
   }
   const sel = aes.aleatoire(16);
   const { iv, donnees } = await aes.chiffrer(deriverCle(motDePasse, sel, iterations), encodeur.encode(json));
@@ -111,14 +112,14 @@ export function estFichierChiffre(v: unknown): v is FichierChiffre {
 
 export async function dechiffrerSauvegarde(fichier: FichierChiffre, motDePasse: string, aes: Aes): Promise<string> {
   if (fichier.version !== 1 || fichier.kdf?.algo !== 'PBKDF2-SHA256' || !Number.isInteger(fichier.kdf.iterations)) {
-    throw new ErreurMetier('Format de sauvegarde chiffrée non pris en charge.');
+    throw new ErreurMetier(tr`Format de sauvegarde chiffrée non pris en charge.`);
   }
   const cle = deriverCle(motDePasse, depuisBase64(fichier.kdf.sel), fichier.kdf.iterations);
   try {
     const clair = await aes.dechiffrer(cle, depuisBase64(fichier.iv), depuisBase64(fichier.donnees));
     return depuisUtf8(clair);
   } catch {
-    throw new ErreurMetier('Mot de passe incorrect ou fichier endommagé.');
+    throw new ErreurMetier(tr`Mot de passe incorrect ou fichier endommagé.`);
   }
 }
 
@@ -134,6 +135,6 @@ export function lireTexteSauvegarde(texte: string): unknown {
     .trim();
   const debut = propre.indexOf('{');
   const fin = propre.lastIndexOf('}');
-  if (debut === -1 || fin < debut) throw new Error('Pas de JSON');
+  if (debut === -1 || fin < debut) throw new Error(tr`Pas de JSON`);
   return JSON.parse(propre.slice(debut, fin + 1));
 }
