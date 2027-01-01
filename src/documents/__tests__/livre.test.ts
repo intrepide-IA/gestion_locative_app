@@ -52,3 +52,14 @@ test('livre de tenue : chambres, paiements et totaux cohérents, en PDF et en Ex
     writeFileSync(`${process.env.LIVRE_APERCU}/livre.xlsx`, octets);
   }
 });
+
+test('livre sans vente d’électricité : ni section, ni feuille, numérotation continue', async () => {
+  const db = await createMigratedDatabase();
+  await chargerDonneesDemo(db);
+  const periode = (await periodesLivre(db, '2026-10-28'))[0];
+  const l = { ...(await donneesLivre(db, 'Ma maison', periode, '2026-10-28')), irregularites: [], mouvements: [], suiviElectricite: false };
+  const html = htmlLivre(l);
+  expect(html).not.toContain('lectricité');
+  expect(html).toContain('<h2><span>6</span>Recettes et dépenses</h2>');
+  expect(strFromU8(unzipSync(xlsxLivre(l))['xl/workbook.xml'])).not.toContain('lectricité');
+});

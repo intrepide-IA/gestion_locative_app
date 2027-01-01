@@ -35,6 +35,7 @@ import { genererEcheances, LIBELLES_MODE } from '../../repositories/loyerReposit
 import { colors } from '../../theme/colors';
 import { MouvementForm } from './MouvementForm';
 import { langueCourante, tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 type Vue = 'mois' | 'annee';
 type Filtre = 'toutes' | 'entrees' | 'sorties' | 'prevues' | 'annulees';
@@ -147,7 +148,7 @@ export function FinancesScreen() {
           <View className="flex-row justify-between items-start">
             <View className="flex-1">
               <Text className="text-white/80">{tr`Trésorerie aujourd’hui`}</Text>
-              <Text className="text-white text-3xl font-bold mt-1">{formatFCFA(donnees.tresorerie)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} className="text-white text-3xl font-bold mt-1">{formatFCFA(donnees.tresorerie)}</Text>
             </View>
             <Pressable onPress={() => setEditionSolde(true)} accessibilityRole="button" accessibilityLabel={tr`Modifier le solde de départ`} className="p-2">
               <Pencil size={18} color={colors.white} />
@@ -158,12 +159,12 @@ export function FinancesScreen() {
           </Text>
         </View>
 
-        <View className="flex-row gap-3">
+        <Rangee>
           <Bouton titre={tr`Dépense`} variante="secondaire" className="flex-1" icone={<Minus size={18} color={colors.primary} />} onPress={() => setSaisie('sortie')} />
           <Bouton titre={tr`Recette`} variante="secondaire" className="flex-1" icone={<Plus size={18} color={colors.primary} />} onPress={() => setSaisie('entree')} />
-        </View>
+        </Rangee>
 
-        <View className="flex-row items-center justify-between">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <View className="flex-row bg-white rounded-full p-1">
             {(['mois', 'annee'] as Vue[]).map((v) => (
               <Pressable
@@ -190,7 +191,7 @@ export function FinancesScreen() {
 
         {r ? (
           <>
-            <View className="flex-row gap-3">
+            <Rangee>
               <Carte className="flex-1">
                 <ArrowDownLeft size={18} color={colors.secondary} />
                 <Text className="text-muted text-sm mt-1">{tr`Entrées`}</Text>
@@ -201,7 +202,7 @@ export function FinancesScreen() {
                 <Text className="text-muted text-sm mt-1">{tr`Sorties`}</Text>
                 <Text className="text-lg font-bold text-ink">{formatFCFA(r.sorties)}</Text>
               </Carte>
-            </View>
+            </Rangee>
             {tendance.length ? (
               <Cible id="finances.courbe">
               <Carte>
@@ -253,7 +254,7 @@ export function FinancesScreen() {
           </>
         ) : null}
 
-        <View className="flex-row items-center justify-between mt-2">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 mt-2">
           <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Opérations`}</Text>
           {donnees.mouvements.length ? (
             <Pressable onPress={exporter} accessibilityRole="button" className="flex-row items-center">

@@ -13,6 +13,7 @@ import { getBail } from '../repositories/bauxRepository';
 import { achatsDuContrat, situationElectricite } from '../repositories/electriciteRepository';
 import { contratsDuLocataire, getLocataire } from '../repositories/locataireRepository';
 import { echeancesDuLocataire, echeancierDuLocataire, paiementsDuLocataire, situationLocataire } from '../repositories/loyerRepository';
+import { lireSuivi } from '../repositories/parametresRepository';
 import { getProprietaire } from '../repositories/proprietaireRepository';
 import { donneesFacture, donneesFactureElectricite, donneesRecu, donneesRecuEntree } from './donnees';
 import { htmlFacture, htmlFactureElectricite, htmlRecu, htmlRecuEntree, totalEntree } from './gabarits';
@@ -92,6 +93,7 @@ export async function contenuLocataire(
     paiementsDuLocataire(db, locataireId),
     lireLiens(db),
   ]);
+  const suivi = await lireSuivi(db);
   const contrat = contrats[0];
   const dans = (rediger: () => string) => avecLangue(locataire.langue, rediger);
   const documents: DocumentPublie[] = [];
@@ -126,7 +128,7 @@ export async function contenuLocataire(
       const { unite } = COMPTEURS[compteur];
       const nom = dans(() => COMPTEURS[compteur].nom);
       const achats = (await achatsDuContrat(db, contrat.id, compteur)).filter((a) => a.facture_numero && !a.annule_le);
-      const s = contrat.statut === 'actif' ? await situationElectricite(db, contrat.id, compteur) : null;
+      const s = contrat.statut === 'actif' && suivi[compteur] ? await situationElectricite(db, contrat.id, compteur) : null;
       if (s && (achats.length || s.dernier_releve_le)) {
         compteurs.push({ nom, unite, stock: s.stock, coupure: s.index_coupure, epuisement: s.epuisement_estime, releveLe: s.dernier_releve_le });
       }

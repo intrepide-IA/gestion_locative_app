@@ -2,6 +2,7 @@
 import * as Notifications from 'expo-notifications';
 
 import { getDatabase, maisons } from '../db/client';
+import type { SqlDatabase } from '../db/types';
 import { aujourdhui } from '../domain/format';
 import { synchroniserRappels, type Planificateur } from '../repositories/rappelsRepository';
 import { tr } from '../i18n';
@@ -33,17 +34,17 @@ export async function demanderPermissionNotifications(): Promise<boolean> {
   return demande.granted;
 }
 
-const planificateur: Planificateur = {
+const planificateur = (maison: string): Planificateur => ({
   planifier: async (r) => {
     await preparerCanal();
     return Notifications.scheduleNotificationAsync({
-      // Toucher le rappel de sauvegarde ouvre directement l'écran Sauvegarde.
-      content: { title: r.titre, body: r.corps, data: r.type === 'sauvegarde' ? { ecran: 'Sauvegarde' } : {} },
+      // Toucher le rappel ouvre la vue où agir (voir useOuvertureDepuisNotification).
+      content: { title: r.titre, body: r.corps, data: { type: r.type, locataireId: r.locataireId, contratId: r.contratId, maison } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.date, channelId: CANAL },
     });
   },
   annuler: (identifiant) => Notifications.cancelScheduledNotificationAsync(identifiant),
-};
+});
 
 let enCours: Promise<void> | null = null;
 
@@ -59,8 +60,9 @@ export function synchroniserNotifications(): Promise<void> {
       // Toutes les maisons : leurs rappels restent programmés même quand une autre maison est ouverte.
       const liste = await maisons.lister();
       for (const maison of liste) {
+        const base = planificateur(maison.id);
         const plan: Planificateur =
-          liste.length > 1 ? { ...planificateur, planifier: (r) => planificateur.planifier({ ...r, corps: `${r.corps} · ${maison.nom}` }) } : planificateur;
+          liste.length > 1 ? { ...base, planifier: (r) => base.planifier({ ...r, corps: `${r.corps} · ${maison.nom}` }) } : base;
         await synchroniserRappels(await maisons.basePour(maison), plan, new Date(), aujourdhui());
       }
     } catch (error) {
@@ -79,8 +81,9 @@ export async function reinitialiserNotifications(): Promise<void> {
 }
 
 /** Annule les rappels programmés de la maison active seulement (ceux des autres maisons restent). */
-export async function annulerRappelsDeLaMaison(): Promise<void> {
-  const db = await getDatabase();
+export const annulerRappelsDeLaMaison = async () => annulerRappels(await getDatabase());
+
+export async function annulerRappels(db: SqlDatabase): Promise<void> {
   const programmes = await db.all<{ identifiant_systeme: string | null }>('SELECT identifiant_systeme FROM notifications_programmees');
   for (const p of programmes) {
     if (p.identifiant_systeme) await Notifications.cancelScheduledNotificationAsync(p.identifiant_systeme).catch(() => undefined);

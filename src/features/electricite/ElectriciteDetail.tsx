@@ -38,6 +38,7 @@ import {
 import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
 import { colors } from '../../theme/colors';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 export const formatKwh = (kwh: number) => `${String(kwh).replace('.', ',')} kWh`;
 
@@ -211,14 +212,14 @@ function Contenu({
 
       <View className={`rounded-3xl p-5 ${s.etat === 'ok' ? 'bg-primary' : s.etat === 'bas' ? 'bg-accent' : 'bg-danger'}`}>
         <Text className={s.etat === 'bas' ? 'text-ink' : 'text-white/80'}>{s.stock < 0 ? tr`Déficit` : tr`Stock restant`}</Text>
-        <Text className={`text-4xl font-bold ${s.etat === 'bas' ? 'text-ink' : 'text-white'}`}>{formatKwh(Math.abs(s.stock))}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} className={`text-4xl font-bold ${s.etat === 'bas' ? 'text-ink' : 'text-white'}`}>{formatKwh(Math.abs(s.stock))}</Text>
         <Text className={`mt-1 ${s.etat === 'bas' ? 'text-ink' : 'text-white/80'}`}>
           {tr`${formatKwh(s.achetes)} achetés · ${formatKwh(s.consommes)} consommés`}
         </Text>
       </View>
 
       <Carte>
-        <View className="flex-row items-center justify-between pb-2.5 border-b border-border">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 pb-2.5 border-b border-border">
           <View>
             <Text className="text-muted">{tr`Index de coupure`}</Text>
             <Text className="text-xs text-muted">{tr`Couper le compteur à cet index`}</Text>
@@ -277,7 +278,7 @@ function Contenu({
                 </View>
                 {a.annule_le ? <Badge libelle={tr`Annulée`} ton="neutre" /> : null}
               </View>
-              <View className="flex-row gap-2 mt-3">
+              <Rangee className="gap-2 mt-3">
                 <Bouton
                   titre={tr`Facture`}
                   variante="secondaire"
@@ -292,7 +293,7 @@ function Contenu({
                     onPress={() => setAAnnuler(a.id)}
                   />
                 ) : null}
-              </View>
+              </Rangee>
             </Carte>
           ))}
         </>

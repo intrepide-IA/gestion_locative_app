@@ -23,6 +23,7 @@ import {
   PastilleIcone,
 } from '../../components/ui/kit';
 import { OutilsEnTete } from '../../components/navigation/OutilsEnTete';
+import { useGrandePolice } from '../../components/ui/Rangee';
 import { PastillesSituation } from '../../components/ui/Situation';
 import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
@@ -30,6 +31,7 @@ import type { SqlDatabase } from '../../db/types';
 import { messageErreur } from '../../domain/erreurs';
 import { aujourdhui, formatDate, formatFCFA, formatMois } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
+import { useSuivi } from '../../hooks/useSuivi';
 import {
   libelleType,
   listerLogements,
@@ -298,6 +300,7 @@ function CarteLogement({
   onPress: () => void;
   onLocataire?: () => void;
 }) {
+  const grande = useGrandePolice();
   const occupe = logement.contrat_id !== null;
   const reserve = !occupe && logement.reservation_id !== null;
   const loyer = occupe ? (logement.loyer_contrat ?? 0) + (logement.toilettes_contrat ?? 0) : logement.loyer_indicatif + logement.toilettes;
@@ -305,17 +308,17 @@ function CarteLogement({
     <Cible id={premierOccupe ? 'logements.carte' : `logements.carte.${logement.id}`}>
     <View className="bg-white rounded-2xl overflow-hidden">
       <Pressable onPress={onPress} accessibilityRole="button" className="p-4 active:bg-background">
-        <View className="flex-row items-center">
+        <View className={`flex-row items-center ${grande ? 'flex-wrap gap-y-2' : ''}`}>
           <PastilleIcone ton={occupe ? 'vert' : reserve ? 'gris' : 'jaune'}>
             <House size={22} color={occupe ? colors.white : reserve ? colors.primary : colors.attention} />
           </PastilleIcone>
           <View className="flex-1 ml-3">
             <Text className="text-base font-semibold text-ink">{logement.reference}</Text>
-            <Text className="text-sm text-muted" numberOfLines={1}>
+            <Text className="text-sm text-muted" numberOfLines={grande ? 2 : 1}>
               {occupe ? logement.locataire_nom : reserve ? tr`Réservé par ${logement.reservation_nom}` : libelleType(logement)}
             </Text>
           </View>
-          <View className="items-end">
+          <View className={grande ? 'w-full flex-row flex-wrap items-center justify-between gap-x-3' : 'items-end'}>
             <Badge libelle={occupe ? tr`Occupé` : reserve ? tr`Réservé` : tr`Libre`} ton={occupe ? 'succes' : reserve ? 'info' : 'attention'} />
             <Text className="text-sm font-semibold text-ink mt-1.5">{formatFCFA(loyer)}</Text>
           </View>
@@ -331,7 +334,7 @@ function CarteLogement({
           className="flex-row items-center px-4 py-2.5 border-t border-border active:bg-background"
         >
           <UserRound size={16} color={colors.primary} />
-          <Text className="flex-1 ml-2 text-sm text-primary font-medium" numberOfLines={1}>
+          <Text className="flex-1 ml-2 text-sm text-primary font-medium" numberOfLines={grande ? 2 : 1}>
             {tr`Fiche de ${logement.locataire_nom}`}
           </Text>
           <ChevronRight size={16} color={colors.primary} />
@@ -427,6 +430,7 @@ function Occupant({
     [locataireId]
   );
   const { donnees, chargement } = useRessource(lire, null);
+  const suivi = useSuivi();
   const nom = logement.locataire_nom ?? '';
   useVisiteSi('chambre', VISITES.chambre, donnees !== null, useDefilerFeuille());
   return (
@@ -481,14 +485,16 @@ function Occupant({
         onPress={() => onEncaisser({ id: locataireId, nom, du: donnees?.situation.dette ?? 0 })}
       />
       </Cible>
-      <Cible id="chambre.electricite">
-        <Bouton
-          titre={tr`Électricité de la chambre`}
-          variante="secondaire"
-          icone={<Zap size={18} color={colors.primary} />}
-          onPress={() => onElectricite(logement.contrat_id!)}
-        />
-      </Cible>
+      {suivi.electricite ? (
+        <Cible id="chambre.electricite">
+          <Bouton
+            titre={tr`Électricité de la chambre`}
+            variante="secondaire"
+            icone={<Zap size={18} color={colors.primary} />}
+            onPress={() => onElectricite(logement.contrat_id!)}
+          />
+        </Cible>
+      ) : null}
     </>
   );
 }

@@ -54,8 +54,10 @@ export function dateEcheance(annee: number, mois: number, jour: number, dateDebu
 /**
  * Premier mois facturé : celui qui suit l'entrée. À l'entrée, le locataire verse la caution et reçoit
  * les clés ; il paie son premier loyer le même jour du mois suivant (entré le 15 octobre → dû le 15 novembre).
+ * `choisi` : premier mois fixé sur le contrat, qui l'emporte.
  */
-export function premierMoisFacture(dateDebutContrat: string): string {
+export function premierMoisFacture(dateDebutContrat: string, choisi?: string | null): string {
+  if (choisi) return choisi;
   const [annee, mois] = dateDebutContrat.split('-').map(Number);
   return mois === 12 ? `${annee + 1}-01` : `${annee}-${String(mois + 1).padStart(2, '0')}`;
 }
@@ -63,6 +65,32 @@ export function premierMoisFacture(dateDebutContrat: string): string {
 /** Jour d'échéance proposé pour une entrée : le jour de l'entrée (28 au plus, pour exister chaque mois). */
 export function jourEcheanceParDefaut(dateDebutContrat: string): number {
   return Math.min(28, Number(dateDebutContrat.slice(8, 10)));
+}
+
+const deuxChiffres = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Dates possibles du premier loyer : les deux premiers jours de paiement à partir du lendemain de l'entrée
+ * (entré le 1er octobre, paiement le 5 → 5 octobre ou 5 novembre). La première est proposée par défaut.
+ */
+export function premiersLoyersPossibles(dateEntree: string, jour: number): string[] {
+  const [annee, mois] = dateEntree.split('-').map(Number);
+  const dates: string[] = [];
+  for (let i = 0; dates.length < 2; i++) {
+    const date = `${annee + Math.floor((mois - 1 + i) / 12)}-${deuxChiffres(((mois - 1 + i) % 12) + 1)}-${deuxChiffres(jour)}`;
+    if (date > dateEntree) dates.push(date);
+  }
+  return dates;
+}
+
+/** Nombre de jours entre l'entrée et le premier loyer (le jour du premier loyer n'est pas compté). */
+export function joursAvantPremierLoyer(dateEntree: string, premierLoyer: string): number {
+  return Math.max(0, Math.round((Date.parse(premierLoyer) - Date.parse(dateEntree)) / 86_400_000));
+}
+
+/** Prix des jours avant le premier loyer, sur la base d'un mois de 30 jours, arrondi au franc. */
+export function montantPeriodeEntree(mensuel: number, jours: number): number {
+  return Math.round((mensuel * jours) / 30);
 }
 
 /* ---------- Échéancier (passé + mois à venir couverts par l'avance) ---------- */
@@ -99,7 +127,7 @@ const moisSuivant = ({ annee, mois }: { annee: number; mois: number }) => (mois 
 export function echeancier(p: {
   echeances: { annee: number; mois: number; date_echeance: string; montant_du: number; paye: number; statut: StatutEcheance }[];
   credit: number;
-  contrat: { date_debut: string; date_fin: string | null; jour_echeance: number; montant: number } | null;
+  contrat: { date_debut: string; premier_mois?: string | null; date_fin: string | null; jour_echeance: number; montant: number } | null;
   aujourdhui: string;
   moisFuturs: number;
 }): Echeancier {
@@ -115,7 +143,7 @@ export function echeancier(p: {
 
   if (p.contrat && p.contrat.montant > 0) {
     const dernier = lignes[lignes.length - 1];
-    const [a, m] = premierMoisFacture(p.contrat.date_debut).split('-').map(Number);
+    const [a, m] = premierMoisFacture(p.contrat.date_debut, p.contrat.premier_mois).split('-').map(Number);
     let courant = dernier ? moisSuivant(dernier) : { annee: a, mois: m };
     // Nouveau contrat après un ancien : jamais avant son premier mois facturé.
     if (courant.annee * 12 + courant.mois < a * 12 + m) courant = { annee: a, mois: m };

@@ -78,7 +78,7 @@ export function AccesLocataire({
   const ouvert = visites?.ouvert_le;
   const perime = acces !== null && !ouvert && (visites === null || expire);
   const etat = !acces
-    ? tr`Le locataire ouvre un lien et voit ses échéances, ses reçus, ses factures et son crédit d’électricité. Son contrat apparaît une fois signé. Il ne peut rien modifier.`
+    ? tr`Le locataire ouvre un lien et voit ses échéances, ses reçus et ses factures. Son contrat apparaît une fois signé. Il ne peut rien modifier.`
     : visites === null
       ? tr`Cet accès n’existe plus sur le serveur. Envoyez un nouveau lien.`
       : ouvert

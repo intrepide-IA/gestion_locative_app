@@ -3,6 +3,7 @@ import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Droplet, Zap } from 'lucide-react-native';
 
+import { useGrandePolice } from '../../components/ui/Rangee';
 import { Badge, Bouton, BoutonFlottant, BoutonRetour, Carte, Chargement, EnTete, EtatErreur, EtatVide, Filtres } from '../../components/ui/kit';
 import { Cible, useVisite } from '../../components/visite/Visite';
 import { VISITES } from '../../components/visite/visites';
@@ -12,6 +13,7 @@ import { formatQuantite, type Compteur } from '../../domain/compteurs';
 import { LIBELLES_STOCK } from '../../domain/electricite';
 import { messageErreur } from '../../domain/erreurs';
 import { useRessource } from '../../hooks/useRessource';
+import { useSuivi } from '../../hooks/useSuivi';
 import { listerSituationsElectricite, type SituationElectricite } from '../../repositories/electriciteRepository';
 import { colors } from '../../theme/colors';
 import { ClientElectriciteForm } from './ClientElectriciteForm';
@@ -48,8 +50,13 @@ export function ElectriciteScreen({
   ouvrir?: number;
   compteurInitial?: Compteur;
 }) {
+  const grande = useGrandePolice();
   const { donnees, chargement, erreur, rafraichir } = useRessource(lire, AUCUNE);
-  const [compteur, setCompteur] = useState<Compteur>(compteurInitial);
+  const suivi = useSuivi();
+  const [choisi, setCompteur] = useState<Compteur>(compteurInitial);
+  // Un compteur que le bailleur ne gère pas n'a pas d'onglet.
+  const onglets = ONGLETS.filter((o) => suivi[o.valeur]);
+  const compteur = onglets.length === 1 ? onglets[0].valeur : choisi;
   const [selection, setSelection] = useState<number | null>(ouvrir ?? null);
   const [creation, setCreation] = useState(false);
   const liste = donnees[compteur];
@@ -68,7 +75,7 @@ export function ElectriciteScreen({
         titre={tr`Électricité et eau`}
         sousTitre={liste.length ? (alertes ? tr`${alertes} alerte(s) de stock` : tr`Tous les stocks sont suffisants`) : undefined}
       />
-      <Filtres options={ONGLETS} valeur={compteur} onChange={changer} />
+      {onglets.length > 1 ? <Filtres options={onglets} valeur={compteur} onChange={changer} /> : null}
       {erreur ? (
         <EtatErreur message={messageErreur(erreur, erreur.message)} onReessayer={rafraichir} />
       ) : chargement && liste.length === 0 ? (
@@ -97,17 +104,17 @@ export function ElectriciteScreen({
           renderItem={({ item, index }) => (
             <Cible id={index === 0 && !eau ? 'electricite.carte' : `electricite.carte.${item.compteur}.${item.contrat_id}`}>
               <Carte onPress={() => setSelection(item.contrat_id)}>
-                <View className="flex-row items-center">
+                <View className="flex-row flex-wrap items-center gap-y-2">
                   <View className={`w-11 h-11 rounded-xl items-center justify-center ${eau ? 'bg-primary/10' : 'bg-accent/20'}`}>
                     <IconeCompteur compteur={item.compteur} size={20} color={eau ? colors.primary : colors.attention} />
                   </View>
-                  <View className="flex-1 ml-3">
+                  <View className={`flex-1 ml-3 ${grande ? 'min-w-[60%]' : ''}`}>
                     <Text className="text-base font-semibold text-ink">{item.locataire_nom}</Text>
                     <Text className="text-sm text-muted" numberOfLines={1}>
                       {item.type_contrat === 'electricite' ? tr`Client électricité` : item.logement_reference}
                     </Text>
                   </View>
-                  <View className="items-end">
+                  <View className={grande ? 'w-full items-start' : 'items-end'}>
                     {item.achetes === 0 && item.consommes === 0 ? (
                       <Badge libelle={tr`Aucun achat`} ton="neutre" />
                     ) : (

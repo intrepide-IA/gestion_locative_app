@@ -16,6 +16,7 @@ import { numeroWhatsApp } from '../../domain/whatsapp';
 import { adresseLien, annulerLien, recevoirSignatures } from '../../services/signatureDistance';
 import { colors } from '../../theme/colors';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 /** Locataire absent : lien web pour lire le contrat, photographier sa pièce et signer. */
 export function SignatureDistance({
@@ -99,7 +100,7 @@ export function SignatureDistance({
         icone={<MessageCircle size={18} color={colors.white} />}
         onPress={() => void lancer('envoyer', envoyer)}
       />
-      <View className="flex-row gap-3">
+      <Rangee>
         <Bouton
           titre={tr`Copier le lien`}
           className="flex-1"
@@ -110,7 +111,7 @@ export function SignatureDistance({
           })}
         />
         <Bouton titre={tr`Vérifier`} className="flex-1" variante="secondaire" onPress={() => void lancer('verifier', verifier)} chargement={enCours === 'verifier'} />
-      </View>
+      </Rangee>
       <Bouton titre={tr`Annuler le lien`} variante="discret" onPress={() => void lancer('annuler', annuler)} chargement={enCours === 'annuler'} />
     </View>
   );

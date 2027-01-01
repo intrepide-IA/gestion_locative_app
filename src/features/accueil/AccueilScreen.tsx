@@ -30,17 +30,21 @@ import { messageErreur } from '../../domain/erreurs';
 import { aujourdhui, formatFCFA, formatMois, initiales } from '../../domain/format';
 import type { Alerte } from '../../domain/rappels';
 import { useRessource } from '../../hooks/useRessource';
+import { useSuivi } from '../../hooks/useSuivi';
 import { listerLogements } from '../../repositories/logementRepository';
 import { listerLocataires } from '../../repositories/locataireRepository';
 import { genererEcheances, syntheseDuMois, type SyntheseMois } from '../../repositories/loyerRepository';
 import { getProprietaire } from '../../repositories/proprietaireRepository';
-import { lireNotificationsLues, listerAlertes, signatureAlerte } from '../../repositories/rappelsRepository';
+import { destinationAlerte } from '../../components/navigation/ouvrirAlerte';
+import { lireNotificationsLues, listerAlertes, marquerNotifications, signatureAlerte } from '../../repositories/rappelsRepository';
 import { synchroniserNotifications } from '../../services/notifications';
 import { invitationCompte, reporterInvitationCompte } from '../../services/synchronisation';
 import { colors } from '../../theme/colors';
 import { EntreeLocataireForm } from '../locataires/EntreeLocataireForm';
 import { LogementForm } from '../logements/LogementForm';
+import { getDatabase } from '../../db/client';
 import { tr } from '../../i18n';
+import { Rangee, useGrandePolice } from '../../components/ui/Rangee';
 
 interface Synthese {
   prenom: string;
@@ -117,10 +121,16 @@ function InvitationCompte({ onOuvrir }: { onOuvrir: () => void }) {
 }
 
 export function AccueilScreen() {
+  const suivi = useSuivi();
   const { donnees: s, erreur, rafraichir } = useRessource(lireSynthese, VIDE);
   const [nouveauLogement, setNouveauLogement] = useState(false);
   const [nouveauLocataire, setNouveauLocataire] = useState(false);
   const navigation = useNavigation<Nav>();
+  const ouvrirAlerte = async (a: Alerte) => {
+    await marquerNotifications(await getDatabase(), [signatureAlerte(a)], true, s.alertes.map(signatureAlerte));
+    navigation.navigate(...destinationAlerte(a));
+    rafraichir();
+  };
   const { attacher: attacherDefilement, onScroll: suivreDefilement, defiler } = useDefilementVisite();
   useVisite('accueil', VISITES.accueil, { defiler });
 
@@ -139,7 +149,7 @@ export function AccueilScreen() {
         <View className="flex-row items-center">
           <LogoSymbole taille={40} />
           <View className="flex-1 ml-3">
-            <Text className="text-[22px] font-bold text-ink tracking-[-0.4px]" numberOfLines={1}>
+            <Text className="text-[22px] font-bold text-ink tracking-[-0.4px]" numberOfLines={2}>
               {salutation()}
               {s.prenom ? `, ${s.prenom}` : ''}
             </Text>
@@ -168,10 +178,10 @@ export function AccueilScreen() {
         <Cible id="accueil.loyers">
         <Pressable onPress={() => navigation.navigate('Invoices')} accessibilityRole="button" className="bg-primary rounded-3xl p-5 overflow-hidden active:scale-[0.98]">
           <Text className="text-white/80">{tr`Loyers de ${formatMois(s.periode.mois, s.periode.annee)}`}</Text>
-          <Text className="text-white text-[36px] leading-[42px] font-bold mt-1 tracking-[-0.4px]">{formatFCFA(s.loyers.regle)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} className="text-white text-[36px] leading-[42px] font-bold mt-1 tracking-[-0.4px]">{formatFCFA(s.loyers.regle)}</Text>
           <Text className="text-white/80">{tr`encaissés sur ${formatFCFA(s.loyers.attendu)} attendus`}</Text>
           <BarreProgression part={part} />
-          <View className="flex-row justify-between mt-3">
+          <View className="flex-row flex-wrap justify-between gap-x-3 mt-3">
             <Text className="text-white/90">{tr`Reste à percevoir`}</Text>
             <Text className="text-accent font-bold">{formatFCFA(s.loyers.reste)}</Text>
           </View>
@@ -185,7 +195,7 @@ export function AccueilScreen() {
         </Pressable>
         </Cible>
 
-        <View className="flex-row gap-3">
+        <Rangee>
           <Chiffre
             icone={<House size={18} color={colors.primary} />}
             libelle={tr`Occupation · ${s.occupes}/${s.logements}`}
@@ -198,7 +208,7 @@ export function AccueilScreen() {
             valeur={String(s.locatairesActifs)}
             onPress={() => navigation.navigate('Tenants')}
           />
-        </View>
+        </Rangee>
 
         <InvitationCompte onOuvrir={() => navigation.navigate('Synchronisation')} />
 
@@ -207,14 +217,16 @@ export function AccueilScreen() {
         <View className="flex-row flex-wrap bg-white rounded-2xl py-2">
           <Raccourci icone={<Wallet size={22} color={colors.primary} />} libelle={tr`Encaisser un loyer`} onPress={() => navigation.navigate('Invoices')} />
           <Raccourci icone={<Receipt size={22} color={colors.primary} />} libelle={tr`Ajouter une dépense`} onPress={() => navigation.navigate('Finances')} />
-          <Raccourci icone={<Zap size={22} color={colors.primary} />} libelle={tr`Électricité`} onPress={() => navigation.navigate('Electricite')} />
+          {suivi.electricite || suivi.eau ? (
+            <Raccourci icone={<Zap size={22} color={colors.primary} />} libelle={suivi.electricite ? tr`Électricité` : tr`Eau`} onPress={() => navigation.navigate('Electricite')} />
+          ) : null}
           <Raccourci icone={<KeyRound size={22} color={colors.primary} />} libelle={tr`Ajouter un logement`} onPress={() => setNouveauLogement(true)} />
           <Raccourci icone={<UserPlus size={22} color={colors.primary} />} libelle={tr`Nouveau locataire`} onPress={() => setNouveauLocataire(true)} />
           <Raccourci icone={<Database size={22} color={colors.primary} />} libelle={tr`Sauvegarde`} onPress={() => navigation.navigate('Sauvegarde')} />
         </View>
         </Cible>
 
-        <View className="flex-row items-center justify-between mt-1">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 mt-1">
           <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`À traiter`}</Text>
           {s.alertes.length ? (
             <Pressable onPress={() => navigation.navigate('Notifications')} hitSlop={8} accessibilityRole="button">
@@ -230,7 +242,7 @@ export function AccueilScreen() {
         ) : (
           <View className="bg-white rounded-2xl overflow-hidden">
             {s.alertes.slice(0, 3).map((a, i, liste) => (
-              <LigneAlerte key={a.cle} alerte={a} dernier={i === liste.length - 1} onPress={() => navigation.navigate('Notifications')} />
+              <LigneAlerte key={a.cle} alerte={a} dernier={i === liste.length - 1} onPress={() => void ouvrirAlerte(a)} />
             ))}
           </View>
         )}
@@ -297,7 +309,7 @@ function Chiffre({ icone, libelle, valeur, onPress }: { icone: ReactNode; libell
     <Pressable onPress={onPress} accessibilityRole="button" className="flex-1 bg-white rounded-2xl p-4 active:scale-[0.98] active:opacity-80">
       <View className="w-9 h-9 rounded-xl bg-primary/10 items-center justify-center">{icone}</View>
       <Text className="text-ink font-bold text-[28px] leading-8 mt-3 tracking-[-0.6px]">{valeur}</Text>
-      <Text className="text-muted text-sm" numberOfLines={1}>
+      <Text className="text-muted text-sm" numberOfLines={2}>
         {libelle}
       </Text>
     </Pressable>
@@ -318,10 +330,10 @@ function LigneAlerte({ alerte: a, dernier, onPress }: { alerte: Alerte; dernier:
         {a.qui ? <Text className="text-ink font-semibold text-sm">{initiales(a.qui)}</Text> : <Database size={16} color={colors.muted} />}
       </View>
       <View className="flex-1 ml-3">
-        <Text className="font-semibold text-ink" numberOfLines={1}>
+        <Text className="font-semibold text-ink" numberOfLines={2}>
           {a.qui ?? a.titre}
         </Text>
-        <Text className="text-muted text-sm" numberOfLines={1}>
+        <Text className="text-muted text-sm" numberOfLines={2}>
           {a.qui ? a.titre : a.detail}
         </Text>
       </View>
@@ -332,12 +344,13 @@ function LigneAlerte({ alerte: a, dernier, onPress }: { alerte: Alerte; dernier:
 }
 
 function Raccourci({ icone, libelle, onPress }: { icone: ReactNode; libelle: string; onPress: () => void }) {
+  const grande = useGrandePolice();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       className="p-3 items-center active:scale-95 active:opacity-70"
-      style={{ width: '33.33%' }}
+      style={{ width: grande ? '50%' : '33.33%' }}
     >
       <View className="w-11 h-11 rounded-xl bg-primary/10 items-center justify-center">{icone}</View>
       <Text className="text-xs font-semibold text-ink mt-2 text-center" numberOfLines={2}>

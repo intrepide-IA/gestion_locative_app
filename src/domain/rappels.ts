@@ -12,6 +12,9 @@ export interface RappelSouhaite {
   titre: string;
   corps: string;
   date: Date;
+  /** Ce que la notification ouvre quand on la touche. */
+  locataireId?: number;
+  contratId?: number;
 }
 
 export interface DonneesRappels {
@@ -57,15 +60,16 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
   for (const e of d.echeancesImpayees) {
     const montant = `${formatFCFA(e.reste)} (${e.logement_reference})`;
     const qui = e.locataire_nom;
-    futur({ cle: `loyer-${e.id}-j-3`, type: 'loyer', titre: qui, corps: tr`Loyer de ${montant} attendu dans 3 jours.`, date: aHeure(e.date_echeance, -3) });
-    futur({ cle: `loyer-${e.id}-j`, type: 'loyer', titre: qui, corps: tr`Loyer de ${montant} attendu aujourd’hui.`, date: aHeure(e.date_echeance) });
-    futur({ cle: `loyer-${e.id}-j+3`, type: 'loyer', titre: qui, corps: tr`Loyer de ${montant} toujours pas réglé, 3 jours après l’échéance.`, date: aHeure(e.date_echeance, 3) });
+    futur({ cle: `loyer-${e.id}-${e.date_echeance}-j-3`, type: 'loyer', locataireId: e.locataire_id, titre: qui, corps: tr`Loyer de ${montant} attendu dans 3 jours.`, date: aHeure(e.date_echeance, -3) });
+    futur({ cle: `loyer-${e.id}-${e.date_echeance}-j`, type: 'loyer', locataireId: e.locataire_id, titre: qui, corps: tr`Loyer de ${montant} attendu aujourd’hui.`, date: aHeure(e.date_echeance) });
+    futur({ cle: `loyer-${e.id}-${e.date_echeance}-j+3`, type: 'loyer', locataireId: e.locataire_id, titre: qui, corps: tr`Loyer de ${montant} toujours pas réglé, 3 jours après l’échéance.`, date: aHeure(e.date_echeance, 3) });
   }
 
   for (const c of d.contratsAvecFin) {
     futur({
       cle: `fin-${c.id}-${c.date_fin}`,
       type: 'fin_contrat',
+      locataireId: c.locataire_id,
       titre: c.locataire_nom,
       corps: tr`Son contrat (${c.logement_reference}) se termine dans 7 jours.`,
       date: aHeure(c.date_fin, -7),
@@ -79,6 +83,7 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
     rappels.push({
       cle: `kwh-${s.contrat_id}-${s.etat}-${s.achetes}-${s.consommes}`,
       type: 'electricite',
+      contratId: s.contrat_id,
       titre: s.locataire_nom,
       corps:
         s.etat === 'bas'
@@ -99,6 +104,7 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
     futur({
       cle: `${base}-j-1`,
       type: 'electricite',
+      contratId: s.contrat_id,
       titre: s.locataire_nom,
       corps: tr`Son crédit d’électricité devrait s’épuiser demain.${coupure}`,
       date: aHeure(s.epuisement_estime, -1, 18),
@@ -106,6 +112,7 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
     futur({
       cle: `${base}-j`,
       type: 'electricite',
+      contratId: s.contrat_id,
       titre: s.locataire_nom,
       corps: tr`Son crédit d’électricité devrait s’épuiser aujourd’hui : passez voir le compteur.${coupure}`,
       date: aHeure(s.epuisement_estime),
@@ -118,6 +125,7 @@ export function rappelsSouhaites(d: DonneesRappels, maintenant: Date): RappelSou
     futur({
       cle: `releve-${s.contrat_id}-${s.dernier_releve_le}`,
       type: 'electricite',
+      contratId: s.contrat_id,
       titre: s.locataire_nom,
       corps: tr`Pas de relevé de compteur depuis une semaine.`,
       date: aHeure(ajouterJours(s.dernier_releve_le, 7)),

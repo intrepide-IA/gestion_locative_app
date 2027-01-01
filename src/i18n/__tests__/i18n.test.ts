@@ -87,15 +87,15 @@ const SIGNATURE = 'data:image/svg+xml;base64,PHN2Zy8+';
 /** Texte lu par le locataire, sans les styles. */
 const texte = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ');
 
-test('locataire anglophone : reçu, facture et contrat en anglais', async () => {
+test('locataire anglophone : reçu et facture en anglais, contrat dans les deux langues', async () => {
   const [recu, facture, contrat] = (await (await locataire('en')).documents()).map(texte);
   expect(recu).toContain('October 2026');
   expect(recu).toContain('Cash');
-  expect(contrat).toMatch(/LEASE CONTRACT/i);
-  for (const t of [recu, facture, contrat]) expect(t).not.toMatch(/\b(loyer|locataire|octobre|bailleur|reste|payé|montant)\b/i);
+  expect(contrat).toMatch(/CONTRAT DE BAIL[\s\S]*LEASE CONTRACT/i);
+  for (const t of [recu, facture]) expect(t).not.toMatch(/\b(loyer|locataire|octobre|bailleur|reste|payé|montant)\b/i);
 });
 
-test('locataire francophone : mêmes documents que l’application soit en français ou en anglais', async () => {
+test('locataire francophone : même reçu et même facture que l’application soit en français ou en anglais', async () => {
   const { documents } = await locataire('fr');
   const enFrancais = await documents();
   let langue = '';
@@ -112,7 +112,9 @@ test('locataire francophone : mêmes documents que l’application soit en fran�
     enAnglais = [g.htmlRecu(await d.donneesRecu(db, paiement!.id)), g.htmlFacture(await d.donneesFacture(db, facture!.numero)), c.htmlContrat(await c.donneesContrat(db, contratId))];
   });
   expect(langue).toBe('en');
-  expect(enAnglais).toEqual(enFrancais);
+  expect(enAnglais.slice(0, 2)).toEqual(enFrancais.slice(0, 2));
+  expect(enFrancais[2]).not.toMatch(/LEASE/);
+  expect(enAnglais[2]).toMatch(/LEASE CONTRACT[\s\S]*CONTRAT DE BAIL/i);
 });
 
 test('contrat signé en français : il reste en français si le locataire passe à l’anglais', async () => {

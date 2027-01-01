@@ -5,13 +5,15 @@ import { useApercu } from '../../components/documents/Apercu';
 import { informer } from '../../components/ui/confirmer';
 import { Bouton, Choix } from '../../components/ui/kit';
 import { preparerExemple } from '../../documents';
+import { useSuivi } from '../../hooks/useSuivi';
 import { messageErreur } from '../../domain/erreurs';
 import { definirModeles, type ModeleElectricite, type ModeleRecu } from '../../repositories/proprietaireRepository';
-import { reglerProfil } from './reglerProfil';
+import { reglerPartout } from './reglerProfil';
 import { tr } from '../../i18n';
 
 /** Choix du modèle de reçu de loyer et du modèle de reçu de compteur, avec un exemple de chacun. */
 export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { recu: ModeleRecu; electricite: ModeleElectricite; onEnregistre: () => void }) {
+  const suivi = useSuivi();
   const [recu, setRecu] = useState(r);
   const [electricite, setElectricite] = useState(e);
   const [envoi, setEnvoi] = useState(false);
@@ -19,7 +21,7 @@ export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { re
   const enregistrer = async () => {
     setEnvoi(true);
     try {
-      await reglerProfil((db) => definirModeles(db, recu, electricite));
+      await reglerPartout((db) => definirModeles(db, recu, electricite));
       onEnregistre();
     } catch (error) {
       informer(tr`Enregistrement impossible`, messageErreur(error, tr`Réessayez dans un instant.`));
@@ -40,6 +42,8 @@ export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { re
         ]}
       />
       <Bouton titre={tr`Voir un exemple`} variante="secondaire" onPress={() => ouvrir(() => preparerExemple('loyer', recu, electricite))} />
+      {suivi.electricite || suivi.eau ? (
+        <>
       <Choix<ModeleElectricite>
         libelle={tr`Reçu d’électricité et d’eau`}
         valeur={electricite}
@@ -50,6 +54,8 @@ export function ModelesRecusForm({ recu: r, electricite: e, onEnregistre }: { re
         ]}
       />
       <Bouton titre={tr`Voir un exemple`} variante="secondaire" onPress={() => ouvrir(() => preparerExemple('compteur', recu, electricite))} />
+        </>
+      ) : null}
       <Bouton titre={tr`Enregistrer`} onPress={enregistrer} chargement={envoi} />
     </View>
   );

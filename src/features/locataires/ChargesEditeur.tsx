@@ -11,6 +11,7 @@ import { formatFCFA, lireMontant } from '../../domain/format';
 import { CHARGES_MAX, FRAIS_COURANTS, type ChargeSaisie } from '../../repositories/locataireRepository';
 import { colors } from '../../theme/colors';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 export interface LigneFrais {
   cle: number;
@@ -84,7 +85,7 @@ export function ChargesEditeur({
               <Trash2 size={18} color={colors.danger} />
             </Pressable>
           </View>
-          <View className="flex-row gap-3">
+          <Rangee>
             <View className="flex-1">
               <Champ
                 libelle={tr`Par mois (FCFA)`}
@@ -103,7 +104,7 @@ export function ChargesEditeur({
                 placeholder="0"
               />
             </View>
-          </View>
+          </Rangee>
         </View>
       ))}
 

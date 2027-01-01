@@ -33,7 +33,7 @@ import { donneesLivre, type PeriodeLivre } from '../repositories/livreRepository
 
 import { lireContenuSigne, type TypeSigne } from '../repositories/documentsSignesRepository';
 import { numeroWhatsApp } from '../domain/whatsapp';
-import { avecLangue, langueCourante, tr } from '../i18n';
+import { avecLangue, langueCourante, tr, type Langue } from '../i18n';
 
 export interface DocumentPdf {
   html: string;
@@ -247,7 +247,7 @@ export async function preparerContrat(contratId: number, avecEtatDesLieux = true
   const db = await getDatabase();
   const d = await donneesContrat(db, contratId);
   const edl = await donneesEtatDesLieux(db, contratId, aujourdhui());
-  const annexe = avecEtatDesLieux && (edl.entree || edl.sortie) ? sectionEtatDesLieux({ ...edl, langue: d.langue }) : '';
+  const annexe = avecEtatDesLieux && (edl.entree || edl.sortie) ? (langue?: Langue) => sectionEtatDesLieux({ ...edl, langue: langue ?? d.langue }) : '';
   return {
     html: htmlContrat(d, annexe),
     nomFichier: avecLangue(d.langue, () => tr`Contrat-bail-${d.locataire.nom}`),

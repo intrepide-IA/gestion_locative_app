@@ -71,7 +71,7 @@ export function Feuille({
         >
           <Pressable className="flex-1" onPress={onFermer} accessibilityLabel={tr`Fermer`} />
           <View className="bg-background rounded-t-3xl" style={{ maxHeight: '92%', paddingBottom: clavier ? 0 : insets.bottom }}>
-            <View className="flex-row items-center justify-between px-5 pt-5 pb-3">
+            <View className="flex-row items-center justify-between gap-3 px-5 pt-5 pb-3">
               <Text className="text-[22px] font-bold text-ink flex-1 tracking-[-0.4px]" accessibilityRole="header">
                 {titre}
               </Text>

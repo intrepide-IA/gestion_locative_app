@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2027-01-01",
+    "nouveautes": [
+      { "titre": "Le jour de paiement, comme chez vous", "texte": "Paramètres, Jour de paiement des loyers : tous vos locataires paient le même jour, le 5 par exemple, ou chacun le sien. Les dates déjà enregistrées, même payées, se corrigent aussi.", "ecran": "Parametres" },
+      { "titre": "Les jours avant le premier loyer", "texte": "À l’entrée d’un locataire, offrez les jours qui précèdent son premier loyer ou faites-les payer : Onílé calcule le montant.", "ecran": "Tenants" },
+      { "titre": "Contrat en deux langues", "texte": "Si le locataire ne parle pas la langue de votre application, son contrat porte chaque ligne dans les deux langues.", "ecran": "Tenants" },
+      { "titre": "Électricité et eau facultatives", "texte": "Chaque locataire a son compteur personnel ? Coupez la vente d’électricité ou d’eau dans les Paramètres.", "ecran": "Parametres" },
+      { "titre": "Un seul compte pour toutes vos maisons", "texte": "La synchronisation et la sauvegarde prennent toutes vos maisons et vos réglages. Une agence peut indiquer le propriétaire de chaque maison.", "ecran": "Parametres" }
+    ],
+    "corrections": [
+      "Toucher une alerte ouvre directement l’écran où agir.",
+      "Les mois payés d’avance s’affichent comme les autres, avec les mêmes filtres.",
+      "Les écrans restent lisibles et bien rangés quand l’écriture du téléphone est agrandie."
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-31",
     "nouveautes": [

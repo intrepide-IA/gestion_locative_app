@@ -19,6 +19,7 @@ import {
 import { Cible, useVisite } from '../../components/visite/Visite';
 import { VISITES } from '../../components/visite/visites';
 import { OutilsEnTete } from '../../components/navigation/OutilsEnTete';
+import { useGrandePolice } from '../../components/ui/Rangee';
 import { PastillesSituation } from '../../components/ui/Situation';
 import { Text } from '../../components/ui/Text';
 import { messageErreur } from '../../domain/erreurs';
@@ -151,17 +152,18 @@ export function LocatairesScreen() {
 
 function CarteLocataire({ locataire, situation, onPress }: { locataire: LocataireAvecContrat; situation?: SituationContrat; onPress: () => void }) {
   const actif = locataire.contrat_statut === 'actif';
+  const grande = useGrandePolice();
   return (
     <Carte onPress={onPress}>
-      <View className="flex-row items-center">
+      <View className={`flex-row items-center ${grande ? 'flex-wrap gap-y-2' : ''}`}>
         <View className={`w-11 h-11 rounded-full items-center justify-center ${actif ? 'bg-primary' : 'bg-border'}`}>
           <Text className={`font-bold ${actif ? 'text-white' : 'text-muted'}`}>{initiales(locataire.nom_complet)}</Text>
         </View>
         <View className="flex-1 ml-3">
-          <Text className="text-base font-semibold text-ink" numberOfLines={1}>
+          <Text className="text-base font-semibold text-ink" numberOfLines={grande ? 2 : 1}>
             {locataire.nom_complet}
           </Text>
-          <Text className="text-sm text-muted" numberOfLines={1}>
+          <Text className="text-sm text-muted" numberOfLines={grande ? 2 : 1}>
             {actif
               ? `${locataire.logement_reference} · ${tr`${formatFCFA((locataire.loyer ?? 0) + (locataire.toilettes ?? 0))} / mois`}`
               : locataire.date_sortie

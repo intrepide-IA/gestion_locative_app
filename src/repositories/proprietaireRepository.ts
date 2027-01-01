@@ -25,6 +25,8 @@ export interface Proprietaire extends ProfilProprietaire {
   cachet: string | null;
   /** Endroit où se trouve cette maison : propre à chaque maison, jamais recopié. */
   adresse_maison: string | null;
+  /** Compte agence : propriétaire de cette maison. Propre à chaque maison, jamais recopié. */
+  proprietaire_maison: string | null;
   modele_recu: ModeleRecu;
   modele_electricite: ModeleElectricite;
   /** Signature du bailleur (image « data: »), apposée sur les contrats, reçus et factures. */
@@ -81,6 +83,10 @@ export async function definirImage(db: SqlDatabase, laquelle: ImageProfil, image
 
 export async function definirAdresseMaison(db: SqlDatabase, adresse: string): Promise<void> {
   await db.run('UPDATE proprietaire SET adresse_maison = ? WHERE id = 1', [nettoyer(adresse)]);
+}
+
+export async function definirProprietaireMaison(db: SqlDatabase, nom: string): Promise<void> {
+  await db.run('UPDATE proprietaire SET proprietaire_maison = ? WHERE id = 1', [nettoyer(nom)]);
 }
 
 export async function definirModeles(db: SqlDatabase, recu: ModeleRecu, electricite: ModeleElectricite): Promise<void> {

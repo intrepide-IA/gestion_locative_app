@@ -129,6 +129,8 @@ export async function validerSauvegarde(db: SqlDatabase, brut: unknown): Promise
 export async function restaurerSauvegarde(db: SqlDatabase, brut: unknown): Promise<ResumeSauvegarde> {
   const { sauvegarde, resume } = await validerSauvegarde(db, brut);
   await db.transaction(async (tx) => {
+    // Le compte connecté et la date du dernier envoi sont ceux de ce téléphone, pas ceux de la sauvegarde.
+    const duTelephone = await tx.all<{ cle: string; valeur: string }>("SELECT cle, valeur FROM parametres WHERE cle LIKE 'supabase:%' OR cle LIKE 'derniere_%'");
     // Contrôle des clés étrangères reporté à la fin de la transaction (ordre d'insertion libre).
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     for (const t of [...TABLES_SAUVEGARDEES].reverse()) await tx.run(`DELETE FROM ${t}`);
@@ -144,6 +146,8 @@ export async function restaurerSauvegarde(db: SqlDatabase, brut: unknown): Promi
         );
       }
     }
+    await tx.run("DELETE FROM parametres WHERE cle LIKE 'supabase:%' OR cle IN ('derniere_synchronisation', 'derniere_empreinte')");
+    for (const p of duTelephone) await tx.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [p.cle, p.valeur]);
     // Avant la v11, un contrat signé ne gardait pas son modèle : on le fige comme le fait la migration.
     if (sauvegarde.schema < 11) await tx.run(FIGER_MODELES_SIGNES);
     const incoherences = await tx.all('PRAGMA foreign_key_check');

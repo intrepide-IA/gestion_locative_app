@@ -10,7 +10,8 @@ import { LONGUEUR_MIN_MOT_DE_PASSE } from '../../domain/chiffrementSauvegarde';
 import { messageErreur } from '../../domain/erreurs';
 import { formatDate } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
-import type { ResumeSauvegarde } from '../../repositories/sauvegardeRepository';
+import { useMaisons } from '../../components/maisons/Maisons';
+import { texteMaisons, type ResumePaquet } from '../../repositories/paquetRepository';
 import { pinService } from '../../security/native';
 import {
   choisirSauvegarde,
@@ -110,7 +111,7 @@ function Export({ onExporte }: { onExporte: () => void }) {
         <Text className="text-lg font-semibold text-ink">{tr`Exporter une sauvegarde`}</Text>
       </View>
       <Text className="text-muted">
-        {tr`Toutes vos données dans un fichier chiffré. Envoyez-le hors du téléphone (WhatsApp à vous-même, Google Drive, e-mail) : si le téléphone est perdu ou l’application désinstallée, c’est la seule façon de tout récupérer.`}
+        {tr`Toutes vos maisons et vos réglages dans un seul fichier chiffré. Envoyez-le hors du téléphone (WhatsApp à vous-même, Google Drive, e-mail) : si le téléphone est perdu ou l’application désinstallée, c’est la seule façon de tout récupérer.`}
       </Text>
       <ChampMotDePasse libelle={tr`Mot de passe de la sauvegarde`} value={mdp} onChangeText={setMdp} autoCapitalize="none" />
       <ChampMotDePasse libelle={tr`Confirmer le mot de passe`} value={confirmation} onChangeText={setConfirmation} autoCapitalize="none" />
@@ -122,9 +123,10 @@ function Export({ onExporte }: { onExporte: () => void }) {
 }
 
 function Restauration() {
+  const { recharger } = useMaisons();
   const [fichier, setFichier] = useState<{ nom: string; brut: unknown; chiffree: boolean } | null>(null);
   const [mdp, setMdp] = useState('');
-  const [preparee, setPreparee] = useState<{ contenu: unknown; resume: ResumeSauvegarde } | null>(null);
+  const [preparee, setPreparee] = useState<{ contenu: unknown; resume: ResumePaquet } | null>(null);
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
   const [progression, setProgression] = useState<{ etapes: EtapeRestauration[]; actuelle: EtapeRestauration } | null>(null);
@@ -166,12 +168,13 @@ function Restauration() {
     etape(async () => {
       const ok = await confirmer(
         tr`Remplacer toutes les données ?`,
-        tr`Les données actuelles de ce téléphone seront remplacées par celles de la sauvegarde. Si vous n’êtes pas sûr, exportez d’abord une sauvegarde des données actuelles.`,
+        tr`${texteMaisons(preparee!.resume)} Si vous n’êtes pas sûr, exportez d’abord une sauvegarde des données actuelles.`,
         tr`Restaurer`,
         true
       );
       if (!ok) return;
       const r = await restaurer(preparee!.contenu, suivre(APPLICATION));
+      await recharger();
       informer(tr`Restauration terminée`, tr`${r.logements} logement(s), ${r.locataires} locataire(s) et ${r.paiements} paiement(s) restaurés.`);
       recommencer();
     });
@@ -201,6 +204,7 @@ function Restauration() {
             <>
               <LigneInfo libelle={tr`Créée le`} valeur={formatDate(preparee.resume.exportee_le)} />
               {preparee.resume.proprietaire ? <LigneInfo libelle={tr`Propriétaire`} valeur={preparee.resume.proprietaire} /> : null}
+              <LigneInfo libelle={tr`Maisons`} valeur={[...preparee.resume.remplacees, ...preparee.resume.ajoutees].join(', ')} />
               <LigneInfo libelle={tr`Logements`} valeur={String(preparee.resume.logements)} />
               <LigneInfo libelle={tr`Locataires`} valeur={String(preparee.resume.locataires)} />
               <LigneInfo libelle={tr`Paiements`} valeur={String(preparee.resume.paiements)} />
@@ -218,6 +222,8 @@ function Restauration() {
 }
 
 function Reinitialisation() {
+  const { active } = useMaisons();
+  const maison = active?.nom ?? '';
   const [pin, setPin] = useState('');
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
@@ -225,8 +231,8 @@ function Reinitialisation() {
   const lancer = async () => {
     setErreur('');
     const premier = await confirmer(
-      tr`Effacer toutes les données ?`,
-      tr`Logements, locataires, loyers, factures, électricité et finances seront supprimés. Votre profil et votre code PIN sont conservés.`,
+      tr`Effacer les données de « ${maison} » ?`,
+      tr`Logements, locataires, loyers, factures, électricité et finances de cette maison seront supprimés. Vos autres maisons, votre profil et votre code PIN sont conservés.`,
       tr`Continuer`,
       true
     );
@@ -242,7 +248,7 @@ function Reinitialisation() {
       if (!second) return;
       await reinitialiser();
       setPin('');
-      informer(tr`Données effacées`, tr`L’application est vide. Vous pouvez restaurer une sauvegarde ou recommencer la saisie.`);
+      informer(tr`Données effacées`, tr`La maison « ${maison} » est vide. Vous pouvez restaurer une sauvegarde ou recommencer la saisie.`);
     } catch (error) {
       setErreur(messageErreur(error));
     } finally {
@@ -256,10 +262,10 @@ function Reinitialisation() {
         <ShieldAlert size={20} color={colors.danger} />
         <Text className="text-lg font-semibold text-danger">{tr`Réinitialiser`}</Text>
       </View>
-      <Text className="text-muted">{tr`Efface toutes les données de gestion. À utiliser seulement pour repartir de zéro.`}</Text>
+      <Text className="text-muted">{tr`Efface les données de gestion de la maison ouverte, « ${maison} ». À utiliser seulement pour repartir de zéro.`}</Text>
       <ChampMotDePasse libelle={tr`Votre code PIN`} value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={6} />
       {erreur ? <Text className="text-danger">{erreur}</Text> : null}
-      <Bouton titre={tr`Effacer toutes les données`} variante="danger" onPress={lancer} chargement={enCours} desactive={pin.length < 4} />
+      <Bouton titre={tr`Effacer les données de cette maison`} variante="danger" onPress={lancer} chargement={enCours} desactive={pin.length < 4} />
     </Carte>
   );
 }

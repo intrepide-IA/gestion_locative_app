@@ -1,7 +1,7 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { prochainNumero } from './numerotation';
-import { enregistrerPaiementDans, libererMoisAVenir, LIBELLES_MODE, situationLocataire, type ModePaiement } from './loyerRepository';
+import { deplacerEcheances, enregistrerPaiementDans, libererMoisAVenir, LIBELLES_MODE, preparerPeriodeEntree, situationLocataire, type ModePaiement } from './loyerRepository';
 import type { Langue } from '../i18n';
 import { rattacherReservationAuContrat, repartirVersement } from './reservationRepository';
 import { tr } from '../i18n';
@@ -53,6 +53,10 @@ export interface Contrat {
   /** Prix du m³ si l'eau est suivie au compteur (comme l'électricité), sinon null. */
   prix_m3: number | null;
   releve_initial_eau: number;
+  /** Premier mois facturé (AAAA-MM) ; null : le mois après l'entrée. */
+  premier_mois: string | null;
+  /** Prix des jours entre l'entrée et le premier loyer ; 0 : offerts. */
+  entree_montant: number;
 }
 
 /** Frais ajouté au loyer chaque mois, avec la caution éventuellement prise dessus à l'entrée. */
@@ -139,6 +143,10 @@ export interface ConditionsContrat {
   prix_m3?: number | null;
   /** Index du compteur d'eau à l'entrée. */
   releve_initial_eau?: number;
+  /** Premier mois facturé (AAAA-MM) ; absent : le mois après l'entrée. */
+  premier_mois?: string | null;
+  /** Prix des jours entre l'entrée et le premier loyer ; 0 ou absent : offerts. */
+  entree_montant?: number;
 }
 
 /** Ce qui est versé le jour où l'on remet les clés, ou avant. */
@@ -148,6 +156,8 @@ export interface VersementEntree {
   reference?: string | null;
   /** Nombre de mois de loyer payés d'avance, en plus des cautions. */
   moisAvance?: number;
+  /** Les jours avant le premier loyer sont payés en même temps (toujours vrai si des mois le sont). */
+  periodePayee?: boolean;
 }
 
 export const MOIS_AVANCE_MAX = 36;
@@ -203,6 +213,15 @@ function validerConditions(c: ConditionsContrat) {
     releve_initial: c.releve_initial,
     jour_echeance: c.jour_echeance,
   };
+}
+
+/** Premier mois facturé (AAAA-MM, null : le mois après l'entrée) et prix des jours qui le précèdent. */
+export function validerCalendrier(dateDebut: string, jour: number, premierMois?: string | null, entreeMontant = 0): { premier_mois: string | null; entree_montant: number } {
+  if (premierMois) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(premierMois)) throw new ErreurMetier(tr`Mois du premier loyer invalide.`);
+    if (`${premierMois}-${String(jour).padStart(2, '0')}` < dateDebut) throw new ErreurMetier(tr`Le premier loyer ne peut pas être avant l’entrée.`);
+  }
+  return { premier_mois: premierMois ?? null, entree_montant: exigerMontant(entreeMontant, tr`Jours avant le premier loyer`) };
 }
 
 /** Frais d'un contrat : libellés non vides et distincts, montants entiers positifs ; lignes vides ignorées. */
@@ -296,6 +315,7 @@ export async function entrerLocataire(
 ): Promise<{ locataireId: number; contratId: number; avanceRecuNumero: string | null }> {
   const f = validerFiche(fiche);
   const c = validerConditions(conditions);
+  const calendrier = validerCalendrier(c.date_debut, c.jour_echeance, conditions.premier_mois, conditions.entree_montant);
   const v = options.versement;
   const moisAvance = v?.moisAvance ?? 0;
   if (v) {
@@ -330,8 +350,8 @@ export async function entrerLocataire(
     );
     const { lastInsertRowId: contratId } = await tx.run(
       `INSERT INTO contrats (locataire_id, logement_id, date_debut, date_fin, loyer, toilettes, caution, caution_electricite, caution_eau,
-         prix_kwh, releve_initial, jour_echeance, prix_m3, releve_initial_eau, statut, cree_le)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'actif', ?)`,
+         prix_kwh, releve_initial, jour_echeance, prix_m3, releve_initial_eau, premier_mois, entree_montant, statut, cree_le)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'actif', ?)`,
       [
         locataireId,
         logementId,
@@ -347,10 +367,13 @@ export async function entrerLocataire(
         c.jour_echeance,
         c.prix_m3,
         c.releve_initial_eau,
+        calendrier.premier_mois,
+        calendrier.entree_montant,
         now,
       ]
     );
     await enregistrerCharges(tx, contratId, c.charges, now);
+    await preparerPeriodeEntree(tx, contratId, now);
     const reservation = options.reservationId ? await rattacherReservationAuContrat(tx, options.reservationId, logementId, contratId, now) : null;
     // Les cautions reçues entrent en trésorerie, distinguées des loyers (catégorie « Cautions reçues »).
     await enregistrerCautionEnTresorerie(tx, contratId, logementId, f.nom_complet, c, reservation?.date_versement ?? v?.date ?? c.date_debut, now, v?.mode);
@@ -384,7 +407,8 @@ export async function entrerLocataire(
     }
     // Le surplus de la réservation compte déjà dans les mois demandés.
     const mensuel = totalMensuel({ ...c, charges_mensuelles: (c.charges ?? []).reduce((s, x) => s + x.montant, 0) });
-    const complement = v ? moisAvance * mensuel - dejaAvance : 0;
+    const periode = v?.periodePayee || moisAvance > 0 ? calendrier.entree_montant : 0;
+    const complement = v ? moisAvance * mensuel + periode - dejaAvance : 0;
     if (v && complement > 0) {
       const r = await enregistrerPaiementDans(
         tx,
@@ -424,6 +448,7 @@ export async function modifierConditionsContrat(
     const contrat = await tx.get<Contrat>('SELECT * FROM contrats WHERE id = ?', [contratId]);
     if (!contrat) throw new ErreurMetier(tr`Contrat introuvable.`);
     if (contrat.statut !== 'actif') throw new ErreurMetier(tr`Ce contrat est terminé.`);
+    validerCalendrier(contrat.date_debut, conditions.jour_echeance, contrat.premier_mois);
     // Frais et index d'eau non fournis : on garde ceux du contrat.
     const charges = conditions.charges ?? (await chargesDuContrat(tx, contratId));
     const c = validerConditions({
@@ -454,6 +479,7 @@ export async function modifierConditionsContrat(
          jour_echeance = ?, prix_m3 = ?, releve_initial_eau = ? WHERE id = ?`,
       [c.date_fin, c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_kwh, c.jour_echeance, c.prix_m3, c.releve_initial_eau, contratId]
     );
+    await deplacerEcheances(tx, contratId);
     await enregistrerCharges(tx, contratId, c.charges, maintenant);
     // La trésorerie suit la caution réellement reçue.
     const nom = await tx.get<{ nom_complet: string }>('SELECT nom_complet FROM locataires WHERE id = ?', [contrat.locataire_id]);

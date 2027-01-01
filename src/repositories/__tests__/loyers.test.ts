@@ -16,6 +16,7 @@ import {
   paiementsDuLocataire,
   echeancierDuLocataire,
   previsionsDuMois,
+  previsionEnEcheance,
   situationLocataire,
   syntheseDuMois,
 } from '../loyerRepository';
@@ -254,6 +255,9 @@ test('mois à venir : l’onglet Loyers voit qu’un locataire a déjà payé d�
   expect(novembre).toMatchObject({ statut: 'payee', reste: 0 });
   expect(await paiementsDeLEcheance(db, novembre.id)).toHaveLength(1);
   expect(await previsionsDuMois(db, 2026, 12, '2026-10-10')).toMatchObject([{ statut: 'partielle', regle: 10000 }]);
+  // Présenté comme une échéance ordinaire : mêmes filtres et même fiche.
+  const [decembre] = await previsionsDuMois(db, 2026, 12, '2026-10-10');
+  expect(previsionEnEcheance(decembre)).toMatchObject({ annee: 2026, mois: 12, statut: 'partielle', enRetard: false, paye: 10000, reste: 16000, montant_du: 26000 });
   expect(await previsionsDuMois(db, 2027, 1, '2026-10-10')).toMatchObject([{ statut: 'a_venir', regle: 0 }]);
   expect(await previsionsDuMois(db, 2026, 10, '2026-10-10')).toEqual([]);
 });

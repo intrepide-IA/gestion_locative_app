@@ -5,6 +5,7 @@ import { ChampDate } from '../../components/ui/ChampDate';
 import { Bouton, Champ, ChampMotDePasse } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
+import { useSuivi } from '../../hooks/useSuivi';
 import { messageErreur } from '../../domain/erreurs';
 import { aujourdhui, lireMontant } from '../../domain/format';
 import { corrigerLocataire, supprimerLocataireDefinitivement } from '../../repositories/correctionsRepository';
@@ -12,6 +13,7 @@ import type { Contrat, Locataire } from '../../repositories/locataireRepository'
 import { pinService } from '../../security/native';
 import { reinitialiserNotifications } from '../../services/notifications';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 /** Vérifie le code PIN ; renvoie un message d'erreur, ou null si le code est bon. */
 async function verifierPin(pin: string): Promise<string | null> {
@@ -40,6 +42,7 @@ function Confirmation({ motif, setMotif, pin, setPin }: { motif: string; setMoti
 
 /** Corriger toutes les informations du locataire et de son contrat (motif + code PIN). */
 export function FormCorrection({ locataire, contrat, onEnregistre }: { locataire: Locataire; contrat: Contrat; onEnregistre: () => void }) {
+  const suivi = useSuivi();
   const [v, setV] = useState({
     nom: locataire.nom_complet,
     telephone: locataire.telephone ?? '',
@@ -97,30 +100,28 @@ export function FormCorrection({ locataire, contrat, onEnregistre }: { locataire
   };
 
   const deux = (a: ReactNode, b: ReactNode) => (
-    <View className="flex-row gap-3">
+    <Rangee>
       <View className="flex-1">{a}</View>
       <View className="flex-1">{b}</View>
-    </View>
+    </Rangee>
   );
 
   return (
     <>
       <Text className="text-muted">
-        {tr`Pour corriger une erreur de saisie. Les mois déjà payés ne changent pas ; les autres sont recalculés avec les nouvelles conditions.`}
+        {tr`Pour corriger une erreur de saisie. Le montant des mois déjà payés ne change pas ; les autres sont recalculés avec les nouvelles conditions.`}
       </Text>
       <Champ libelle={tr`Nom complet`} obligatoire {...champ('nom')} />
       {deux(<Champ libelle={tr`Téléphone (WhatsApp)`} keyboardType="phone-pad" {...champ('telephone')} />, <Champ libelle={tr`Pièce d’identité`} {...champ('piece')} />)}
       <ChampDate libelle={tr`Date d’entrée`} valeur={dateDebut} onChange={setDateDebut} />
       {deux(<Champ libelle={tr`Loyer`} keyboardType="number-pad" {...champ('loyer')} />, <Champ libelle={tr`Toilettes`} keyboardType="number-pad" {...champ('toilettes')} />)}
       {deux(<Champ libelle={tr`Caution loyer`} keyboardType="number-pad" {...champ('caution')} />, <Champ libelle={tr`Échéance (jour)`} keyboardType="number-pad" {...champ('jour')} />)}
-      {deux(
-        <Champ libelle={tr`Caution électricité`} keyboardType="number-pad" {...champ('cautionElec')} />,
-        <Champ libelle={tr`Caution eau`} keyboardType="number-pad" {...champ('cautionEau')} />
-      )}
-      {deux(
+      {suivi.electricite ? <Champ libelle={tr`Caution électricité`} keyboardType="number-pad" {...champ('cautionElec')} /> : null}
+      {suivi.eau ? <Champ libelle={tr`Caution eau`} keyboardType="number-pad" {...champ('cautionEau')} /> : null}
+      {suivi.electricite ? deux(
         <Champ libelle={tr`Prix du kWh`} keyboardType="number-pad" {...champ('prixKwh')} />,
         <Champ libelle={tr`Relevé initial`} keyboardType="decimal-pad" {...champ('releve')} />
-      )}
+      ) : null}
       <Confirmation motif={motif} setMotif={setMotif} pin={pin} setPin={setPin} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}
       <Bouton titre={tr`Enregistrer la correction`} onPress={enregistrer} chargement={enCours} desactive={pin.length < 4} />

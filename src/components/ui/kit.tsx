@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View, type TextInputProps } from 'react-native';
 import { AlertCircle, CheckCircle2, ChevronLeft, Eye, EyeOff, Plus, Search, TriangleAlert } from 'lucide-react-native';
 
-import { Text } from './Text';
+import { Text, ZOOM_TEXTE } from './Text';
 import { Cible } from '../visite/Visite';
 import { FONT_FAMILY } from '../../theme/fonts';
 import { colors } from '../../theme/colors';
@@ -138,8 +138,8 @@ export function EnTete({
 }) {
   return (
     <View className="px-5 pt-4 pb-3">
-      <View className={`flex-row justify-between ${outils ? 'items-center' : 'items-end'}`}>
-        <View className="flex-1">
+      <View className={`flex-row justify-between gap-2 ${outils ? 'items-center' : 'flex-wrap items-end'}`}>
+        <View className={`flex-1 ${outils ? '' : 'min-w-[55%]'}`}>
           <Text className="text-[30px] leading-9 font-bold text-ink tracking-[-0.7px]" accessibilityRole="header">
             {titre}
           </Text>
@@ -189,7 +189,7 @@ export function Champ({ libelle, erreur, aide, obligatoire, ...props }: PropsCha
   return (
     <View>
       <EnteteChamp libelle={libelle} obligatoire={obligatoire} />
-      <TextInput
+      <TextInput maxFontSizeMultiplier={ZOOM_TEXTE}
         placeholderTextColor={colors.muted}
         accessibilityLabel={libelle}
         {...props}
@@ -218,7 +218,7 @@ export function ChampMotDePasse({ libelle, erreur, aide, obligatoire, ...props }
     <View>
       <EnteteChamp libelle={libelle} obligatoire={obligatoire} />
       <View className={`flex-row items-center pr-1 ${CADRE_CHAMP}`} style={[{ paddingVertical: 0, minHeight: 50 }, bordureChamp(focus, erreur)]}>
-        <TextInput
+        <TextInput maxFontSizeMultiplier={ZOOM_TEXTE}
           placeholderTextColor={colors.muted}
           accessibilityLabel={libelle}
           autoCapitalize="none"
@@ -254,7 +254,7 @@ export function BarreRecherche({ valeur, onChange, placeholder }: { valeur: stri
   return (
     <View className="mx-5 mb-3 flex-row items-center bg-white rounded-xl px-3">
       <Search size={18} color={colors.muted} />
-      <TextInput
+      <TextInput maxFontSizeMultiplier={ZOOM_TEXTE}
         value={valeur}
         onChangeText={onChange}
         placeholder={placeholder}
@@ -396,9 +396,9 @@ export function Chargement() {
 /** Ligne « libellé — valeur » pour les fiches de détail. */
 export function LigneInfo({ libelle, valeur }: { libelle: string; valeur: ReactNode }) {
   return (
-    <View className="flex-row justify-between items-center py-2.5 border-b border-border">
+    <View className="flex-row flex-wrap justify-between items-center gap-x-3 py-2.5 border-b border-border">
       <Text className="text-muted">{libelle}</Text>
-      {typeof valeur === 'string' ? <Text className="text-ink font-medium">{valeur}</Text> : valeur}
+      {typeof valeur === 'string' ? <Text className="text-ink font-medium shrink">{valeur}</Text> : valeur}
     </View>
   );
 }

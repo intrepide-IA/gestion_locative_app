@@ -110,62 +110,130 @@ export async function genererEcheances(
   aujourdhui: string,
   maintenant = new Date().toISOString()
 ): Promise<number> {
-  return db.transaction(async (tx) => {
-    const contrats = await tx.all<{
-      id: number;
-      locataire_id: number;
-      date_debut: string;
-      date_sortie: string | null;
-      statut: string;
-      loyer: number;
-      toilettes: number;
-      charges_mensuelles: number;
-      jour_echeance: number;
-    }>("SELECT id, locataire_id, date_debut, date_sortie, statut, loyer, toilettes, charges_mensuelles, jour_echeance FROM contrats WHERE type = 'bail'");
+  return db.transaction((tx) => genererEcheancesDans(tx, aujourdhui, maintenant));
+}
 
-    let creees = 0;
-    const locatairesConcernes = new Set<number>();
-    for (const c of contrats) {
-      const fin =
-        c.statut === 'termine' && c.date_sortie
-          ? c.date_sortie < aujourdhui
-            ? c.date_sortie
-            : aujourdhui
-          : aujourdhui;
-      if (fin < c.date_debut) continue;
-      for (const { annee, mois } of moisEntre(premierMoisFacture(c.date_debut), fin)) {
-        // La colonne « toilettes » de l'échéance porte toutes les charges du mois (toilettes + frais).
-        const charges = c.toilettes + c.charges_mensuelles;
-        const { changes, lastInsertRowId } = await tx.run(
-          `INSERT OR IGNORE INTO echeances (contrat_id, annee, mois, loyer, toilettes, montant_du, date_echeance, cree_le)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            c.id,
-            annee,
-            mois,
-            c.loyer,
-            charges,
-            c.loyer + charges,
-            dateEcheance(annee, mois, c.jour_echeance, c.date_debut),
-            maintenant,
-          ]
-        );
-        if (changes > 0) {
-          if (c.charges_mensuelles > 0) await figerChargesEcheance(tx, lastInsertRowId, c.id);
-          creees += 1;
-          locatairesConcernes.add(c.locataire_id);
-        }
+interface ContratEcheances {
+  id: number;
+  date_debut: string;
+  premier_mois: string | null;
+  entree_montant: number;
+  loyer: number;
+  toilettes: number;
+  charges_mensuelles: number;
+  jour_echeance: number;
+}
+
+/**
+ * Jours entre l'entrée et le premier loyer, quand ils sont payants : une échéance due à l'entrée, sur le mois
+ * d'entrée. Si le premier loyer tombe ce même mois, ils s'ajoutent à lui comme un frais.
+ */
+async function creerPeriodeEntree(tx: SqlDatabase, c: ContratEcheances, maintenant: string): Promise<boolean> {
+  if (c.entree_montant <= 0) return false;
+  const entree = c.date_debut.slice(0, 7);
+  const [annee, mois] = entree.split('-').map(Number);
+  const memeMois = premierMoisFacture(c.date_debut, c.premier_mois) === entree;
+  const loyer = memeMois ? c.loyer : c.entree_montant;
+  const charges = memeMois ? c.toilettes + c.charges_mensuelles + c.entree_montant : 0;
+  const { changes, lastInsertRowId } = await tx.run(
+    `INSERT OR IGNORE INTO echeances (contrat_id, annee, mois, loyer, toilettes, montant_du, date_echeance, cree_le)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [c.id, annee, mois, loyer, charges, loyer + charges, memeMois ? dateEcheance(annee, mois, c.jour_echeance, c.date_debut) : c.date_debut, maintenant]
+  );
+  if (!changes) return false;
+  if (memeMois) {
+    await figerChargesEcheance(tx, lastInsertRowId, c.id);
+    await tx.run('INSERT INTO echeance_charges (echeance_id, libelle, montant) VALUES (?, ?, ?)', [lastInsertRowId, JOURS_ENTREE, c.entree_montant]);
+  }
+  return true;
+}
+
+/** Remet la date de toutes les échéances du contrat, payées ou passées comprises, sur son jour de paiement. */
+export async function deplacerEcheances(tx: SqlDatabase, contratId: number): Promise<void> {
+  const c = await tx.get<ContratEcheances>(`${SELECT_CONTRAT_ECHEANCES} AND id = ?`, [contratId]);
+  if (!c) return;
+  const premier = premierMoisFacture(c.date_debut, c.premier_mois);
+  const echeances = await tx.all<{ id: number; annee: number; mois: number }>('SELECT id, annee, mois FROM echeances WHERE contrat_id = ?', [contratId]);
+  for (const e of echeances) {
+    const avant = `${e.annee}-${String(e.mois).padStart(2, '0')}` < premier;
+    await tx.run('UPDATE echeances SET date_echeance = ? WHERE id = ?', [avant ? c.date_debut : dateEcheance(e.annee, e.mois, c.jour_echeance, c.date_debut), e.id]);
+  }
+}
+
+/** Libellé enregistré du frais « jours avant le premier loyer ». */
+export const JOURS_ENTREE = 'Jours avant le premier loyer';
+
+const SELECT_CONTRAT_ECHEANCES = `SELECT id, locataire_id, date_debut, premier_mois, entree_montant, date_sortie, statut, loyer, toilettes, charges_mensuelles, jour_echeance
+  FROM contrats WHERE type = 'bail'`;
+
+/** Crée l'échéance de la période d'entrée d'un contrat qui vient d'être signé, avant ses premiers paiements. */
+export async function preparerPeriodeEntree(tx: SqlDatabase, contratId: number, maintenant: string): Promise<void> {
+  const c = await tx.get<ContratEcheances>(`${SELECT_CONTRAT_ECHEANCES} AND id = ?`, [contratId]);
+  if (c) await creerPeriodeEntree(tx, c, maintenant);
+}
+
+/** Corps de la génération, dans une transaction déjà ouverte ; `aRepartir` : locataires dont l'argent reçu est à répartir de nouveau. */
+export async function genererEcheancesDans(tx: SqlDatabase, aujourdhui: string, maintenant: string, aRepartir: number[] = []): Promise<number> {
+  const contrats = await tx.all<{
+    id: number;
+    locataire_id: number;
+    date_debut: string;
+    premier_mois: string | null;
+    entree_montant: number;
+    date_sortie: string | null;
+    statut: string;
+    loyer: number;
+    toilettes: number;
+    charges_mensuelles: number;
+    jour_echeance: number;
+  }>(SELECT_CONTRAT_ECHEANCES);
+
+  let creees = 0;
+  const locatairesConcernes = new Set<number>(aRepartir);
+  for (const c of contrats) {
+    const fin =
+      c.statut === 'termine' && c.date_sortie
+        ? c.date_sortie < aujourdhui
+          ? c.date_sortie
+          : aujourdhui
+        : aujourdhui;
+    if (fin < c.date_debut) continue;
+    if (await creerPeriodeEntree(tx, c, maintenant)) {
+      creees += 1;
+      locatairesConcernes.add(c.locataire_id);
+    }
+    for (const { annee, mois } of moisEntre(premierMoisFacture(c.date_debut, c.premier_mois), fin)) {
+      // La colonne « toilettes » de l'échéance porte toutes les charges du mois (toilettes + frais).
+      const charges = c.toilettes + c.charges_mensuelles;
+      const { changes, lastInsertRowId } = await tx.run(
+        `INSERT OR IGNORE INTO echeances (contrat_id, annee, mois, loyer, toilettes, montant_du, date_echeance, cree_le)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          c.id,
+          annee,
+          mois,
+          c.loyer,
+          charges,
+          c.loyer + charges,
+          dateEcheance(annee, mois, c.jour_echeance, c.date_debut),
+          maintenant,
+        ]
+      );
+      if (changes > 0) {
+        if (c.charges_mensuelles > 0) await figerChargesEcheance(tx, lastInsertRowId, c.id);
+        creees += 1;
+        locatairesConcernes.add(c.locataire_id);
       }
     }
-    for (const id of locatairesConcernes) await appliquerCredits(tx, id, maintenant);
-    // Avances enregistrées avant la version 1.1.4 : leurs mois deviennent des échéances payées ordinaires.
-    const avecAvance = await tx.all<{ id: number }>(
-      `SELECT DISTINCT p.locataire_id AS id FROM paiements p JOIN contrats c ON c.locataire_id = p.locataire_id AND c.statut = 'actif' AND c.type = 'bail'
-       WHERE p.annule_le IS NULL AND p.montant > COALESCE((SELECT SUM(a.montant) FROM affectations a WHERE a.paiement_id = p.id), 0)`
-    );
-    for (const { id } of avecAvance) await creerMoisPayes(tx, id, maintenant);
-    return creees;
-  });
+  }
+  for (const id of locatairesConcernes) await appliquerCredits(tx, id, maintenant);
+  // Avances enregistrées avant la version 1.1.4 : leurs mois deviennent des échéances payées ordinaires.
+  const avecAvance = await tx.all<{ id: number }>(
+    `SELECT DISTINCT p.locataire_id AS id FROM paiements p JOIN contrats c ON c.locataire_id = p.locataire_id AND c.statut = 'actif' AND c.type = 'bail'
+     WHERE p.annule_le IS NULL AND p.montant > COALESCE((SELECT SUM(a.montant) FROM affectations a WHERE a.paiement_id = p.id), 0)`
+  );
+  for (const { id } of avecAvance) await creerMoisPayes(tx, id, maintenant);
+  return creees;
 }
 
 /** Recopie le détail des frais du contrat sur l'échéance : il ne bouge plus si les frais changent ensuite. */
@@ -230,6 +298,7 @@ export async function libererMoisAVenir(tx: SqlDatabase, locataireId: number, de
   const mois = await tx.all<{ id: number }>(
     `SELECT e.id FROM echeances e JOIN contrats c ON c.id = e.contrat_id
      WHERE c.locataire_id = ? AND printf('%04d-%02d', e.annee, e.mois) >= ? AND printf('%04d-%02d', e.annee, e.mois) > ?
+       AND printf('%04d-%02d', e.annee, e.mois) > substr(c.date_debut, 1, 7)
        AND NOT EXISTS (SELECT 1 FROM factures f WHERE f.echeance_id = e.id)`,
     [locataireId, depuis, maintenant.slice(0, 7)]
   );
@@ -566,8 +635,8 @@ export async function echeancierDuLocataire(
   const [echeances, situation, contrat] = await Promise.all([
     echeancesDuLocataire(db, locataireId, aujourdhui),
     situationLocataire(db, locataireId),
-    db.get<{ date_debut: string; date_fin: string | null; jour_echeance: number; loyer: number; toilettes: number; charges_mensuelles: number }>(
-      "SELECT date_debut, date_fin, jour_echeance, loyer, toilettes, charges_mensuelles FROM contrats WHERE locataire_id = ? AND statut = 'actif' AND type = 'bail'",
+    db.get<{ date_debut: string; premier_mois: string | null; date_fin: string | null; jour_echeance: number; loyer: number; toilettes: number; charges_mensuelles: number }>(
+      "SELECT date_debut, premier_mois, date_fin, jour_echeance, loyer, toilettes, charges_mensuelles FROM contrats WHERE locataire_id = ? AND statut = 'actif' AND type = 'bail'",
       [locataireId]
     ),
   ]);
@@ -582,8 +651,11 @@ export async function echeancierDuLocataire(
 }
 
 export interface PrevisionMois {
+  contrat_id: number;
+  loyer: number;
   locataire_id: number;
   locataire_nom: string;
+  locataire_telephone: string | null;
   logement_reference: string;
   date: string;
   montant: number;
@@ -602,8 +674,8 @@ export async function previsionsDuMois(
   mois: number,
   aujourdhui: string
 ): Promise<PrevisionMois[]> {
-  const contrats = await db.all<{ locataire_id: number; locataire_nom: string; logement_reference: string }>(
-    `SELECT c.locataire_id, t.nom_complet AS locataire_nom, l.reference AS logement_reference
+  const contrats = await db.all<Pick<PrevisionMois, 'contrat_id' | 'loyer' | 'locataire_id' | 'locataire_nom' | 'locataire_telephone' | 'logement_reference'>>(
+    `SELECT c.id AS contrat_id, c.loyer, c.locataire_id, t.nom_complet AS locataire_nom, t.telephone AS locataire_telephone, l.reference AS logement_reference
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
      WHERE c.statut = 'actif' AND c.type = 'bail'
        AND NOT EXISTS (SELECT 1 FROM echeances e WHERE e.contrat_id = c.id AND e.annee = ? AND e.mois = ?)
@@ -626,6 +698,36 @@ export async function previsionsDuMois(
     });
   }
   return resultat;
+}
+
+/** Un mois à venir présenté comme une échéance ordinaire ; identifiant négatif : rien n'est encore en base. */
+export const previsionEnEcheance = (p: PrevisionMois): EcheanceDetaillee => ({
+  id: -p.contrat_id,
+  contrat_id: p.contrat_id,
+  annee: Number(p.date.slice(0, 4)),
+  mois: Number(p.date.slice(5, 7)),
+  loyer: p.loyer,
+  toilettes: p.montant - p.loyer,
+  montant_du: p.montant,
+  paye: p.regle,
+  reste: p.montant - p.regle,
+  statut: p.statut === 'avance' ? 'payee' : p.statut === 'partielle' ? 'partielle' : 'en_attente',
+  enRetard: false,
+  date_echeance: p.date,
+  locataire_id: p.locataire_id,
+  locataire_nom: p.locataire_nom,
+  locataire_telephone: p.locataire_telephone,
+  logement_reference: p.logement_reference,
+  facture_numero: null,
+});
+
+/** Charges mensuelles prévues au contrat, dans le même ordre que sur une échéance. */
+export async function chargesDuContrat(db: SqlDatabase, contratId: number): Promise<LigneCharge[]> {
+  const [c, frais] = await Promise.all([
+    db.get<{ toilettes: number }>('SELECT toilettes FROM contrats WHERE id = ?', [contratId]),
+    db.all<LigneCharge>('SELECT libelle, montant FROM charges_contrat WHERE contrat_id = ? AND montant > 0 ORDER BY ordre, id', [contratId]),
+  ]);
+  return [...(c && c.toilettes > 0 ? [{ libelle: 'Toilettes', montant: c.toilettes }] : []), ...frais];
 }
 
 export interface FactureEcheance {

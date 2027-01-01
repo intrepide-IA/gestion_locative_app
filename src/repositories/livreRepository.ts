@@ -11,6 +11,7 @@ import { situationsDesContrats } from '../domain/rappels';
 import { listerSituationsElectricite } from './electriciteRepository';
 import { soldeTresorerie } from './financesRepository';
 import { genererEcheances } from './loyerRepository';
+import { lireSuivi } from './parametresRepository';
 
 export interface PeriodeLivre {
   debut: string;
@@ -99,7 +100,7 @@ export interface MouvementLivre {
 
 export interface LivreDeTenue {
   maison: string;
-  proprietaire: { nom: string; telephone: string | null; adresse: string | null };
+  proprietaire: { nom: string; telephone: string | null; adresse: string | null; mandant?: string | null };
   periode: PeriodeLivre;
   genereLe: string;
   synthese: {
@@ -121,6 +122,8 @@ export interface LivreDeTenue {
   chambres: ChambreLivre[];
   paiements: PaiementLivre[];
   irregularites: IrregulariteLivre[];
+  /** Faux quand chaque locataire a son propre compteur et qu'aucune vente n'existe sur la période. */
+  suiviElectricite: boolean;
   electricite: AchatElectriciteLivre[];
   mouvements: MouvementLivre[];
 }
@@ -163,7 +166,9 @@ export async function periodesLivre(db: SqlDatabase, jour: string): Promise<Peri
 export async function donneesLivre(db: SqlDatabase, maison: string, periode: PeriodeLivre, jour: string): Promise<LivreDeTenue> {
   await genererEcheances(db, jour);
   const { debut, fin } = periode;
-  const proprietaire = (await db.get<LivreDeTenue['proprietaire']>('SELECT nom, telephone, adresse FROM proprietaire WHERE id = 1')) ?? {
+  const proprietaire = (await db.get<LivreDeTenue['proprietaire']>(
+    "SELECT nom, telephone, adresse, CASE WHEN type_compte = 'agence' THEN proprietaire_maison END AS mandant FROM proprietaire WHERE id = 1"
+  )) ?? {
     nom: '',
     telephone: null,
     adresse: null,
@@ -237,7 +242,8 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
                 WHERE p.annule_le IS NULL GROUP BY a.echeance_id) pe ON pe.echeance_id = e.id
      WHERE c.statut = 'actif' AND e.montant_du - COALESCE(pe.paye, 0) > 0`
   );
-  const stocks = await listerSituationsElectricite(db);
+  const suivi = await lireSuivi(db);
+  const stocks = suivi.electricite ? await listerSituationsElectricite(db) : [];
   const actifs = contrats.filter((c) => c.statut === 'actif').map((c) => c.contrat_id);
   const situations = situationsDesContrats({ echeancesImpayees: impayes, stocks }, actifs, jour);
 
@@ -356,6 +362,7 @@ export async function donneesLivre(db: SqlDatabase, maison: string, periode: Per
     chambres,
     paiements: paiements.map(({ logement_id: _, ...p }) => p),
     irregularites,
+    suiviElectricite: suivi.electricite || electricite.length > 0,
     electricite,
     mouvements,
   };

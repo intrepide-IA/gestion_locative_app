@@ -172,7 +172,7 @@ export function ReservationEnCours({
   return (
     <>
       <Carte>
-        <View className="flex-row items-center justify-between mb-1">
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 mb-1">
           <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Réservation`}</Text>
           <Badge libelle={tr`En attente d’entrée`} ton="info" />
         </View>

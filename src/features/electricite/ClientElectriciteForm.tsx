@@ -12,6 +12,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { creerClientElectricite } from '../../repositories/electriciteRepository';
 import { lireParametreNombre } from '../../repositories/parametresRepository';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 /**
  * Nouveau client « électricité seule » : une personne qui ne loue pas mais achète l'électricité.
@@ -87,14 +88,14 @@ function Formulaire({ onEnregistre }: { onEnregistre: (contratId: number) => voi
         onChangeText={setEmplacement}
         placeholder={nom.trim() ? tr`Compteur — ${nom.trim()}` : tr`Ex. Boutique devant la maison`}
       />
-      <View className="flex-row gap-3">
+      <Rangee>
         <View className="flex-1">
           <Champ libelle={tr`Index actuel`} obligatoire value={index} onChangeText={setIndex} keyboardType="decimal-pad" />
         </View>
         <View className="flex-1">
           <Champ libelle={tr`Prix du kWh`} value={prix} onChangeText={setPrix} keyboardType="number-pad" placeholder={String(prixDefaut)} />
         </View>
-      </View>
+      </Rangee>
       <Champ
         libelle={tr`Caution électricité (FCFA)`}
         value={caution}

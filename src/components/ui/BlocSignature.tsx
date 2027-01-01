@@ -33,8 +33,8 @@ export function BlocSignature({
   };
   return (
     <View className="border-t border-border pt-3 mt-1 mb-2 gap-2">
-      <View className="flex-row items-center justify-between">
-        <View>
+      <View className="flex-row items-center justify-between gap-3">
+        <View className="flex-1">
           <Text className="text-ink font-semibold">{titre}</Text>
           <Text className="font-semibold text-ink">{nom}</Text>
         </View>

@@ -72,6 +72,10 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
     async base(): Promise<SqlDatabase> {
       return ouvrir((await active()).fichier);
     },
+    /** Base de la première maison : elle garde ce qui concerne toute l'application (compte, date du dernier envoi). */
+    async baseApplication(): Promise<SqlDatabase> {
+      return ouvrir((await lister())[0].fichier);
+    },
     /** Base d'une maison précise (rappels de toutes les maisons). */
     async basePour(maison: Maison): Promise<SqlDatabase> {
       return ouvrir(maison.fichier);
@@ -83,12 +87,16 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
       return m;
     },
     /** Nouvelle maison vide, avec le profil, la signature et les réglages de la maison active. */
-    async creer(nom: string): Promise<Maison> {
+    async creer(nom: string, idSouhaite?: string): Promise<Maison> {
       const propre = nom.trim();
       if (!propre) throw new Error(tr`Donnez un nom à la maison.`);
       const liste = await lister();
       if (liste.some((m) => m.nom.toLowerCase() === propre.toLowerCase())) throw new Error(tr`Une maison porte déjà ce nom.`);
-      const id = `m${Date.now().toString(36)}`;
+      // L'identifiant d'une sauvegarde sert de nom de fichier : on n'accepte que la forme que l'on produit.
+      const repris = idSouhaite && /^m[a-z0-9]{1,20}$/.test(idSouhaite) && !liste.some((m) => m.id === idSouhaite);
+      let t = Date.now();
+      while (liste.some((m) => m.id === `m${t.toString(36)}`)) t++;
+      const id = repris ? idSouhaite : `m${t.toString(36)}`;
       const maison: Maison = { id, nom: propre, fichier: `onile-maison-${id}.db` };
       const source = await ouvrir((await active()).fichier);
       const cible = await ouvrir(maison.fichier);
@@ -136,6 +144,11 @@ export function creerGestionMaisons(p: PlateformeMaisons) {
       if (!m) throw new Error(tr`Maison introuvable.`);
       if (liste.length === 1) throw new Error(tr`Impossible de supprimer la seule maison.`);
       if ((await active()).id === id) throw new Error(tr`Ouvrez d’abord une autre maison avant de supprimer celle-ci.`);
+      if (liste[0].id === id) {
+        const r = await (await ouvrir(m.fichier)).all<{ cle: string; valeur: string }>("SELECT cle, valeur FROM parametres WHERE cle LIKE 'supabase:%' OR cle LIKE 'derniere_%'");
+        const suivante = await ouvrir(liste[1].fichier);
+        for (const x of r) await suivante.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [x.cle, x.valeur]);
+      }
       await enregistrer(liste.filter((x) => x.id !== id));
       if (ouvertes.has(m.fichier)) {
         ouvertes.delete(m.fichier);

@@ -90,6 +90,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
             <View>
               <Text className="text-sm font-medium text-ink mb-1">{type === 'agence' ? tr`Nom de l’agence *` : tr`Nom complet *`}</Text>
               <TextInput
+                maxFontSizeMultiplier={1.6}
                 value={nom}
                 onChangeText={setNom}
                 placeholder={tr`Ex. Moussa Adéyèmi`}
@@ -100,6 +101,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
             <View>
               <Text className="text-sm font-medium text-ink mb-1">{tr`Téléphone`}</Text>
               <TextInput
+                maxFontSizeMultiplier={1.6}
                 value={telephone}
                 onChangeText={setTelephone}
                 placeholder="+229 …"
@@ -110,6 +112,7 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
             <View>
               <Text className="text-sm font-medium text-ink mb-1">{type === 'agence' ? tr`Adresse de l’agence` : tr`Adresse de la maison`}</Text>
               <TextInput
+                maxFontSizeMultiplier={1.6}
                 value={adresse}
                 onChangeText={setAdresse}
                 placeholder={tr`Quartier, ville`}

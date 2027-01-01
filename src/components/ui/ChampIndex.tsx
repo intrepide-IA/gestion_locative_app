@@ -182,7 +182,7 @@ export function ChampIndex({
             resizeMode="cover"
             accessibilityLabel={tr`Photo du compteur, lu ${lu.lecture.affiche}`}
           />
-          <View className="flex-row items-center justify-between mt-2">
+          <View className="flex-row flex-wrap items-center justify-between gap-2 mt-2">
             <Text className="text-sm text-muted">
               {tr`Lu : `}<Text className="font-semibold text-ink">{lu.lecture.affiche}</Text>
             </Text>

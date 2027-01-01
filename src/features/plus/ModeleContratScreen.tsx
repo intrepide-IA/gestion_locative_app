@@ -9,9 +9,10 @@ import { Feuille } from '../../components/ui/Feuille';
 import { PhotosDocument } from '../../components/ui/PhotosDocument';
 import { Bouton, BoutonRetour, Carte, Champ, Chargement, Choix, EnTete } from '../../components/ui/kit';
 import { Text } from '../../components/ui/Text';
+import { reglerPartout } from './reglerProfil';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
-import { enregistrerModele, enregistrerModeleContrat, htmlApercuModele, listerModeles, supprimerModele } from '../../documents/contrat';
+import { enregistrerModele, enregistrerModeleAilleurs, enregistrerModeleContrat, htmlApercuModele, listerModeles, supprimerModele } from '../../documents/contrat';
 import { messageErreur } from '../../domain/erreurs';
 import { VARIABLES_MODELE, variablesInconnues, type ModeleContrat } from '../../domain/modeleContrat';
 import { useRessource } from '../../hooks/useRessource';
@@ -20,6 +21,7 @@ import { choisirPdf, choisirPhotos, lirePdf, lirePhotos, PAGES_MAX } from '../..
 import type { ContratReconnu } from '../../domain/miseEnFormeContrat';
 import { colors } from '../../theme/colors';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`);
 
@@ -151,11 +153,12 @@ function Editeur({ initial }: { initial: Modeles }) {
     }
   };
 
-  const agir = async (travail: (db: SqlDatabase) => Promise<unknown>) => {
+  /** Les modèles valent pour toutes les maisons. */
+  const agir = async (travail: (db: SqlDatabase) => Promise<unknown>, ailleurs = travail) => {
     setEnCours(true);
     try {
       const db = await getDatabase();
-      await travail(db);
+      await reglerPartout((x) => (x === db ? travail(x) : ailleurs(x)));
       const liste = await listerModeles(db);
       setListe(liste);
       return liste;
@@ -169,7 +172,7 @@ function Editeur({ initial }: { initial: Modeles }) {
 
   const enregistrer = async () => {
     const ancien = courant && !courant.integre ? courant.nom : null;
-    if (!(await agir((db) => enregistrerModele(db, nom, texte, ancien)))) return;
+    if (!(await agir((db) => enregistrerModele(db, nom, texte, ancien), (db) => enregistrerModeleAilleurs(db, nom, texte, ancien)))) return;
     setChoisi(nom.trim());
     setNom(nom.trim());
     setReconnu(null);
@@ -206,7 +209,7 @@ function Editeur({ initial }: { initial: Modeles }) {
         </Text>
       </Carte>
 
-      <View className="flex-row gap-3">
+      <Rangee>
         <Bouton
           titre={tr`Importer`}
           variante="secondaire"
@@ -221,7 +224,7 @@ function Editeur({ initial }: { initial: Modeles }) {
           icone={<Eye size={18} color={colors.primary} />}
           onPress={() => ouvrirApercu(async () => ({ html: htmlApercuModele(texte), nomFichier: 'Modele-contrat', titre: tr`Aperçu du modèle` }))}
         />
-      </View>
+      </Rangee>
 
       {lecture ? (
         <View className="flex-row items-center gap-3 rounded-2xl p-4 bg-primary/5 border border-primary/20" accessibilityLiveRegion="polite">
@@ -265,6 +268,7 @@ function Editeur({ initial }: { initial: Modeles }) {
       </View>
 
       <TextInput
+        maxFontSizeMultiplier={1.6}
         value={texte}
         onChangeText={setTexte}
         selection={forcee}

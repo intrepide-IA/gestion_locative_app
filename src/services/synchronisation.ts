@@ -11,16 +11,15 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import { getDatabase, maisons } from '../db/client';
+import { maisons } from '../db/client';
 import { SCHEMA_VERSION } from '../db/schema';
 import { APP_VERSION } from '../constants';
 import { codeValide, erreurEmail, erreurMotDePasse, nettoyerCode, normaliserEmail } from '../domain/compte';
 import { ErreurMetier } from '../domain/erreurs';
-import { aujourdhui } from '../domain/format';
 import { fetchDiagnostique, internetDisponible, SERVEUR_INJOIGNABLE } from '../domain/reseau';
-import { donneesComparables, exporterSauvegarde } from '../repositories/sauvegardeRepository';
+import { exporterPaquet, paquetComparable } from '../repositories/paquetRepository';
 import { ecrirePreferences, lirePreferences } from './preferences';
-import { chiffrerFichier, preparerRestauration } from './sauvegarde';
+import { chiffrerFichier, noterSauvegarde, preparerRestauration } from './sauvegarde';
 import { tr } from '../i18n';
 
 const URL_SUPABASE = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -28,22 +27,26 @@ const CLE_ANON = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 export const synchronisationConfiguree = () => URL_SUPABASE.startsWith('https://') && CLE_ANON.length > 20;
 
-/** Session de connexion conservée dans la base chiffrée de l'application (table parametres). */
+/** Réglage de toute l'application. Avant la 1.3.0, chaque maison avait le sien : on reprend alors le premier trouvé. */
+async function lireParametre(cle: string): Promise<string | null> {
+  for (const m of await maisons.lister()) {
+    const r = await (await maisons.basePour(m)).get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [cle]);
+    if (r) return r.valeur;
+  }
+  return null;
+}
+
+async function ecrireParametre(cle: string, valeur: string): Promise<void> {
+  const db = await maisons.baseApplication();
+  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [cle, valeur]);
+}
+
+/** Session du compte : une seule pour l'application, quelle que soit la maison ouverte. Conservée dans la base chiffrée. */
 const stockage = {
-  async getItem(cle: string) {
-    const db = await getDatabase();
-    return (await db.get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [`supabase:${cle}`]))?.valeur ?? null;
-  },
-  async setItem(cle: string, valeur: string) {
-    const db = await getDatabase();
-    await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
-      `supabase:${cle}`,
-      valeur,
-    ]);
-  },
+  getItem: (cle: string) => lireParametre(`supabase:${cle}`),
+  setItem: (cle: string, valeur: string) => ecrireParametre(`supabase:${cle}`, valeur),
   async removeItem(cle: string) {
-    const db = await getDatabase();
-    await db.run('DELETE FROM parametres WHERE cle = ?', [`supabase:${cle}`]);
+    for (const m of await maisons.lister()) await (await maisons.basePour(m)).run('DELETE FROM parametres WHERE cle = ?', [`supabase:${cle}`]);
   },
 };
 
@@ -183,32 +186,22 @@ export interface SauvegardeCloud {
 export const CLE_MOT_DE_PASSE = 'onile_mdp_synchronisation';
 
 /**
- * Chiffre toute la base avec le mot de passe de chiffrement, puis l'envoie dans le compte.
+ * Chiffre toutes les maisons avec le mot de passe de chiffrement, puis l'envoie dans le compte.
  * `seulementSiModifie` : n'envoie rien si les données sont celles du dernier envoi.
  */
 export async function synchroniserMaintenant(motDePasseChiffrement: string, seulementSiModifie = false): Promise<void> {
-  const db = await getDatabase();
-  const sauvegarde = await exporterSauvegarde(db);
-  const empreinte = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, donneesComparables(sauvegarde));
+  const paquet = await exporterPaquet(maisons);
+  const empreinte = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, paquetComparable(paquet));
   if (seulementSiModifie && empreinte === (await lireParametre('derniere_empreinte'))) return;
-  const fichier = JSON.stringify(await chiffrerFichier(JSON.stringify(sauvegarde), motDePasseChiffrement));
+  const fichier = JSON.stringify(await chiffrerFichier(JSON.stringify(paquet), motDePasseChiffrement));
   verifier(
     await supabase()
       .from('sauvegardes')
-      .insert({ donnees: fichier, taille: fichier.length, appareil: `${(await maisons.active()).nom} · ${Platform.OS} ${Platform.Version}`, version_app: APP_VERSION, schema: SCHEMA_VERSION })
+      .insert({ donnees: fichier, taille: fichier.length, appareil: `${paquet.maisons.map((m) => m.nom).join(', ')} · ${Platform.OS} ${Platform.Version}`, version_app: APP_VERSION, schema: SCHEMA_VERSION })
   );
-  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
-    'derniere_synchronisation',
-    new Date().toISOString(),
-  ]);
-  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
-    'derniere_sauvegarde',
-    aujourdhui(),
-  ]);
-  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
-    'derniere_empreinte',
-    empreinte,
-  ]);
+  await ecrireParametre('derniere_synchronisation', new Date().toISOString());
+  await ecrireParametre('derniere_empreinte', empreinte);
+  await noterSauvegarde();
 }
 
 // shortcut: un envoi automatique par heure au plus (le serveur garde 20 sauvegardes, photos comprises) ; à réduire avec des envois partiels.
@@ -217,7 +210,7 @@ const DELAI_APRES_ECHEC = 10 * 60_000;
 
 let envoiEnCours: Promise<void> | null = null;
 let prochainEssai = 0;
-/** Maison et compteur d'écritures SQLite au dernier contrôle : évite de relire toute la base quand rien n'a bougé. */
+/** Maisons et compteurs d'écritures SQLite au dernier contrôle : évite de relire toute la base quand rien n'a bougé. */
 let dernierControle = '';
 
 /**
@@ -232,8 +225,12 @@ export function synchroniserAutomatiquement(sansAttendre = false): Promise<void>
       const derniere = Date.parse((await lireParametre('derniere_synchronisation')) ?? '');
       if (!sansAttendre && Math.abs(Date.now() - derniere) < INTERVALLE_ENVOI) return;
       const etat = async () => {
-        const r = await (await getDatabase()).get<{ n: number }>('SELECT total_changes() AS n');
-        return `${(await maisons.active()).id}:${r?.n}`;
+        const compteurs: string[] = [];
+        for (const m of await maisons.lister()) {
+          const r = await (await maisons.basePour(m)).get<{ n: number }>('SELECT total_changes() AS n');
+          compteurs.push(`${m.id}:${m.nom}:${r?.n}`);
+        }
+        return compteurs.join('|');
       };
       if ((await etat()) === dernierControle) return;
       const motDePasse = await SecureStore.getItemAsync(CLE_MOT_DE_PASSE);
@@ -283,11 +280,6 @@ export async function recupererSauvegardeCloud(id: string, motDePasseChiffrement
     throw new ErreurMetier(tr`Sauvegarde illisible.`);
   }
   return preparerRestauration(brut, motDePasseChiffrement);
-}
-
-async function lireParametre(cle: string): Promise<string | null> {
-  const db = await getDatabase();
-  return (await db.get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [cle]))?.valeur ?? null;
 }
 
 export const derniereSynchronisation = () => lireParametre('derniere_synchronisation');

@@ -11,6 +11,8 @@ import { DELAI_RENVOI_SECONDES, nettoyerCode, normaliserEmail } from '../../doma
 import { messageErreur } from '../../domain/erreurs';
 import { formatDate } from '../../domain/format';
 import { useRessource } from '../../hooks/useRessource';
+import { useMaisons } from '../../components/maisons/Maisons';
+import { texteMaisons } from '../../repositories/paquetRepository';
 import { restaurer } from '../../services/sauvegarde';
 import {
   changerMotDePasse,
@@ -380,6 +382,7 @@ function ChangementMotDePasse() {
 }
 
 function Compte({ etat, onModifie }: { etat: Etat; onModifie: () => void }) {
+  const { recharger } = useMaisons();
   const [mdp, setMdp] = useState(etat.mdpMemorise ?? '');
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState('');
@@ -409,12 +412,13 @@ function Compte({ etat, onModifie }: { etat: Etat; onModifie: () => void }) {
       const { contenu, resume } = await recupererSauvegardeCloud(s.id, mdp);
       const ok = await confirmer(
         tr`Remplacer les données de ce téléphone ?`,
-        tr`Sauvegarde du ${formatDate(s.cree_le.slice(0, 10))} : ${resume.logements} logement(s), ${resume.locataires} locataire(s), ${resume.paiements} paiement(s). Les données actuelles de ce téléphone seront remplacées.`,
+        tr`Sauvegarde du ${formatDate(s.cree_le.slice(0, 10))} : ${resume.logements} logement(s), ${resume.locataires} locataire(s), ${resume.paiements} paiement(s). ${texteMaisons(resume)}`,
         tr`Récupérer`,
         true
       );
       if (!ok) return;
       await restaurer(contenu);
+      await recharger();
       informer(tr`Données récupérées`, tr`L’application contient maintenant les données de cette sauvegarde.`);
       onModifie();
     } catch (error) {

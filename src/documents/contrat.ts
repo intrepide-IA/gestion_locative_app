@@ -10,13 +10,14 @@ import { formatIndex } from '../domain/compteurs';
 import { getBail, type Bail } from '../repositories/bauxRepository';
 import { colors } from '../theme/colors';
 import { echapper, imageSignature, SYMBOLE } from './gabarits';
-import { MODELE_PAR_DEFAUT, MODELES_INTEGRES, modeleEnHtml, NOM_MODELE_ONILE, type ModeleContrat } from '../domain/modeleContrat';
+import { entrelacer, MODELE_PAR_DEFAUT, MODELES_INTEGRES, modeleEnHtml, NOM_MODELE_ONILE, STYLE_TRADUCTION, type ModeleContrat } from '../domain/modeleContrat';
 import { libelleType, type TypeLogement } from '../repositories/logementRepository';
 import { avecLangue, langueCourante, lireLangue, tr, type Langue } from '../i18n';
 
 export interface DonneesContrat {
   bail: Bail;
-  bailleur: { nom: string; adresse: string | null; telephone: string | null; signatureProfil: string | null };
+  /** `mandant` : propriétaire de la maison quand une agence la gère pour lui. */
+  bailleur: { nom: string; mandant?: string | null; adresse: string | null; telephone: string | null; signatureProfil: string | null };
   /** `langue` : celle du locataire, pour les messages ; celle du contrat est au premier niveau. */
   locataire: { nom: string; telephone: string | null; pieceIdentite: string | null; langue: Langue };
   logement: string;
@@ -32,10 +33,15 @@ export interface DonneesContrat {
   prixM3: number | null;
   jourEcheance: number;
   dateDebut: string;
+  /** Mois du premier loyer fixé sur le contrat (AAAA-MM) ; absent : le mois suivant l'entrée. */
+  premierMois?: string | null;
   dateFin: string | null;
   /** Modèle personnalisé du propriétaire (Paramètres → Modèle de contrat), sinon le modèle Onílé. */
   modele: string | null;
+  /** Langue principale du contrat : celle du propriétaire quand il y en a deux. */
   langue?: Langue;
+  /** Langue du locataire quand elle diffère : chaque ligne est alors répétée dans cette langue. */
+  langue2?: Langue | null;
 }
 
 /** « a, b et c » ; null si la liste est vide. */
@@ -44,11 +50,32 @@ function listeFrais(elements: string[]): string | null {
   return elements.length === 1 ? elements[0] : tr`${elements.slice(0, -1).join(', ')} et ${elements[elements.length - 1]}`;
 }
 
-/** Un contrat déjà signé garde la langue de sa signature ; un modèle rédigé en français reste en français, dates et montants compris. */
-function langueContrat(bail: Bail, modele: string | null, locataire: Langue): Langue {
-  if (modele && /bailleur/i.test(modele.replace(/\{\{.*?\}\}/g, ''))) return 'fr';
-  return bail.signature_bailleur || bail.signature_locataire ? lireLangue(bail.langue) : locataire;
+/** Une agence signe au nom du propriétaire de la maison. */
+export const nomBailleur = (d: DonneesContrat) => (d.bailleur.mandant ? tr`${d.bailleur.mandant}, représenté par ${d.bailleur.nom}` : d.bailleur.nom);
+
+const anglaisDe = (modele: string) => MODELES_INTEGRES.find((m) => m.texte === modele)?.anglais;
+
+/**
+ * Langue du propriétaire (celle de l'application), puis celle du locataire si elle diffère.
+ * Un contrat déjà signé garde celles de sa signature : « fr+en » ; une seule langue avant la version 1.3.0.
+ * Un modèle écrit par le propriétaire n'a pas de traduction : il reste dans sa langue, dates et montants compris.
+ */
+function languesContrat(bail: Bail, modele: string | null, locataire: Langue): [Langue, Langue | null] {
+  const signees = bail.signature_bailleur || bail.signature_locataire ? (bail.langue ?? 'fr') : null;
+  const [premiere, seconde] = signees ? signees.split('+').map(lireLangue) : [langueCourante(), locataire];
+  const ancienne = signees !== null && !signees.includes('+');
+  if (modele && (ancienne || !anglaisDe(modele))) {
+    if (/bailleur/i.test(modele.replace(/\{\{.*?\}\}/g, ''))) return ['fr', null];
+    return [premiere === 'en' || seconde === 'en' ? 'en' : 'fr', null];
+  }
+  return [premiere, seconde && seconde !== premiere ? seconde : null];
 }
+
+/** Texte du modèle dans la langue demandée. */
+export const texteModele = (d: DonneesContrat, langue: Langue): string => {
+  const modele = d.modele ?? MODELE_PAR_DEFAUT;
+  return (langue === 'en' && anglaisDe(modele)) || modele;
+};
 
 export async function donneesContrat(db: SqlDatabase, contratId: number): Promise<DonneesContrat> {
   const c = await db.get<{
@@ -59,6 +86,7 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     caution_eau: number;
     prix_m3: number | null;
     jour_echeance: number;
+    premier_mois: string | null;
     date_debut: string;
     date_fin: string | null;
     nom_complet: string;
@@ -69,20 +97,26 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     type_libelle: string | null;
     langue: string;
   }>(
-    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, t.langue, l.reference, l.type, l.type_libelle
+    `SELECT c.loyer, c.toilettes, c.caution, c.caution_electricite, c.caution_eau, c.prix_m3, c.jour_echeance, c.premier_mois, c.date_debut, c.date_fin, t.nom_complet, t.telephone, t.piece_identite, t.langue, l.reference, l.type, l.type_libelle
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id WHERE c.id = ?`,
     [contratId]
   );
   if (!c) throw new ErreurMetier(tr`Contrat introuvable.`);
-  const p = await db.get<{ nom: string; adresse: string | null; telephone: string | null; signature: string | null }>(
-    'SELECT nom, adresse, telephone, signature FROM proprietaire WHERE id = 1'
+  const p = await db.get<{ nom: string; adresse: string | null; telephone: string | null; signature: string | null; mandant: string | null }>(
+    "SELECT nom, adresse, telephone, signature, CASE WHEN type_compte = 'agence' THEN proprietaire_maison END AS mandant FROM proprietaire WHERE id = 1"
   );
   const bail = await getBail(db, contratId);
   const texte = (bail.modele ?? (await lireModeleContrat(db))) || null;
   const modele = texte === MODELE_PAR_DEFAUT ? null : texte;
+  const [langue, langue2] = languesContrat(bail, modele, lireLangue(c.langue));
+  const signe = bail.signature_bailleur || bail.signature_locataire;
   return {
     bail,
-    bailleur: { nom: p?.nom ?? '', adresse: p?.adresse ?? null, telephone: p?.telephone ?? null, signatureProfil: p?.signature ?? null },
+    bailleur: {
+      nom: p?.nom ?? '',
+      mandant: (signe ? bail.proprietaire_maison : p?.mandant) ?? null,
+      adresse: p?.adresse ?? null, telephone: p?.telephone ?? null, signatureProfil: p?.signature ?? null,
+    },
     locataire: { nom: c.nom_complet, telephone: c.telephone, pieceIdentite: c.piece_identite, langue: lireLangue(c.langue) },
     logement: c.reference,
     typeLogement: c.type === 'autre' && !c.type_libelle ? null : libelleType(c),
@@ -98,9 +132,11 @@ export async function donneesContrat(db: SqlDatabase, contratId: number): Promis
     prixM3: c.prix_m3 ?? null,
     jourEcheance: c.jour_echeance,
     dateDebut: c.date_debut,
+    premierMois: c.premier_mois,
     dateFin: c.date_fin,
     modele,
-    langue: langueContrat(bail, modele, lireLangue(c.langue)),
+    langue,
+    langue2,
   };
 }
 
@@ -111,14 +147,14 @@ function finDeBail(debut: string, annees: number): string {
 }
 
 /** Informations du contrat pour remplir un modèle personnalisé (clés de VARIABLES_MODELE). */
-export const valeursContrat = (d: DonneesContrat): Record<string, string | null> => avecLangue(d.langue, () => valeurs(d));
+export const valeursContrat = (d: DonneesContrat, langue = d.langue): Record<string, string | null> => avecLangue(langue, () => valeurs(d));
 
 function valeurs(d: DonneesContrat): Record<string, string | null> {
   const b = d.bail;
-  const [annee, m] = premierMoisFacture(d.dateDebut).split('-').map(Number);
+  const [annee, m] = premierMoisFacture(d.dateDebut, d.premierMois).split('-').map(Number);
   const nombre = (n: number | null) => (n === null ? null : String(n));
   return {
-    bailleur_nom: d.bailleur.nom,
+    bailleur_nom: nomBailleur(d),
     bailleur_adresse: d.bailleur.adresse,
     bailleur_telephone: d.bailleur.telephone,
     locataire_nom: d.locataire.nom,
@@ -224,6 +260,13 @@ export async function enregistrerModele(db: SqlDatabase, nom: string, texte: str
   return propre;
 }
 
+/** Même modèle dans une autre maison, où il peut être absent ou porter déjà le nouveau nom. */
+export async function enregistrerModeleAilleurs(db: SqlDatabase, nom: string, texte: string, ancien: string | null): Promise<string> {
+  const propres = (await listerModeles(db)).modeles.filter((m) => !m.integre);
+  const present = propres.find((m) => memeNom(m.nom, nom.trim())) ?? propres.find((m) => m.nom === ancien);
+  return enregistrerModele(db, nom, texte, present?.nom ?? null);
+}
+
 /** Les contrats qui utilisent déjà ce modèle gardent leur texte. */
 export async function supprimerModele(db: SqlDatabase, nom: string): Promise<void> {
   const { modeles, parDefaut } = await listerModeles(db);
@@ -238,11 +281,14 @@ const v = (valeur: string | number | null | undefined) => (valeur === null || va
 const mois = (n: number) => (n === 1 ? tr`1 mois` : tr`${n} mois`);
 
 /** `annexe` : fragment HTML ajouté sur une nouvelle page (fiche d'état des lieux). */
-export const htmlContrat = (d: DonneesContrat, annexe = ''): string => avecLangue(d.langue, () => rediger(d, annexe));
+export function htmlContrat(d: DonneesContrat, annexe: string | ((langue?: Langue) => string) = ''): string {
+  const dans = (langue?: Langue) => avecLangue(langue, () => rediger(d, typeof annexe === 'string' ? annexe : annexe(langue)));
+  return d.langue2 ? entrelacer(dans(d.langue), dans(d.langue2)) : dans(d.langue);
+}
 
 function rediger(d: DonneesContrat, annexe: string): string {
   const b = d.bail;
-  const [annee, m] = premierMoisFacture(d.dateDebut).split('-').map(Number);
+  const [annee, m] = premierMoisFacture(d.dateDebut, d.premierMois).split('-').map(Number);
   const premierLoyer = dateEcheance(annee, m, d.jourEcheance, d.dateDebut);
   const moisCaution = d.loyer > 0 ? Math.round((d.caution / d.loyer) * 10) / 10 : 0;
   const signatureBailleur = b.signature_bailleur;
@@ -252,7 +298,7 @@ function rediger(d: DonneesContrat, annexe: string): string {
 <h2>${tr`Identification des parties`}</h2>
 <div class="parties">
   <div class="partie"><h3>${tr`Le Bailleur`}</h3>
-    <p>${tr`Nom et prénom : ${v(d.bailleur.nom)}`}</p><p>${tr`Adresse : ${v(d.bailleur.adresse)}`}</p><p>${tr`Téléphone : ${v(d.bailleur.telephone)}`}</p></div>
+    <p>${tr`Nom et prénom : ${v(nomBailleur(d))}`}</p><p>${tr`Adresse : ${v(d.bailleur.adresse)}`}</p><p>${tr`Téléphone : ${v(d.bailleur.telephone)}`}</p></div>
   <div class="partie"><h3>${tr`Le Locataire`}</h3>
     <p>${tr`Nom et prénom : ${v(d.locataire.nom)}`}</p><p>${tr`Adresse : ${v(b.locataire_adresse)}`}</p><p>${tr`Téléphone : ${v(d.locataire.telephone)}`}</p>
     ${d.locataire.pieceIdentite ? `<p>${tr`Pièce d’identité : ${v(d.locataire.pieceIdentite)}`}</p>` : ''}</div>
@@ -339,12 +385,14 @@ ${
   .annexe { page-break-before: always; }
   .annexe img { max-width: 100%; max-height: 520px; border: 1px solid ${colors.border}; border-radius: 8px; }
   .pied { margin-top: 26px; font-family: Arial, sans-serif; font-size: 10px; color: ${colors.muted}; text-align: center; }
+  ${STYLE_TRADUCTION}
+  h1 .trad { font-size: 17px; }
 </style></head><body>
 <div class="entete">${SYMBOLE.replace(/width="44" height="44"/, 'width="22" height="22"')} ${tr`Établi avec Onílé`}</div>
-${d.modele ? modeleEnHtml(d.modele, valeursContrat(d)) : corpsParDefaut}
+${d.modele ? modeleEnHtml(texteModele(d, langueCourante()), valeurs(d)) : corpsParDefaut}
 <div class="signatures">
-  <div class="signature">${tr`Le Bailleur`}<div class="cadre">${imageSignature(signatureBailleur, 76)}</div>${echapper(d.bailleur.nom)}</div>
-  <div class="signature">${tr`Le Locataire`}<div class="cadre">${imageSignature(b.signature_locataire, 76)}</div>${echapper(d.locataire.nom)}</div>
+  <div class="signature"><p>${tr`Le Bailleur`}</p><div class="cadre">${imageSignature(signatureBailleur, 76)}</div>${echapper(nomBailleur(d))}</div>
+  <div class="signature"><p>${tr`Le Locataire`}</p><div class="cadre">${imageSignature(b.signature_locataire, 76)}</div>${echapper(d.locataire.nom)}</div>
 </div>
 ${
   piece

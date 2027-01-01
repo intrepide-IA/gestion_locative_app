@@ -44,7 +44,7 @@ export function LivreForm() {
           <BookOpen size={20} color={colors.primary} />
         </View>
         <Text className="flex-1 text-muted">
-          {tr`Tout l’état de la maison dans un seul document : couverture, synthèse, situations irrégulières, chaque chambre avec ses locataires, ses loyers et ses paiements, l’électricité, les recettes et les dépenses.`}
+          {tr`Tout l’état de la maison dans un seul document : couverture, synthèse, situations irrégulières, chaque chambre avec ses locataires, ses loyers et ses paiements, les recettes et les dépenses.`}
         </Text>
       </View>
 

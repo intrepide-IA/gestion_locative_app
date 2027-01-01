@@ -4,9 +4,8 @@
  */
 import { strToU8, zipSync } from 'fflate';
 
-import { MODELE_PAR_DEFAUT, MODELE_PAR_DEFAUT_EN } from '../domain/modeleContrat';
-import { avecLangue, tr } from '../i18n';
-import { valeursContrat, type DonneesContrat } from './contrat';
+import { avecLangue, tr, type Langue } from '../i18n';
+import { nomBailleur, texteModele, valeursContrat, type DonneesContrat } from './contrat';
 import { xml } from './tableur';
 
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
@@ -27,31 +26,36 @@ const STYLES = `${ENTETE}<w:styles ${W}>
 const PUCES = `${ENTETE}<w:numbering ${W}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="500" w:hanging="250"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 
 export function contratDocx(d: DonneesContrat): Uint8Array {
-  const valeurs = valeursContrat(d);
-  const remplir = (ligne: string) =>
+  const langue = d.langue ?? 'fr';
+  const valeursDe = { [langue]: valeursContrat(d, langue) } as Record<Langue, Record<string, string | null>>;
+  const lignesDe = (l: Langue) => texteModele(d, l).split(/\r\n?|\n/).map((t) => t.trim()).filter(Boolean);
+  const traduction = d.langue2 ? lignesDe(d.langue2) : null;
+  if (d.langue2) valeursDe[d.langue2] = valeursContrat(d, d.langue2);
+
+  const remplirEn = (ligne: string, valeurs: Record<string, string | null>) =>
     ligne
       // Le séparateur capturé place les noms de variables aux rangs impairs.
       .split(/\{\{\s*([\w-]+)\s*\}\}/)
       .map((t, i) => (i % 2 ? texteWord(valeurs[t] || '………………', Boolean(valeurs[t])) : t ? texteWord(t) : ''))
       .join('');
 
-  const corps = (d.modele ?? (d.langue === 'en' ? MODELE_PAR_DEFAUT_EN : MODELE_PAR_DEFAUT))
-    .split(/\r\n?|\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
+  const corps = lignesDe(langue).map((l, i) => {
+      // Contrat bilingue : la même ligne dans la langue du locataire, juste dessous.
+      const remplir = (texte: string) =>
+        remplirEn(texte, valeursDe[langue]) +
+        (traduction ? `<w:r><w:br/></w:r>${remplirEn(traduction[i].replace(/^([-•*]|#{1,2})\s+/, ''), valeursDe[d.langue2!])}` : '');
       if (/^[-•*]\s+/.test(l)) return paragraphe(remplir(l.replace(/^[-•*]\s+/, '')), 'Liste');
       if (l.startsWith('# ')) return paragraphe(remplir(l.slice(2)), 'Titre1');
       if (l.startsWith('## ')) return paragraphe(remplir(l.slice(3)), 'Titre2');
       return paragraphe(remplir(l), /^article\s+\d+/i.test(l) ? 'Titre2' : undefined);
     });
 
-  const role = (r: string) => avecLangue(d.langue, () => tr(r));
+  const role = (r: string) => [langue, d.langue2].flatMap((l) => (l ? avecLangue(l, () => tr(r)) : [])).join(' / ');
   const signature = (role: string, nom: string) =>
     `<w:tc><w:tcPr><w:tcW w:w="4800" w:type="dxa"/></w:tcPr>${paragraphe(texteWord(role, true), 'Signature')}${paragraphe('', 'Signature').repeat(4)}${paragraphe(texteWord(nom), 'Signature')}</w:tc>`;
 
   const document = `${ENTETE}<w:document ${W}><w:body>${corps.join('')}${paragraphe('')}
-<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${signature(role('Le Bailleur'), d.bailleur.nom)}${signature(role('Le Locataire'), d.locataire.nom)}</w:tr></w:tbl>${paragraphe('')}
+<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4800"/><w:gridCol w:w="4800"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${signature(role('Le Bailleur'), nomBailleur(d))}${signature(role('Le Locataire'), d.locataire.nom)}</w:tr></w:tbl>${paragraphe('')}
 <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
 
   const TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml';

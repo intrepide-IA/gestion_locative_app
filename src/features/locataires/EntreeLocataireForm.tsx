@@ -9,18 +9,20 @@ import { Text } from '../../components/ui/Text';
 import { getDatabase } from '../../db/client';
 import type { SqlDatabase } from '../../db/types';
 import { messageErreur } from '../../domain/erreurs';
-import { aujourdhui, formatDate, formatFCFA, lireMontant } from '../../domain/format';
-import { dateEcheance, jourEcheanceParDefaut, premierMoisFacture } from '../../domain/echeances';
+import { aujourdhui, formatFCFA, lireMontant } from '../../domain/format';
+import { jourEcheanceParDefaut } from '../../domain/echeances';
 import { useRessource } from '../../hooks/useRessource';
 import { listerLogements, type LogementAvecOccupant } from '../../repositories/logementRepository';
 import { entrerLocataire, MOIS_AVANCE_MAX } from '../../repositories/locataireRepository';
 import { LIBELLES_MODE, type ModePaiement } from '../../repositories/loyerRepository';
 import { repartirVersement, type ReservationDetaillee } from '../../repositories/reservationRepository';
-import { lireParametreNombre } from '../../repositories/parametresRepository';
+import { lireParametreNombre, lireSuivi } from '../../repositories/parametresRepository';
 import type { Langue } from '../../i18n';
+import { ChoixCalendrier, lireCalendrier, type SaisieCalendrier } from './ChoixCalendrier';
 import { ChoixLangue } from './ChoixLangue';
 import { ChargesEditeur, lireFrais, type LigneFrais } from './ChargesEditeur';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 interface Props {
   ouverte: boolean;
@@ -45,22 +47,26 @@ interface Contexte {
   logementsLibres: LogementAvecOccupant[];
   prixKwh: number;
   prixM3: number;
-  jourEcheance: number;
+  /** Jour de paiement commun à tous les locataires ; 0 : chacun le sien. */
+  jourCommun: number;
+  suiviElectricite: boolean;
+  suiviEau: boolean;
 }
 
 const lireContexte = async (db: SqlDatabase): Promise<Contexte> => {
-  const [logements, prixKwh, prixM3, jourEcheance] = await Promise.all([
+  const [logements, prixKwh, prixM3, jourCommun, suivi] = await Promise.all([
     listerLogements(db),
     lireParametreNombre(db, 'prix_kwh_defaut'),
     lireParametreNombre(db, 'prix_m3_defaut'),
-    lireParametreNombre(db, 'jour_echeance_defaut'),
+    lireParametreNombre(db, 'jour_commun'),
+    lireSuivi(db),
   ]);
-  return { logementsLibres: logements.filter((l) => l.contrat_id === null), prixKwh, prixM3, jourEcheance };
+  return { logementsLibres: logements.filter((l) => l.contrat_id === null), prixKwh, prixM3, jourCommun, suiviElectricite: suivi.electricite, suiviEau: suivi.eau };
 };
 
 const MODES = (Object.keys(LIBELLES_MODE) as ModePaiement[]).map((m) => ({ valeur: m, libelle: LIBELLES_MODE[m] }));
 
-const CONTEXTE_VIDE: Contexte = { logementsLibres: [], prixKwh: 250, prixM3: 600, jourEcheance: 5 };
+const CONTEXTE_VIDE: Contexte = { logementsLibres: [], prixKwh: 250, prixM3: 600, jourCommun: 0, suiviElectricite: true, suiviEau: true };
 
 function Formulaire({
   logementInitial,
@@ -119,7 +125,13 @@ function Champs({
   const [cautionElec, setCautionElec] = useState('');
   const [cautionEau, setCautionEau] = useState('');
   const [prixKwh, setPrixKwh] = useState(String(ctx.prixKwh));
-  const [jour, setJour] = useState(String(jourEcheanceParDefaut(aujourdhui())));
+  const [calendrier, setCalendrier] = useState<SaisieCalendrier>({
+    jour: String(ctx.jourCommun || jourEcheanceParDefaut(aujourdhui())),
+    premier: null,
+    periode: 'offerte',
+    montant: null,
+  });
+  const [periodePayee, setPeriodePayee] = useState<'oui' | 'non'>('oui');
   const [releve, setReleve] = useState('');
   const [frais, setFrais] = useState<LigneFrais[]>([]);
   const [eau, setEau] = useState<'sans' | 'compteur'>('sans');
@@ -133,6 +145,10 @@ function Champs({
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [erreurGenerale, setErreurGenerale] = useState('');
   const [enCours, setEnCours] = useState(false);
+
+  const fraisLus = lireFrais(frais);
+  const mensuel =
+    (lireMontant(loyer) ?? 0) + (lireMontant(toilettes) ?? 0) + ('erreur' in fraisLus ? 0 : fraisLus.charges.reduce((s, c) => s + c.montant, 0));
 
   // Choisir un logement propose son loyer et ses toilettes (modifiables).
   const choisirLogement = useCallback(
@@ -155,13 +171,13 @@ function Champs({
       cautionElec: cautionElec.trim() === '' ? 0 : lireMontant(cautionElec),
       cautionEau: cautionEau.trim() === '' ? 0 : lireMontant(cautionEau),
       prixKwh: lireMontant(prixKwh),
-      jour: lireMontant(jour),
       releve: releve.trim() === '' ? 0 : Number(releve.replace(',', '.')),
       prixM3: eau === 'compteur' ? lireMontant(prixM3) : null,
       releveEau: releveEau.trim() === '' ? 0 : Number(releveEau.replace(',', '.')),
     };
     const avance = moisAvance.trim() === '' ? 0 : lireMontant(moisAvance);
     const lecture = lireFrais(frais);
+    const cal = lireCalendrier(calendrier, dateEntree, mensuel);
     const e: Record<string, string> = {};
     if (!nom.trim()) e.nom = tr`Indiquez le nom du locataire.`;
     if (logementId === null) e.logement = tr`Choisissez le logement.`;
@@ -172,13 +188,13 @@ function Champs({
     if (montants.cautionEau === null) e.cautionEau = tr`Montant en FCFA, chiffres uniquement.`;
     if (avance === null || avance > MOIS_AVANCE_MAX) e.moisAvance = tr`Un nombre de mois, ${MOIS_AVANCE_MAX} au plus.`;
     if (!montants.prixKwh) e.prixKwh = tr`Prix en FCFA, supérieur à 0.`;
-    if (montants.jour === null || montants.jour < 1 || montants.jour > 28) e.jour = tr`Un jour entre 1 et 28.`;
+    if ('erreur' in cal) e.jour = cal.erreur;
     if (!Number.isFinite(montants.releve) || montants.releve < 0) e.releve = tr`Index du compteur invalide.`;
     if (eau === 'compteur' && !montants.prixM3) e.prixM3 = tr`Prix en FCFA, supérieur à 0.`;
     if (eau === 'compteur' && (!Number.isFinite(montants.releveEau) || montants.releveEau < 0)) e.releveEau = tr`Index du compteur invalide.`;
     if ('erreur' in lecture) e.frais = lecture.erreur;
     setErreurs(e);
-    if (Object.keys(e).length || 'erreur' in lecture) return;
+    if (Object.keys(e).length || 'erreur' in lecture || 'erreur' in cal) return;
 
     setEnCours(true);
     setErreurGenerale('');
@@ -195,14 +211,14 @@ function Champs({
           caution_electricite: montants.cautionElec!,
           caution_eau: montants.cautionEau!,
           prix_kwh: montants.prixKwh!,
-          jour_echeance: montants.jour!,
+          ...cal,
           releve_initial: montants.releve,
           charges: lecture.charges,
           prix_m3: montants.prixM3,
           releve_initial_eau: montants.releveEau,
         },
         undefined,
-        { reservationId: reservation?.id ?? null, versement: { date: dateVersement ?? dateEntree, mode, reference, moisAvance: avance! } }
+        { reservationId: reservation?.id ?? null, versement: { date: dateVersement ?? dateEntree, mode, reference, moisAvance: avance!, periodePayee: cal.entree_montant > 0 && periodePayee === 'oui' } }
       );
       onEnregistre(locataireId);
     } catch (error) {
@@ -234,26 +250,21 @@ function Champs({
         valeur={dateEntree}
         onChange={(d) => {
           setDateEntree(d);
-          setJour(String(jourEcheanceParDefaut(d)));
+          setCalendrier((c) => ({ ...c, premier: null, montant: null, jour: ctx.jourCommun ? c.jour : String(jourEcheanceParDefaut(d)) }));
         }}
       />
-      <View className="flex-row gap-3">
+      <Rangee>
         <View className="flex-1">
           <Champ libelle={tr`Loyer (FCFA)`} obligatoire value={loyer} onChangeText={setLoyer} keyboardType="number-pad" erreur={erreurs.loyer} />
         </View>
         <View className="flex-1">
           <Champ libelle={tr`Toilettes (FCFA)`} value={toilettes} onChangeText={setToilettes} keyboardType="number-pad" erreur={erreurs.toilettes} />
         </View>
-      </View>
-      <View className="flex-row gap-3">
-        <View className="flex-1">
-          <Champ libelle={tr`Caution loyer (FCFA)`} value={caution} onChangeText={setCaution} keyboardType="number-pad" placeholder="0" erreur={erreurs.caution} />
-        </View>
-        <View className="flex-1">
-          <Champ libelle={tr`Échéance (jour)`} value={jour} onChangeText={setJour} keyboardType="number-pad" erreur={erreurs.jour} />
-        </View>
-      </View>
-      <View className="flex-row gap-3">
+      </Rangee>
+      <Champ libelle={tr`Caution loyer (FCFA)`} value={caution} onChangeText={setCaution} keyboardType="number-pad" placeholder="0" erreur={erreurs.caution} />
+      {ctx.suiviElectricite || ctx.suiviEau ? (
+      <Rangee>
+        {ctx.suiviElectricite ? (
         <View className="flex-1">
           <Champ
             libelle={tr`Caution électricité`}
@@ -264,16 +275,22 @@ function Champs({
             erreur={erreurs.cautionElec}
           />
         </View>
+        ) : null}
+        {ctx.suiviEau ? (
         <View className="flex-1">
           <Champ libelle={tr`Caution eau`} value={cautionEau} onChangeText={setCautionEau} keyboardType="number-pad" placeholder="0" erreur={erreurs.cautionEau} />
         </View>
-      </View>
+        ) : null}
+      </Rangee>
+      ) : null}
+      {ctx.suiviElectricite ? (
+      <>
       <Text className="text-muted text-xs -mt-2">{tr`Cautions électricité et eau : facultatives, si vous les demandez en plus de la caution de loyer.`}</Text>
-      <View className="flex-row gap-3">
+      <Rangee>
         <View className="flex-1">
           <Champ libelle={tr`Prix du kWh (FCFA)`} value={prixKwh} onChangeText={setPrixKwh} keyboardType="number-pad" erreur={erreurs.prixKwh} />
         </View>
-      </View>
+      </Rangee>
       <ChampIndex
         libelle={tr`Index du compteur d’électricité`}
         valeur={releve}
@@ -283,11 +300,18 @@ function Champs({
         placeholder="0"
         erreur={erreurs.releve}
       />
+      </>
+      ) : null}
 
       <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Frais en plus du loyer`}</Text>
       <ChargesEditeur lignes={frais} onChange={setFrais} />
       {erreurs.frais ? <Text className="text-danger text-xs">{erreurs.frais}</Text> : null}
 
+      <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Jour de paiement`}</Text>
+      <ChoixCalendrier valeur={calendrier} onChange={setCalendrier} dateEntree={dateEntree} mensuel={mensuel} erreur={erreurs.jour} />
+
+      {ctx.suiviEau ? (
+      <>
       <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Eau`}</Text>
       <Choix
         libelle=""
@@ -312,7 +336,20 @@ function Champs({
           />
         </>
       ) : null}
+      </>
+      ) : null}
       <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Versement à l’entrée`}</Text>
+      {calendrier.periode === 'calculee' ? (
+        <Choix
+          libelle={tr`Jours avant le premier loyer`}
+          options={[
+            { valeur: 'oui', libelle: tr`Payés maintenant` },
+            { valeur: 'non', libelle: tr`À payer plus tard` },
+          ]}
+          valeur={periodePayee}
+          onChange={setPeriodePayee}
+        />
+      ) : null}
       <Champ
         libelle={tr`Loyers payés d’avance (mois)`}
         value={moisAvance}
@@ -336,7 +373,6 @@ function Champs({
           cautions={[caution, cautionElec, cautionEau].reduce((s, v) => s + (lireMontant(v) ?? 0), 0) + lireFraisCautions(frais)}
         />
       ) : null}
-      <PremierLoyer dateEntree={dateEntree} jour={jour} />
       {erreurGenerale ? <Text className="text-danger text-center">{erreurGenerale}</Text> : null}
       <Bouton titre={tr`Enregistrer l’entrée`} onPress={enregistrer} chargement={enCours} />
     </>
@@ -362,21 +398,6 @@ function RepriseVersement({ versement, numero, cautions }: { versement: number; 
       {resteCaution > 0 ? (
         <Text className="text-attention text-sm font-semibold">{tr`• Reste à encaisser pour les cautions : ${formatFCFA(resteCaution)}`}</Text>
       ) : null}
-    </View>
-  );
-}
-
-/** Rappel de la règle : caution à l'entrée, premier loyer le mois suivant. */
-function PremierLoyer({ dateEntree, jour }: { dateEntree: string; jour: string }) {
-  const j = Number(jour);
-  if (!Number.isInteger(j) || j < 1 || j > 28) return null;
-  const [annee, mois] = premierMoisFacture(dateEntree).split('-').map(Number);
-  return (
-    <View className="bg-primary/10 rounded-xl px-4 py-3">
-      <Text className="text-ink text-sm">
-        {tr`La caution est versée à l’entrée. Premier loyer dû le${' '}`}
-        <Text className="font-bold text-primary">{formatDate(dateEcheance(annee, mois, j, dateEntree))}</Text>{tr`, puis le ${j} de chaque mois.`}
-      </Text>
     </View>
   );
 }

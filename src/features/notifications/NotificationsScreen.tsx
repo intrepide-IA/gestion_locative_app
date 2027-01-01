@@ -15,6 +15,7 @@ import { useRessource } from '../../hooks/useRessource';
 import { lireNotificationsLues, listerAlertes, marquerNotifications, signatureAlerte } from '../../repositories/rappelsRepository';
 import { nouvelleVersion } from '../../services/miseAJour';
 import { colors } from '../../theme/colors';
+import { destinationAlerte } from '../../components/navigation/ouvrirAlerte';
 import { tr } from '../../i18n';
 
 type Filtre = 'toutes' | 'non_lues' | 'lues' | TypeAlerte;
@@ -105,14 +106,15 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
 
   const options = useMemo(() => {
     const parType = (t: TypeAlerte) => alertes.filter((a) => a.type === t).length;
-    const types = (Object.keys(LIBELLES_TYPE) as TypeAlerte[]).map((t) => ({ valeur: t as Filtre, libelle: `${LIBELLES_TYPE[t]} (${parType(t)})` }));
+    // Un sujet sans alerte n'a pas de filtre (électricité non suivie, par exemple).
+    const types = (Object.keys(LIBELLES_TYPE) as TypeAlerte[]).filter((t) => parType(t) > 0 || filtre === t).map((t) => ({ valeur: t as Filtre, libelle: `${LIBELLES_TYPE[t]} (${parType(t)})` }));
     return [
       { valeur: 'toutes' as Filtre, libelle: tr`Toutes (${alertes.length})` },
       { valeur: 'non_lues' as Filtre, libelle: tr`Non lues (${nonLues})` },
       { valeur: 'lues' as Filtre, libelle: tr`Lues (${alertes.length - nonLues})` },
       ...types,
     ];
-  }, [alertes, nonLues]);
+  }, [alertes, nonLues, filtre]);
 
   const marquer = async (liste: Alerte[], lu: boolean) => {
     await marquerNotifications(await getDatabase(), liste.map(signatureAlerte), lu, alertes.map(signatureAlerte));
@@ -121,11 +123,7 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
 
   const ouvrir = async (a: Alerte) => {
     await marquer([a], true);
-    if (a.type === 'loyer' || a.type === 'fin_contrat') {
-      navigation.navigate('Main', a.locataireId ? { screen: 'Tenants', params: { ouvrir: a.locataireId } } : { screen: 'Invoices' });
-    } else if (a.type === 'electricite') navigation.navigate('Electricite', a.contratId ? { ouvrir: a.contratId } : undefined);
-    else if (a.type === 'mise_a_jour') navigation.navigate('Parametres');
-    else navigation.navigate('Sauvegarde');
+    navigation.navigate(...destinationAlerte(a));
   };
 
   return (
@@ -179,18 +177,18 @@ export function NotificationsScreen({ onRetour }: { onRetour: () => void }) {
                   </View>
                   <View className="flex-1 ml-3">
                     <View className="flex-row items-center">
-                      <Text className={`flex-1 text-ink ${lu ? 'font-medium' : 'font-bold'}`} numberOfLines={2}>
+                      <Text className={`flex-1 text-ink ${lu ? 'font-medium' : 'font-bold'}`} numberOfLines={3}>
                         {a.titre}
                       </Text>
                       {!lu ? <View className="w-2.5 h-2.5 rounded-full bg-primary ml-2" accessibilityElementsHidden /> : null}
                     </View>
                     {a.qui || a.detail ? (
-                      <Text className="text-ink text-sm mt-0.5" numberOfLines={1}>
+                      <Text className="text-ink text-sm mt-0.5" numberOfLines={2}>
                         {[a.qui, a.detail].filter(Boolean).join(' · ')}
                       </Text>
                     ) : null}
                     <Text className="text-muted text-sm mt-1.5 leading-5">{a.description}</Text>
-                    <View className="flex-row items-center mt-2.5">
+                    <View className="flex-row flex-wrap items-center gap-y-1 mt-2.5">
                       <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: teinte.fond }}>
                         <Text className="text-xs font-semibold" style={{ color: teinte.icone }}>
                           {teinte.libelle}

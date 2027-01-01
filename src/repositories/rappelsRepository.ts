@@ -14,6 +14,7 @@ import {
   type SituationContrat,
 } from '../domain/rappels';
 import { listerSituationsElectricite } from './electriciteRepository';
+import { lireSuivi } from './parametresRepository';
 import { genererEcheances } from './loyerRepository';
 
 export interface Planificateur {
@@ -50,7 +51,7 @@ async function lireDonnees(db: SqlDatabase, aujourdhui: string): Promise<Donnees
      FROM contrats c JOIN locataires t ON t.id = c.locataire_id JOIN logements l ON l.id = c.logement_id
      WHERE c.statut = 'actif' AND c.type = 'bail' AND c.date_fin IS NOT NULL`
   );
-  const stocks = await listerSituationsElectricite(db);
+  const stocks = (await lireSuivi(db)).electricite ? await listerSituationsElectricite(db) : [];
   return { echeancesImpayees, contratsAvecFin, stocks };
 }
 

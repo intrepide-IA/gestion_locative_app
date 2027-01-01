@@ -39,17 +39,19 @@ import {
   listerEcheancesDuMois,
   paiementsDeLEcheance,
   chargesDeLEcheance,
+  chargesDuContrat,
+  previsionEnEcheance,
   type LigneCharge,
   previsionsDuMois,
   syntheseDuMois,
   type EcheanceDetaillee,
-  type PrevisionMois,
   type SyntheseMois,
 } from '../../repositories/loyerRepository';
 import { colors } from '../../theme/colors';
 import { PaiementForm } from './PaiementForm';
 import { synchroniserNotifications } from '../../services/notifications';
 import { tr } from '../../i18n';
+import { Rangee, useGrandePolice } from '../../components/ui/Rangee';
 
 type Filtre = 'toutes' | 'retard' | 'attente' | 'partielles' | 'payees';
 
@@ -64,17 +66,17 @@ export function libelleStatut(e: Pick<EcheanceDetaillee, 'statut' | 'enRetard'>)
 
 interface DonneesMois {
   echeances: EcheanceDetaillee[];
-  previsions: PrevisionMois[];
   synthese: SyntheseMois;
 }
 
-const VIDE: DonneesMois = { echeances: [], previsions: [], synthese: { attendu: 0, regle: 0, reste: 0, encaisse: 0, enRetard: 0 } };
+const VIDE: DonneesMois = { echeances: [], synthese: { attendu: 0, regle: 0, reste: 0, encaisse: 0, enRetard: 0 } };
 
 export function LoyersScreen() {
+  const grande = useGrandePolice();
   const maintenant = new Date();
   const [periode, setPeriode] = useState({ annee: maintenant.getFullYear(), mois: maintenant.getMonth() + 1 });
   const [filtre, setFiltre] = useState<Filtre>('toutes');
-  const [selection, setSelection] = useState<number | null>(null);
+  const [selection, setSelection] = useState<EcheanceDetaillee | null>(null);
   const [encaissement, setEncaissement] = useState<{ id: number; nom: string; reste: number } | null>(null);
 
   const lire = useCallback(
@@ -91,15 +93,17 @@ export function LoyersScreen() {
       const attendu = previsions.reduce((t, p) => t + p.montant, 0);
       const regle = previsions.reduce((t, p) => t + p.regle, 0);
       return {
-        echeances,
-        previsions,
+        // Payé d'avance, à venir ou en cours : une seule liste, les mêmes cartes et les mêmes filtres.
+        echeances: [...echeances, ...previsions.map(previsionEnEcheance)].sort((a, b) =>
+          a.logement_reference.localeCompare(b.logement_reference, 'fr', { numeric: true })
+        ),
         synthese: { ...synthese, attendu: synthese.attendu + attendu, regle: synthese.regle + regle, reste: synthese.reste + attendu - regle },
       };
     },
     [periode]
   );
   const { donnees, chargement, erreur, rafraichir } = useRessource(lire, VIDE);
-  const { echeances, synthese, previsions } = donnees;
+  const { echeances, synthese } = donnees;
 
   const decaler = (delta: number) =>
     setPeriode(({ annee, mois }) => {
@@ -150,24 +154,24 @@ export function LoyersScreen() {
         ListHeaderComponent={
           <View className="gap-3 mb-1">
             <View className="bg-primary rounded-3xl p-5">
-              <View className="flex-row justify-between gap-4">
+              <Rangee className="justify-between gap-4">
                 <View className="flex-1">
                   <Text className="text-white/80 text-sm">{tr`Loyers attendus`}</Text>
                   <Text className="text-white text-xl font-bold">{formatFCFA(synthese.attendu)}</Text>
                 </View>
-                <View className="flex-1 items-end">
+                <View className={`flex-1 ${grande ? '' : 'items-end'}`}>
                   <Text className="text-white/80 text-sm">{tr`Réglés`}</Text>
                   <Text className="text-white text-xl font-bold">{formatFCFA(synthese.regle)}</Text>
                 </View>
-              </View>
+              </Rangee>
               <View className="h-2 rounded-full bg-white/20 mt-4 overflow-hidden">
                 <View className="h-full bg-accent rounded-full" style={{ width: `${taux}%` }} />
               </View>
-              <View className="flex-row justify-between mt-3">
+              <View className="flex-row flex-wrap justify-between gap-x-3 mt-3">
                 <Text className="text-white/90">{tr`Reste à percevoir`}</Text>
                 <Text className="text-accent font-bold">{formatFCFA(synthese.reste)}</Text>
               </View>
-              <View className="flex-row justify-between mt-1">
+              <View className="flex-row flex-wrap justify-between gap-x-3 mt-1">
                 <Text className="text-white/70 text-sm">{tr`Encaissé ce mois (tous loyers)`}</Text>
                 <Text className="text-white/90 text-sm font-semibold">{formatFCFA(synthese.encaisse)}</Text>
               </View>
@@ -180,37 +184,6 @@ export function LoyersScreen() {
               onPress={() => ouvrirApercu(() => preparerRapportMensuel(periode.annee, periode.mois))}
             />
             </Cible>
-            {previsions.length ? (
-              <View className="gap-2">
-                <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-1">{tr`Mois à venir`}</Text>
-                {previsions.map((p) => (
-                  <Carte
-                    key={p.locataire_id}
-                    onPress={() => setEncaissement({ id: p.locataire_id, nom: p.locataire_nom, reste: p.montant - p.regle })}
-                  >
-                    <View className="flex-row items-center">
-                      <View className="flex-1">
-                        <Text className="text-base font-semibold text-ink" numberOfLines={1}>
-                          {p.locataire_nom}
-                        </Text>
-                        <Text className="text-sm text-muted">
-                          {tr`${p.logement_reference} · échéance le ${formatDate(p.date)}`}
-                        </Text>
-                      </View>
-                      <View className="items-end">
-                        <Badge
-                          libelle={p.statut === 'avance' ? tr`Payé` : p.statut === 'partielle' ? tr`Partiel` : tr`À venir`}
-                          ton={p.statut === 'avance' ? 'succes' : p.statut === 'partielle' ? 'attention' : 'neutre'}
-                        />
-                        <Text className="text-sm font-semibold text-ink mt-1.5">
-                          {p.statut === 'avance' ? formatFCFA(p.montant) : tr`Reste ${formatFCFA(p.montant - p.regle)}`}
-                        </Text>
-                      </View>
-                    </View>
-                  </Carte>
-                ))}
-              </View>
-            ) : null}
             {echeances.length ? (
               <View className="-mx-5">
                 <Filtres
@@ -233,7 +206,7 @@ export function LoyersScreen() {
             <EtatErreur message={messageErreur(erreur, erreur.message)} onReessayer={rafraichir} />
           ) : chargement ? (
             <Chargement />
-          ) : previsions.length ? null : echeances.length === 0 ? (
+          ) : echeances.length === 0 ? (
             <EtatVide
               icone={<Receipt size={30} color={colors.primary} />}
               titre={tr`Aucune échéance ce mois-ci`}
@@ -245,17 +218,17 @@ export function LoyersScreen() {
         }
         renderItem={({ item, index }) => (
           <Cible id={index === 0 ? 'loyers.encaisser' : `loyers.encaisser.${item.id}`}>
-          <Carte onPress={() => setSelection(item.id)}>
-            <View className="flex-row items-center">
-              <View className="flex-1">
-                <Text className="text-base font-semibold text-ink" numberOfLines={1}>
+          <Carte onPress={() => setSelection(item)}>
+            <View className={`flex-row items-center ${grande ? 'flex-wrap gap-2' : ''}`}>
+              <View className={grande ? 'w-full' : 'flex-1'}>
+                <Text className="text-base font-semibold text-ink" numberOfLines={grande ? 2 : 1}>
                   {item.locataire_nom}
                 </Text>
                 <Text className="text-sm text-muted">
                   {tr`${item.logement_reference} · échéance le ${formatDate(item.date_echeance)}`}
                 </Text>
               </View>
-              <View className="items-end">
+              <View className={grande ? 'w-full flex-row flex-wrap items-center justify-between gap-x-3' : 'items-end'}>
                 <Badge libelle={libelleStatut(item)} ton={tonStatut(item)} />
                 <Text className="text-sm font-semibold text-ink mt-1.5">
                   {item.reste > 0 ? tr`Reste ${formatFCFA(item.reste)}` : formatFCFA(item.montant_du)}
@@ -270,7 +243,8 @@ export function LoyersScreen() {
       <Feuille ouverte={selection !== null} onFermer={() => setSelection(null)} titre={tr`Échéance`}>
         {selection !== null ? (
           <DetailEcheance
-            echeanceId={selection}
+            echeanceId={selection.id}
+            prevue={selection.id < 0 ? selection : null}
             onEncaisser={(e) => {
               setSelection(null);
               setEncaissement({ id: e.locataire_id, nom: e.locataire_nom, reste: e.reste });
@@ -293,15 +267,19 @@ export function LoyersScreen() {
 
 function DetailEcheance({
   echeanceId,
+  prevue,
   onEncaisser,
   onModifie,
 }: {
   echeanceId: number;
+  /** Mois à venir, pas encore en base : même fiche, lue depuis le contrat. */
+  prevue: EcheanceDetaillee | null;
   onEncaisser: (e: EcheanceDetaillee) => void;
   onModifie: () => void;
 }) {
   const lire = useCallback(
     async (db: SqlDatabase) => {
+      if (prevue) return { echeance: prevue, paiements: [], factures: [], charges: await chargesDuContrat(db, prevue.contrat_id) };
       const [echeance, paiements, factures, charges] = await Promise.all([
         getEcheance(db, echeanceId, aujourdhui()),
         paiementsDeLEcheance(db, echeanceId),
@@ -310,7 +288,7 @@ function DetailEcheance({
       ]);
       return { echeance, paiements, factures, charges };
     },
-    [echeanceId]
+    [echeanceId, prevue]
   );
   const { donnees, chargement, rafraichir } = useRessource(lire, { echeance: null, paiements: [], factures: [] as FactureEcheance[], charges: [] as LigneCharge[] });
   const [factureAAnnuler, setFactureAAnnuler] = useState<string | null>(null);
@@ -323,8 +301,8 @@ function DetailEcheance({
 
   return (
     <>
-      <View className="flex-row items-center justify-between">
-        <View className="flex-1">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-3">
+        <View className="flex-1" style={{ minWidth: 150 }}>
           <Text className="text-lg font-bold text-ink">{echeance.locataire_nom}</Text>
           <Text className="text-muted capitalize">
             {echeance.logement_reference} · {formatMois(echeance.mois, echeance.annee)}
@@ -349,7 +327,7 @@ function DetailEcheance({
           <Text className="text-base font-bold text-ink tracking-[-0.2px] mb-1">{tr`Factures`}</Text>
           {factures.map((f) => (
             <View key={f.numero} className="py-2 border-b border-border">
-              <View className="flex-row items-center justify-between">
+              <View className="flex-row flex-wrap items-center justify-between gap-x-3">
                 <Text className={`font-semibold ${f.statut === 'annulee' ? 'text-muted line-through' : 'text-ink'}`}>{f.numero}</Text>
                 <Badge libelle={f.statut === 'annulee' ? tr`Annulée` : tr`Émise`} ton={f.statut === 'annulee' ? 'erreur' : 'succes'} />
               </View>
@@ -372,7 +350,7 @@ function DetailEcheance({
           onPress={() => onEncaisser(echeance)}
         />
       ) : null}
-      <Bouton
+      {prevue ? null : <Bouton
         titre={echeance.facture_numero ? tr`Voir la facture` : factures.length ? tr`Émettre une nouvelle facture` : tr`Émettre la facture`}
         variante="secondaire"
         icone={<FileText size={18} color={colors.primary} />}
@@ -384,10 +362,14 @@ function DetailEcheance({
             return doc;
           })
         }
-      />
+      />}
 
       <Text className="text-base font-bold text-ink tracking-[-0.2px] mt-2">{tr`Paiements affectés`}</Text>
-      {paiements.length === 0 ? <Text className="text-muted">{tr`Aucun paiement pour cette échéance.`}</Text> : null}
+      {paiements.length === 0 ? (
+        <Text className="text-muted">
+          {echeance.paye > 0 ? tr`${formatFCFA(echeance.paye)} déjà reçus d'avance.` : tr`Aucun paiement pour cette échéance.`}
+        </Text>
+      ) : null}
       {paiements.map((p) => (
         <Carte key={p.id}>
           <View className="flex-row justify-between items-start">
@@ -403,7 +385,7 @@ function DetailEcheance({
             </View>
             {p.annule_le ? <Badge libelle={tr`Annulé`} ton="neutre" /> : null}
           </View>
-          <View className="flex-row gap-2 mt-3">
+          <Rangee className="gap-2 mt-3">
             <Bouton
               titre={tr`Reçu`}
               variante="secondaire"
@@ -418,7 +400,7 @@ function DetailEcheance({
                 onPress={() => setAAnnuler(p.id)}
               />
             ) : null}
-          </View>
+          </Rangee>
         </Carte>
       ))}
       <DemandeMotif

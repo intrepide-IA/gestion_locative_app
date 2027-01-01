@@ -37,6 +37,7 @@ import { getProprietaire } from '../../repositories/proprietaireRepository';
 import { colors } from '../../theme/colors';
 import { SignerPapier } from './SignerPapier';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`);
 
@@ -203,7 +204,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
         />
 
         <Carte>
-          <View className="flex-row items-center justify-between mb-1">
+          <View className="flex-row flex-wrap items-center justify-between gap-x-3 mb-1">
             <Text className="text-base font-bold text-ink tracking-[-0.2px]">{tr`Éléments`}</Text>
             <Pressable onPress={tousBons} accessibilityRole="button" hitSlop={8}>
               <Text className="text-primary text-sm font-medium">{tr`Le reste en « Bon »`}</Text>
@@ -217,7 +218,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
                   <Text className="text-ink font-medium flex-1 pr-2">{l.element}</Text>
                   {a ? <Text className="text-xs text-muted">{tr`Entrée : ${tr(LIBELLES_NOTE[a]).toLowerCase()}`}</Text> : null}
                 </View>
-                <View className="flex-row gap-2 mt-2">
+                <Rangee className="gap-2 mt-2">
                   {(['bon', 'moyen', 'mauvais'] as Note[]).map((n) => {
                     const choisi = l.etat === n;
                     return (
@@ -236,12 +237,13 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
                       </Pressable>
                     );
                   })}
-                </View>
+                </Rangee>
               </View>
             );
           })}
           <View className="flex-row items-center gap-2 mt-3">
             <TextInput
+              maxFontSizeMultiplier={1.6}
               value={nouvel}
               onChangeText={setNouvel}
               onSubmitEditing={ajouter}
@@ -271,6 +273,7 @@ function Contenu({ d, contratId, type, onModifie }: { d: Donnees; contratId: num
         <View>
           <Text className="text-sm font-medium text-ink mb-1.5">{tr`Observations`}</Text>
           <TextInput
+            maxFontSizeMultiplier={1.6}
             value={observations}
             onChangeText={(v) => {
               setObservations(v);

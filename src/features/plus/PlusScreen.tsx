@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, BellRing, BookOpen, ChevronRight, Compass, Megaphone, MessageSquareHeart, FileText, History, Home, Cloud, Database, Download, Fingerprint, ImageIcon, Lock, PenLine, Receipt, Shield, Stamp, Zap } from 'lucide-react-native';
+import { Bell, BellRing, BookOpen, CalendarClock, Droplet, ChevronRight, Compass, Megaphone, MessageSquareHeart, FileText, History, Home, Cloud, Database, Download, Fingerprint, ImageIcon, Lock, PenLine, Receipt, Shield, Stamp, Zap } from 'lucide-react-native';
 import { nouvelleVersion, telechargerEtInstaller, type VersionPubliee } from '../../services/miseAJour';
 import { useNavigation } from '@react-navigation/native';
 
@@ -19,7 +19,8 @@ import { ouvrirPageNouveautes } from '../nouveautes/AvecNouveautes';
 import { AvisForm } from './AvisForm';
 import { ImageProfilForm } from './ImageProfilForm';
 import { ModelesRecusForm } from './ModelesRecusForm';
-import { reglerProfil } from './reglerProfil';
+import { reglerPartout, reglerProfil } from './reglerProfil';
+import { JourPaiementForm } from './JourPaiementForm';
 import { LivreForm } from './LivreForm';
 import { Text } from '../../components/ui/Text';
 import { APP_VERSION } from '../../constants';
@@ -29,6 +30,7 @@ import { formatDateHeure, initiales } from '../../domain/format';
 import { journalDesModifications } from '../../repositories/correctionsRepository';
 import { useRessource } from '../../hooks/useRessource';
 import { definirSignature, enregistrerProprietaire, getProprietaire, type Proprietaire, type TypeCompte } from '../../repositories/proprietaireRepository';
+import { ecrireParametreNombre, lireSuivi } from '../../repositories/parametresRepository';
 import { importerImage } from '../../services/images';
 import { formatDelay } from '../../security/format';
 import { definirNotificationsActives, notificationsActives } from '../../repositories/rappelsRepository';
@@ -53,9 +55,11 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
   const [avis, setAvis] = useState(false);
   const [journal, setJournal] = useState(false);
   const [livre, setLivre] = useState(false);
+  const [jourPaiement, setJourPaiement] = useState(false);
+  const suivi = useRessource(lireSuivi, { electricite: true, eau: true });
   const [maisons, setMaisons] = useState(false);
   const { active: maisonActive } = useMaisons();
-  const navigation = useNavigation<{ navigate: (ecran: string) => void }>();
+  const navigation = useNavigation<{ navigate: (ecran: string, params?: object) => void }>();
   const notifs = useRessource(notificationsActives, true);
   const rappels = useRessource(lireEtatRappels, null);
   const biometrie = useRessource(lireBiometrie, { disponible: false, activee: false });
@@ -81,6 +85,16 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
     }
   };
   const maj = useRessource(lireMiseAJour, null);
+
+  const basculerSuivi = async (cle: 'suivi_electricite' | 'suivi_eau', actif: boolean) => {
+    try {
+      await reglerPartout((db) => ecrireParametreNombre(db, cle, actif ? 1 : 0));
+      suivi.rafraichir();
+      void synchroniserNotifications();
+    } catch (error) {
+      informer(tr`Action impossible`, messageErreur(error));
+    }
+  };
 
   const basculerNotifications = async (actives: boolean) => {
     try {
@@ -192,7 +206,24 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
 
         <Cible id="parametres.gestion">
         <Groupe titre={tr`Gestion`}>
-          <Ligne icone={<Zap size={18} color={colors.primary} />} libelle={tr`Électricité et eau au compteur`} onPress={() => navigation.navigate('Electricite')} />
+          <Ligne icone={<CalendarClock size={18} color={colors.primary} />} libelle={tr`Jour de paiement des loyers`} onPress={() => setJourPaiement(true)} />
+          <LigneInterrupteur
+            icone={<Zap size={18} color={colors.primary} />}
+            libelle={tr`Vendre l’électricité`}
+            detail={tr`À couper si chaque locataire a son propre compteur`}
+            valeur={suivi.donnees.electricite}
+            onChange={(v) => basculerSuivi('suivi_electricite', v)}
+          />
+          <LigneInterrupteur
+            icone={<Droplet size={18} color={colors.primary} />}
+            libelle={tr`Vendre l’eau au compteur`}
+            detail={tr`À couper si chaque locataire a son propre compteur`}
+            valeur={suivi.donnees.eau}
+            onChange={(v) => basculerSuivi('suivi_eau', v)}
+          />
+          {suivi.donnees.electricite || suivi.donnees.eau ? (
+            <Ligne icone={<Zap size={18} color={colors.primary} />} libelle={tr`Compteurs et ventes`} onPress={() => navigation.navigate('Electricite')} />
+          ) : null}
           <Ligne
             icone={<Database size={18} color={colors.primary} />}
             libelle={tr`Sauvegarde et restauration`}
@@ -240,7 +271,7 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
             </View>
             <View className="flex-1">
               <Text className="text-base text-ink">{tr`Notifications`}</Text>
-              <Text className="text-muted text-xs">{tr`Loyers (J-3, jour J, J+3), fins de contrat, électricité, sauvegarde`}</Text>
+              <Text className="text-muted text-xs">{suivi.donnees.electricite ? tr`Loyers (J-3, jour J, J+3), fins de contrat, électricité, sauvegarde` : tr`Loyers (J-3, jour J, J+3), fins de contrat, sauvegarde`}</Text>
             </View>
             <Switch
               value={notifs.donnees}
@@ -367,6 +398,14 @@ export function PlusScreen({ onVerrouiller, onRetour }: { onVerrouiller: () => v
       <Feuille ouverte={avis} onFermer={() => setAvis(false)} titre={tr`Avis et suggestions`}>
         <AvisForm nom={proprietaire?.nom} telephone={proprietaire?.telephone} onEnvoye={() => setAvis(false)} />
       </Feuille>
+      <Feuille ouverte={jourPaiement} onFermer={() => setJourPaiement(false)} titre={tr`Jour de paiement`}>
+        <JourPaiementForm
+          onOuvrirLocataire={(id) => {
+            setJourPaiement(false);
+            navigation.navigate('Main', { screen: 'Tenants', params: { ouvrir: id } });
+          }}
+        />
+      </Feuille>
       <Feuille ouverte={livre} onFermer={() => setLivre(false)} titre={tr`Livre de tenue`}>
         <LivreForm />
       </Feuille>
@@ -409,10 +448,44 @@ function Ligne({
       className={`flex-row items-center px-4 py-4 active:bg-background ${dernier ? '' : 'border-b border-border'}`}
     >
       <View className="w-9 h-9 rounded-xl bg-primary/10 items-center justify-center mr-3">{icone}</View>
-      <Text className="flex-1 text-base text-ink">{libelle}</Text>
-      {detail ? <Text className="text-muted text-sm mr-2">{detail}</Text> : null}
+      {/* Le détail passe sous le libellé quand les deux ne tiennent pas (grande police). */}
+      <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3 mr-2">
+        <Text className="text-base text-ink">{libelle}</Text>
+        {detail ? <Text className="text-muted text-sm">{detail}</Text> : null}
+      </View>
       <ChevronRight size={18} color={colors.muted} />
     </Pressable>
+  );
+}
+
+function LigneInterrupteur({
+  icone,
+  libelle,
+  detail,
+  valeur,
+  onChange,
+}: {
+  icone: ReactNode;
+  libelle: string;
+  detail: string;
+  valeur: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <View className="flex-row items-center px-4 py-4 border-b border-border">
+      <View className="w-9 h-9 rounded-xl bg-primary/10 items-center justify-center mr-3">{icone}</View>
+      <View className="flex-1 mr-2">
+        <Text className="text-base text-ink">{libelle}</Text>
+        <Text className="text-muted text-xs">{detail}</Text>
+      </View>
+      <Switch
+        value={valeur}
+        onValueChange={onChange}
+        trackColor={{ true: colors.secondary, false: colors.border }}
+        thumbColor={colors.white}
+        accessibilityLabel={libelle}
+      />
+    </View>
   );
 }
 
@@ -552,7 +625,7 @@ function FormSignature({ actuelle, nom, onModifiee }: { actuelle: string | null;
   const enregistrer = async (image: string | null) => {
     setEnCours(true);
     try {
-      await definirSignature(await getDatabase(), image);
+      await reglerProfil((db) => definirSignature(db, image));
       onModifiee();
     } catch (error) {
       informer(tr`Enregistrement impossible`, messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`));

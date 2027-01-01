@@ -6,7 +6,7 @@
 import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, exigerDate, exigerMontant, texteOuNull } from '../domain/erreurs';
 import { dateEcheance, premierMoisFacture } from '../domain/echeances';
-import { figerChargesEcheance, genererEcheances, libererMoisAVenir, situationLocataire } from './loyerRepository';
+import { deplacerEcheances, figerChargesEcheance, genererEcheances, libererMoisAVenir, situationLocataire } from './loyerRepository';
 import { modifierFicheLocataire, type FicheLocataire } from './locataireRepository';
 import { tr } from '../i18n';
 
@@ -19,7 +19,7 @@ export interface EntreeJournal {
   details: string | null;
 }
 
-async function journaliser(tx: SqlDatabase, objet: string, objetId: number, action: string, motif: string, details: unknown, quand: string) {
+export async function journaliser(tx: SqlDatabase, objet: string, objetId: number, action: string, motif: string, details: unknown, quand: string) {
   await tx.run('INSERT INTO journal_modifications (quand, objet, objet_id, action, motif, details) VALUES (?, ?, ?, ?, ?, ?)', [
     quand,
     objet,
@@ -50,7 +50,7 @@ export interface CorrectionContrat {
 
 /**
  * Corrige toutes les informations d'un locataire et de son contrat (date d'entrée, loyer, cautions,
- * relevé initial…). Les échéances déjà réglées (même en partie) ne changent pas ; les autres sont
+ * relevé initial…). Les échéances déjà réglées (même en partie) gardent leur montant ; les autres sont
  * recalculées avec les nouvelles conditions. La caution en trésorerie suit les nouveaux montants.
  */
 export async function corrigerLocataire(
@@ -107,7 +107,10 @@ export async function corrigerLocataire(
     if ((await situationLocataire(tx, avant.locataire_id)).dette === 0) await libererMoisAVenir(tx, avant.locataire_id, '', maintenant);
 
     // Échéances sans aucun règlement : supprimées (si sans facture) puis recréées, ou mises à jour.
-    const premier = premierMoisFacture(c.date_debut);
+    const mois = avant.premier_mois as string | null;
+    const choisi = mois && `${mois}-${String(c.jour_echeance).padStart(2, '0')}` < c.date_debut ? null : mois;
+    if (choisi !== mois) await tx.run('UPDATE contrats SET premier_mois = NULL WHERE id = ?', [contratId]);
+    const premier = premierMoisFacture(c.date_debut, choisi);
     const libres = await tx.all<{ id: number; annee: number; mois: number; factures: number }>(
       `SELECT e.id, e.annee, e.mois, (SELECT count(*) FROM factures f WHERE f.echeance_id = e.id) AS factures
        FROM echeances e WHERE e.contrat_id = ? AND NOT EXISTS (SELECT 1 FROM affectations a WHERE a.echeance_id = e.id)`,
@@ -132,6 +135,7 @@ export async function corrigerLocataire(
         ]);
       }
     }
+    await deplacerEcheances(tx, contratId);
     await journaliser(tx, 'contrat', contratId, 'correction', raison, { avant, apres: { ...c, fiche } }, maintenant);
   });
   await genererEcheances(db, aujourdhui, maintenant);

@@ -503,6 +503,17 @@ ALTER TABLE locataires ADD COLUMN langue TEXT NOT NULL DEFAULT 'fr' CHECK (langu
 ALTER TABLE baux ADD COLUMN langue TEXT;
 `;
 
+/**
+ * Premier mois facturé choisi à l'entrée (AAAA-MM ; NULL : le mois qui suit l'entrée) et montant demandé
+ * pour les jours qui le précèdent (0 : offerts). Propriétaire de la maison gérée par une agence, figé sur le bail à la signature.
+ */
+const V16 = `
+ALTER TABLE contrats ADD COLUMN premier_mois TEXT;
+ALTER TABLE contrats ADD COLUMN entree_montant INTEGER NOT NULL DEFAULT 0 CHECK (entree_montant >= 0);
+ALTER TABLE proprietaire ADD COLUMN proprietaire_maison TEXT;
+ALTER TABLE baux ADD COLUMN proprietaire_maison TEXT;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, description: 'Schéma initial Onílé', sql: V1 },
   { version: 2, description: 'Contrat de bail numérique et signatures', sql: V2 },
@@ -519,6 +530,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 13, description: 'Endroit où se trouve la maison', sql: V13 },
   { version: 14, description: 'Documents signés sur papier', sql: V14 },
   { version: 15, description: 'Langue du locataire', sql: V15 },
+  { version: 16, description: 'Jour de paiement libre, période d’entrée et propriétaire de chaque maison', sql: V16 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

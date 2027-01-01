@@ -26,6 +26,7 @@ import { partagerImage } from '../../services/images';
 import { Capture } from './Capture';
 import { VueHtml } from './VueHtml';
 import { tr } from '../../i18n';
+import { Rangee } from '../ui/Rangee';
 
 export interface ActionApercu {
   titre: string;
@@ -214,6 +215,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                         </Pressable>
                       </View>
                       <TextInput
+                        maxFontSizeMultiplier={1.6}
                         value={message}
                         onChangeText={setMessage}
                         multiline
@@ -270,7 +272,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                 )
               ) : null}
               {/* Avec trois boutons, les icônes feraient déborder les libellés sur un petit écran. */}
-              <View className="flex-row gap-2">
+              <Rangee className="gap-2">
               <Cible id="apercu.partager" style={{ flex: 1 }}>
               <Bouton
                 titre={tr`Partager`}
@@ -299,7 +301,7 @@ export function FournisseurApercu({ children }: { children: ReactNode }) {
                 chargement={impression}
                 desactive={!etat?.doc}
               />
-              </View>
+              </Rangee>
             </View>
             {capture && etat.doc?.largeurImage ? <Capture html={etat.doc.html} largeur={etat.doc.largeurImage} onFini={imageFinie} /> : null}
           </View>

@@ -6,7 +6,7 @@ import type { SqlDatabase } from '../db/types';
 import { ErreurMetier, texteOuNull } from '../domain/erreurs';
 import { MODELE_PAR_DEFAUT } from '../domain/modeleContrat';
 import type { TypeLogement } from './logementRepository';
-import { tr } from '../i18n';
+import { langueCourante, tr } from '../i18n';
 
 export interface ClausesBail {
   adresse_logement: string | null;
@@ -34,6 +34,8 @@ export interface Bail extends ClausesBail {
   modele: string | null;
   /** Langue figée à la première signature ; ne compte que si une partie a signé. */
   langue?: string | null;
+  /** Propriétaire de la maison (agence), figé à la première signature ; ne compte que si une partie a signé. */
+  proprietaire_maison?: string | null;
 }
 
 const PIECES: Record<TypeLogement, Pick<ClausesBail, 'chambres' | 'salon' | 'cuisine' | 'salle_de_bain'>> = {
@@ -52,7 +54,7 @@ export function villeDeAdresse(adresse: string | null): string | null {
 export async function getBail(db: SqlDatabase, contratId: number): Promise<Bail> {
   const ligne = await db.get<Omit<Bail, 'enregistre'>>(
     `SELECT contrat_id, adresse_logement, chambres, salon, cuisine, salle_de_bain, autres, locataire_adresse, duree_annees,
-            preavis_mois, mois_impayes, fait_a, signature_bailleur, signature_locataire, photo_piece, signe_le, modele, langue
+            preavis_mois, mois_impayes, fait_a, signature_bailleur, signature_locataire, photo_piece, signe_le, modele, langue, proprietaire_maison
      FROM baux WHERE contrat_id = ?`,
     [contratId]
   );
@@ -141,10 +143,12 @@ export async function signerBail(db: SqlDatabase, contratId: number, qui: Signat
     `UPDATE baux SET ${colonne} = ?,
        signe_le = CASE WHEN COALESCE(?, signature_bailleur) IS NOT NULL AND COALESCE(?, signature_locataire) IS NOT NULL THEN ? ELSE NULL END,
        langue = CASE WHEN signature_bailleur IS NULL AND signature_locataire IS NULL
-         THEN (SELECT t.langue FROM contrats c JOIN locataires t ON t.id = c.locataire_id WHERE c.id = contrat_id) ELSE langue END,
+         THEN (SELECT ? || '+' || t.langue FROM contrats c JOIN locataires t ON t.id = c.locataire_id WHERE c.id = contrat_id) ELSE langue END,
+       proprietaire_maison = CASE WHEN signature_bailleur IS NULL AND signature_locataire IS NULL
+         THEN (SELECT proprietaire_maison FROM proprietaire WHERE id = 1 AND type_compte = 'agence') ELSE proprietaire_maison END,
        modele = COALESCE(modele, (SELECT valeur FROM parametres WHERE cle = 'modele_contrat'), '')
      WHERE contrat_id = ?`,
-    [image, qui === 'bailleur' ? image : null, qui === 'locataire' ? image : null, jour, contratId]
+    [image, qui === 'bailleur' ? image : null, qui === 'locataire' ? image : null, jour, langueCourante(), contratId]
   );
 }
 

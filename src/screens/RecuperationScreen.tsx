@@ -20,7 +20,7 @@ type Etape = 'explication' | 'choix' | 'nouveau_code' | 'mot_de_passe' | 'termin
  * Code PIN oublié, après le blocage de 3 h : les données étant seulement sur ce téléphone, on ne les bloque pas.
  * La personne prouve que le téléphone est le sien (son verrouillage d'écran), puis au choix :
  * - choisit un nouveau code PIN et retrouve aussitôt ses données ;
- * - ou extrait chaque maison dans une sauvegarde chiffrée, à restaurer après réinstallation.
+ * - ou extrait toutes les maisons dans une sauvegarde chiffrée, à restaurer après réinstallation.
  */
 export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () => void; onDeverrouille: () => void }) {
   const [etape, setEtape] = useState<Etape>('explication');
@@ -74,10 +74,9 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
     if (mdp !== confirmation) return setErreur(tr`Les deux mots de passe sont différents.`);
     setErreur('');
     setEnCours(true);
+    setProgression(tr`Extraction de vos données…`);
     try {
-      const n = await exporterPourRecuperation(mdp, (nom, rang, total) =>
-        setProgression(total > 1 ? tr`Extraction de « ${nom} » (${rang}/${total})…` : tr`Extraction de vos données…`)
-      );
+      const n = await exporterPourRecuperation(mdp);
       setFichiers(n);
       setEtape('termine');
     } catch (error) {
@@ -186,7 +185,7 @@ export function RecuperationScreen({ onRetour, onDeverrouille }: { onRetour: () 
               <Text className="text-lg font-semibold text-ink">{tr`Données extraites`}</Text>
             </View>
             <Text className="text-muted">
-              {fichiers > 1 ? tr`${fichiers} fichiers de sauvegarde ont été créés (un par maison).` : tr`Le fichier de sauvegarde a été créé.`}
+              {fichiers > 1 ? tr`Le fichier de sauvegarde a été créé avec vos ${fichiers} maisons.` : tr`Le fichier de sauvegarde a été créé.`}
             </Text>
             <Text className="text-ink font-medium">{tr`Avant de désinstaller, vérifiez que le fichier est bien arrivé hors du téléphone.`}</Text>
             <Text className="text-muted">{tr`1. Désinstallez Onílé.`}</Text>

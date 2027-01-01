@@ -52,10 +52,10 @@ const cles = (p: ReturnType<typeof fauxPlanificateur>) => [...p.programmes.value
 test('rappels J-3, J et J+3 d’une échéance, uniquement dans le futur', () => {
   const echeance = { id: 1, date_echeance: '2026-10-05', reste: 26000, locataire_nom: 'Awa', logement_reference: 'A' };
   const avant = rappelsSouhaites({ echeancesImpayees: [echeance], contratsAvecFin: [], stocks: [] }, new Date(2026, 9, 1, 8));
-  expect(avant.filter((r) => r.type === 'loyer').map((r) => r.cle)).toEqual(['loyer-1-j-3', 'loyer-1-j', 'loyer-1-j+3']);
+  expect(avant.filter((r) => r.type === 'loyer').map((r) => r.cle)).toEqual(['loyer-1-2026-10-05-j-3', 'loyer-1-2026-10-05-j', 'loyer-1-2026-10-05-j+3']);
   expect(avant[0].date).toEqual(aHeure('2026-10-02'));
   const apres = rappelsSouhaites({ echeancesImpayees: [echeance], contratsAvecFin: [], stocks: [] }, new Date(2026, 9, 6, 8));
-  expect(apres.filter((r) => r.type === 'loyer').map((r) => r.cle)).toEqual(['loyer-1-j+3']);
+  expect(apres.filter((r) => r.type === 'loyer').map((r) => r.cle)).toEqual(['loyer-1-2026-10-05-j+3']);
 });
 
 test('synchronisation : programmée une seule fois, annulée quand le loyer est réglé', async () => {

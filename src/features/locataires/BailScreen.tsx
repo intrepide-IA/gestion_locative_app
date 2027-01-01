@@ -32,6 +32,7 @@ import { colors } from '../../theme/colors';
 import { SignatureDistance } from './SignatureDistance';
 import { SignerPapier } from './SignerPapier';
 import { tr } from '../../i18n';
+import { Rangee } from '../../components/ui/Rangee';
 
 const erreurTexte = (error: unknown) => messageErreur(error, error instanceof Error ? error.message : tr`Erreur inconnue.`);
 
@@ -254,11 +255,13 @@ export function BailScreen({
           <LigneInfo libelle={tr`Résiliation après`} valeur={tr`${b.mois_impayes} mois d’impayés`} />
           <LigneInfo libelle={tr`Adresse du logement`} valeur={b.adresse_logement ?? tr`À compléter`} />
           <LigneInfo libelle={tr`Modèle de contrat`} valeur={nomModele(modeles, d.modele)} />
-          {d.locataire.langue === 'en' && d.langue !== 'en' ? (
+          {d.langue2 ? (
+            <Text className="text-xs text-muted">{tr`Contrat en deux langues : chaque ligne en français est suivie de la même ligne en anglais.`}</Text>
+          ) : d.locataire.langue !== d.langue ? (
             <Text className="text-xs text-muted">
               {b.signature_bailleur || b.signature_locataire
-                ? tr`Ce locataire est anglophone, mais ce contrat a été signé en français : il reste en français.`
-                : tr`Ce locataire est anglophone, mais ce modèle est rédigé en français. Pour un contrat en anglais, choisissez le modèle Habitation (Onílé).`}
+                ? tr`Ce contrat a été signé dans une seule langue : il reste ainsi.`
+                : tr`Votre modèle personnel n’a pas de traduction. Pour un contrat en deux langues, choisissez un des trois modèles fournis.`}
             </Text>
           ) : null}
           <View className="mt-3 gap-3">
@@ -298,7 +301,7 @@ export function BailScreen({
           ) : (
             <Text className="text-muted text-sm">{tr`Photographiez la carte d’identité (ou le passeport) : elle est jointe au contrat en annexe.`}</Text>
           )}
-          <View className="flex-row gap-3 mt-3">
+          <Rangee className="gap-3 mt-3">
             <Bouton
               titre={tr`Photographier`}
               className="flex-1"
@@ -314,7 +317,7 @@ export function BailScreen({
               icone={<ImageIcon size={18} color={colors.primary} />}
               onPress={importerPhoto}
             />
-          </View>
+          </Rangee>
         </Etape>
 
         <Etape numero={3} titre={tr`Signatures`} fait={signe}>
@@ -390,10 +393,10 @@ export function BailScreen({
 
         <Etape numero={4} titre={tr`État des lieux`} fait={false} facultatif>
           <Text className="text-muted text-sm">{tr`Faites le tour du logement avec le locataire : chaque élément est noté bon, moyen ou mauvais, puis signé.`}</Text>
-          <View className="flex-row gap-3 mt-3">
+          <Rangee className="gap-3 mt-3">
             <Bouton titre={tr`Entrée`} className="flex-1" variante="secondaire" icone={<ClipboardCheck size={18} color={colors.primary} />} onPress={() => onEtatDesLieux('entree')} />
             <Bouton titre={tr`Sortie`} className="flex-1" variante="secondaire" icone={<ClipboardCheck size={18} color={colors.primary} />} onPress={() => onEtatDesLieux('sortie')} />
-          </View>
+          </Rangee>
         </Etape>
 
         <SignerPapier contratId={contratId} type="contrat" papier={papier} preparer={assurerClauses} onChange={rafraichir} />
@@ -407,10 +410,10 @@ export function BailScreen({
         {donnees?.aEtatDesLieux ? (
           <View>
             <Text className="text-muted text-sm mb-2">{tr`L’état des lieux est joint au contrat. Pour les imprimer ou les envoyer à part :`}</Text>
-            <View className="flex-row gap-3">
+            <Rangee>
               <Bouton titre={tr`Contrat seul`} className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerContrat(contratId, false))} />
               <Bouton titre={tr`État des lieux`} className="flex-1" variante="secondaire" onPress={() => ouvrirApercu(() => preparerEtatDesLieux(contratId))} />
-            </View>
+            </Rangee>
           </View>
         ) : null}
       </ScrollView>
@@ -547,20 +550,20 @@ function FormClauses({ contratId, initial, onEnregistre }: { contratId: number; 
     <>
       <Text className="text-muted">{tr`Loyer, caution, jour de paiement et date d’entrée viennent du contrat de location (fiche locataire).`}</Text>
       <Champ libelle={tr`Adresse du logement`} placeholder={tr`Quartier, ville`} {...champ('adresse_logement')} />
-      <View className="flex-row gap-3">
+      <Rangee>
         {petit(tr`Chambres`, 'chambres')}
         {petit(tr`Salon`, 'salon')}
-      </View>
-      <View className="flex-row gap-3">
+      </Rangee>
+      <Rangee>
         {petit(tr`Cuisine`, 'cuisine')}
         {petit(tr`Salle de bain`, 'salle_de_bain')}
-      </View>
+      </Rangee>
       <Champ libelle={tr`Autres (facultatif)`} placeholder={tr`Ex. douche interne, compteur`} {...champ('autres')} />
       <Champ libelle={tr`Adresse du locataire`} placeholder={tr`Adresse actuelle (facultatif)`} {...champ('locataire_adresse')} />
-      <View className="flex-row gap-3">
+      <Rangee>
         {petit(tr`Durée (années)`, 'duree_annees')}
         {petit(tr`Préavis (mois)`, 'preavis_mois')}
-      </View>
+      </Rangee>
       <Champ libelle={tr`Mois d’impayés avant résiliation`} keyboardType="number-pad" {...champ('mois_impayes')} />
       <Champ libelle={tr`Fait à`} placeholder={tr`Ville`} {...champ('fait_a')} />
       {erreur ? <Text className="text-danger text-center">{erreur}</Text> : null}

@@ -7,6 +7,8 @@
  * « - … » = puce, une ligne vide sépare les paragraphes.
  */
 
+import { MODELE_COMMERCIAL_EN, MODELE_OFFICIEL_EN } from './modelesContratEn';
+
 export interface VariableModele {
   cle: string;
   libelle: string;
@@ -240,6 +242,8 @@ export interface ModeleContrat {
   nom: string;
   texte: string;
   integre?: boolean;
+  /** Traduction anglaise, ligne pour ligne, des modèles fournis. */
+  anglais?: string;
 }
 
 /**
@@ -460,9 +464,9 @@ export const NOM_MODELE_ONILE = 'Habitation (Onílé)';
 
 /** Modèles fournis avec l'application : le propriétaire peut les copier, pas les écraser. */
 export const MODELES_INTEGRES: readonly ModeleContrat[] = [
-  { nom: NOM_MODELE_ONILE, texte: MODELE_PAR_DEFAUT, integre: true },
-  { nom: 'Contrat type officiel (Bénin)', texte: MODELE_OFFICIEL, integre: true },
-  { nom: 'Bail commercial', texte: MODELE_COMMERCIAL, integre: true },
+  { nom: NOM_MODELE_ONILE, texte: MODELE_PAR_DEFAUT, anglais: MODELE_PAR_DEFAUT_EN, integre: true },
+  { nom: 'Contrat type officiel (Bénin)', texte: MODELE_OFFICIEL, anglais: MODELE_OFFICIEL_EN, integre: true },
+  { nom: 'Bail commercial', texte: MODELE_COMMERCIAL, anglais: MODELE_COMMERCIAL_EN, integre: true },
 ];
 
 /** Nom d'un texte de contrat ; s'il a été changé ou supprimé depuis, son titre. */
@@ -470,6 +474,23 @@ export function nomModele(modeles: readonly ModeleContrat[], texte: string | nul
   if (!texte) return NOM_MODELE_ONILE;
   return modeles.find((m) => m.texte === texte)?.nom ?? /^# (.+)$/m.exec(texte)?.[1]?.trim() ?? 'Modèle personnalisé';
 }
+
+/** Une traduction par élément de texte du document : `<p>français<span class="trad">anglais</span></p>`. */
+const ELEMENT = /<(h1|h2|h3|p|li|th|td)\b([^>]*)>([\s\S]*?)<\/\1>/g;
+
+/** Place sous chaque ligne de `html` la même ligne dans l'autre langue. Les deux doivent avoir les mêmes éléments. */
+export function entrelacer(html: string, traduit: string): string {
+  const lignes = [...traduit.matchAll(ELEMENT)].map((m) => m[3]);
+  let i = 0;
+  const resultat = html.replace(ELEMENT, (tout, balise: string, attributs: string, contenu: string) => {
+    const autre = lignes[i++];
+    return !autre || autre === contenu ? tout : `<${balise}${attributs}>${contenu}<span class="trad">${autre}</span></${balise}>`;
+  });
+  if (i !== lignes.length) throw new Error(`Contrat bilingue : ${i} lignes contre ${lignes.length}.`);
+  return resultat;
+}
+
+export const STYLE_TRADUCTION = '.trad { display: block; font-style: italic; color: #444; text-transform: none; }';
 
 const echapper = (v: string) =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

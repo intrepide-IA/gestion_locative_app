@@ -7,7 +7,7 @@ import { Feuille } from '../ui/Feuille';
 import { Bouton, Champ, ChampMotDePasse } from '../ui/kit';
 import { Text } from '../ui/Text';
 import { maisons as gestion } from '../../db/client';
-import { definirAdresseMaison, getProprietaire } from '../../repositories/proprietaireRepository';
+import { definirAdresseMaison, definirProprietaireMaison, getProprietaire } from '../../repositories/proprietaireRepository';
 import type { Maison } from '../../db/maisons';
 import { pinService } from '../../security/native';
 import { synchroniserNotifications } from '../../services/notifications';
@@ -93,8 +93,22 @@ export function BoutonMaison() {
 export function ListeMaisons({ onChange }: { onChange: () => void }) {
   const { liste, active, changer, recharger } = useMaisons();
   const [nouvelle, setNouvelle] = useState('');
-  const [edition, setEdition] = useState<{ id: string; nom: string; adresse: string } | null>(null);
+  const [edition, setEdition] = useState<{ id: string; nom: string; adresse: string; proprietaire: string; agence: boolean } | null>(null);
   const [enCours, setEnCours] = useState(false);
+  const [proprietaires, setProprietaires] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let actif = true;
+    void Promise.all(
+      liste.map(async (m) => {
+        const p = await getProprietaire(await gestion.basePour(m)).catch(() => null);
+        return [m.id, (p?.type_compte === 'agence' && p.proprietaire_maison) || ''] as const;
+      })
+    ).then((l) => actif && setProprietaires(Object.fromEntries(l)));
+    return () => {
+      actif = false;
+    };
+  }, [liste]);
 
   const action = async (f: () => Promise<void>, titreErreur: string) => {
     setEnCours(true);
@@ -117,7 +131,7 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
   const modifier = (m: Maison) =>
     action(async () => {
       const profil = await getProprietaire(await gestion.basePour(m));
-      setEdition({ id: m.id, nom: m.nom, adresse: profil?.adresse_maison ?? '' });
+      setEdition({ id: m.id, nom: m.nom, adresse: profil?.adresse_maison ?? '', proprietaire: profil?.proprietaire_maison ?? '', agence: profil?.type_compte === 'agence' });
     }, tr`Ouverture impossible`);
 
   const ajouter = () =>
@@ -133,7 +147,7 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
     action(async () => {
       const ok = await confirmer(
         tr`Supprimer « ${m.nom} » ?`,
-        tr`Tous ses logements, locataires, loyers, factures et finances seront effacés de ce téléphone. Exportez d’abord une sauvegarde de cette maison si besoin.`,
+        tr`Tous ses logements, locataires, loyers, factures et finances seront effacés de ce téléphone. Exportez d’abord une sauvegarde si besoin.`,
         tr`Continuer`,
         true
       );
@@ -167,12 +181,22 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
                     value={edition.adresse}
                     onChangeText={(adresse) => setEdition({ ...edition, adresse })}
                   />
+                  {edition.agence ? (
+                    <Champ
+                      libelle={tr`Propriétaire de la maison`}
+                      placeholder={tr`Nom et prénom`}
+                      aide={tr`Imprimé comme bailleur sur les contrats, représenté par votre agence.`}
+                      value={edition.proprietaire}
+                      onChangeText={(proprietaire) => setEdition({ ...edition, proprietaire })}
+                    />
+                  ) : null}
                 </View>
                 <Pressable
                   onPress={() =>
                     action(async () => {
                       await gestion.renommer(m.id, edition.nom);
                       await definirAdresseMaison(await gestion.basePour(m), edition.adresse);
+                      if (edition.agence) await definirProprietaireMaison(await gestion.basePour(m), edition.proprietaire);
                       setEdition(null);
                       await recharger();
                     }, tr`Enregistrement impossible`)
@@ -193,7 +217,10 @@ export function ListeMaisons({ onChange }: { onChange: () => void }) {
                   >
                     {m.id === active?.id ? <View className="w-3 h-3 rounded-full bg-primary" /> : null}
                   </View>
-                  <Text className={`text-base ${m.id === active?.id ? 'font-semibold text-ink' : 'text-ink'}`}>{m.nom}</Text>
+                  <View className="flex-1">
+                    <Text className={`text-base ${m.id === active?.id ? 'font-semibold text-ink' : 'text-ink'}`}>{m.nom}</Text>
+                    {proprietaires[m.id] ? <Text className="text-muted text-xs">{tr`Propriétaire : ${proprietaires[m.id]}`}</Text> : null}
+                  </View>
                 </Pressable>
                 <Pressable onPress={() => modifier(m)} accessibilityRole="button" accessibilityLabel={tr`Modifier ${m.nom}`} className="p-2">
                   <Pencil size={16} color={colors.muted} />

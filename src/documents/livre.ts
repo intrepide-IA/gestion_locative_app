@@ -109,13 +109,14 @@ export function htmlLivre(l: LivreDeTenue): string {
   const p = l.periode;
   const tuile = (libelle: string, valeur: string, note = '', ton: string = colors.ink) =>
     `<div class="tuile"><span>${e(libelle)}</span><b style="color:${ton}">${valeur}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+  const elec = l.suiviElectricite;
   const sections = [
     tr`Synthèse de la période`,
     tr`Situations irrégulières`,
     tr`Vue d’ensemble des chambres`,
     tr`Fiche de chaque chambre`,
     tr`Journal des paiements`,
-    tr`Électricité`,
+    ...(elec ? [tr`Électricité`] : []),
     tr`Recettes et dépenses`,
   ];
   const titre = (n: number) => `<h2><span>${n + 1}</span>${e(sections[n])}</h2>`;
@@ -198,7 +199,9 @@ export function htmlLivre(l: LivreDeTenue): string {
     </div>
   </div>
   <div class="corps">
-    <p class="intro">${tr`Ce livre retrace la gestion de la maison sur la période : les loyers et les paiements chambre par chambre, les occupants, les situations à régulariser, l’électricité, les recettes et les dépenses.`}</p>
+    <p class="intro">${elec
+      ? tr`Ce livre retrace la gestion de la maison sur la période : les loyers et les paiements chambre par chambre, les occupants, les situations à régulariser, l’électricité, les recettes et les dépenses.`
+      : tr`Ce livre retrace la gestion de la maison sur la période : les loyers et les paiements chambre par chambre, les occupants, les situations à régulariser, les recettes et les dépenses.`}</p>
     <div class="chiffres">
       <div class="chiffre"><span>${tr`Loyers encaissés`}</span><b>${F(s.loyersEncaisses)}</b></div>
       <div class="chiffre"><span>${tr`Recouvrement`}</span><b>${s.tauxRecouvrement} %</b></div>
@@ -206,7 +209,8 @@ export function htmlLivre(l: LivreDeTenue): string {
     </div>
     <div class="fiche">
       <div><h5>${tr`Propriétaire`}</h5>
-        <p><span>${tr`Nom`}</span><b>${e(l.proprietaire.nom || '—')}</b></p>
+        <p><span>${tr`Nom`}</span><b>${e(l.proprietaire.mandant || l.proprietaire.nom || '—')}</b></p>
+        ${l.proprietaire.mandant ? `<p><span>${tr`Agence`}</span><b>${e(l.proprietaire.nom)}</b></p>` : ''}
         <p><span>${tr`Téléphone`}</span><b>${e(l.proprietaire.telephone || '—')}</b></p>
         <p><span>${tr`Adresse`}</span><b>${e(l.proprietaire.adresse || '—')}</b></p>
       </div>
@@ -233,7 +237,7 @@ ${tuile(tr`Loyers attendus`, F(s.loyersAttendus), tr`échéances passées`)}
 ${tuile(tr`Loyers encaissés`, F(s.loyersEncaisses), '', colors.primary)}
 ${tuile(tr`Taux de recouvrement`, `${s.tauxRecouvrement} %`, '', s.tauxRecouvrement >= 90 ? '#1E7A46' : s.tauxRecouvrement >= 70 ? '#8A6500' : colors.danger)}
 ${tuile(tr`Impayés aujourd’hui`, F(s.impayesAujourdhui), '', s.impayesAujourdhui ? colors.danger : '#1E7A46')}
-${tuile(tr`Électricité vendue`, F(s.electriciteMontant), kwh(s.electriciteKwh))}
+${elec ? tuile(tr`Électricité vendue`, F(s.electriciteMontant), kwh(s.electriciteKwh)) : ''}
 ${tuile(tr`Trésorerie`, F(s.soldeFin), tr`début : ${F(s.soldeDebut)}`)}
 </div>
 <h4>${tr`Loyers attendus et encaissés, mois par mois`}</h4>
@@ -259,7 +263,9 @@ ${
         l.irregularites.map((i) => [`<b>${e(i.chambre)}</b>`, e(i.locataire), `<b style="color:${colors.danger}">${e(tr(i.nature))}</b>`, e(i.detail), i.montant ? F(i.montant) : '—']),
         ['<b>Total</b>', '', '', '', `<b>${F(l.irregularites.reduce((t, i) => t + i.montant, 0))}</b>`]
       )
-    : tr`<div class="encadre">Aucune situation irrégulière à ce jour : tous les loyers et l’électricité sont à jour.</div>`
+    : elec
+      ? tr`<div class="encadre">Aucune situation irrégulière à ce jour : tous les loyers et l’électricité sont à jour.</div>`
+      : tr`<div class="encadre">Aucune situation irrégulière à ce jour : tous les loyers sont à jour.</div>`
 }
 </section>
 
@@ -306,15 +312,15 @@ ${tableau(
 )}
 </section>
 
-<section class="saut">${titre(5)}
+${elec ? `<section class="saut">${titre(5)}
 ${tableau(
   [tr`Date`, tr`Chambre / compteur`, tr`Client`, tr`Mode`, ['kWh', 'num'], [tr`Montant`, 'num']],
   l.electricite.map((a) => [formatDate(a.date), e(a.chambre), e(a.client), e(tr(a.mode)), kwh(a.kwh), F(a.montant)]),
   ['<b>Total</b>', '', '', '', `<b>${kwh(s.electriciteKwh)}</b>`, `<b>${F(s.electriciteMontant)}</b>`]
 )}
-</section>
+</section>` : ''}
 
-<section class="saut">${titre(6)}
+<section class="saut">${titre(sections.length - 1)}
 <div class="tuiles">${tuile(tr`Recettes`, F(s.entrees), '', '#1E7A46')}${tuile(tr`Dépenses`, F(s.sorties), '', colors.danger)}${tuile(tr`Résultat`, F(s.entrees - s.sorties))}${tuile(tr`Trésorerie fin`, F(s.soldeFin))}</div>
 ${tableau(
   [tr`Date`, tr`Catégorie`, tr`Description`, tr`Chambre`, [tr`Recette`, 'num'], [tr`Dépense`, 'num']],
@@ -350,8 +356,9 @@ export function xlsxLivre(l: LivreDeTenue): Uint8Array {
         [tr`Loyers encaissés`, s.loyersEncaisses],
         [tr`Taux de recouvrement (%)`, s.tauxRecouvrement],
         [tr`Impayés aujourd’hui`, s.impayesAujourdhui],
-        [tr`Électricité vendue`, s.electriciteMontant],
-        [tr`Électricité vendue (kWh)`, s.electriciteKwh],
+        ...(l.suiviElectricite
+          ? ([[tr`Électricité vendue`, s.electriciteMontant], [tr`Électricité vendue (kWh)`, s.electriciteKwh]] as [string, number][])
+          : []),
         [tr`Recettes`, s.entrees],
         [tr`Dépenses`, s.sorties],
         [tr`Trésorerie au début`, s.soldeDebut],
@@ -460,20 +467,24 @@ export function xlsxLivre(l: LivreDeTenue): Uint8Array {
       lignes: l.irregularites.map((i) => [i.chambre, i.locataire, tr(i.nature), i.detail, i.montant]),
       total: [tr`Total`, '', '', '', l.irregularites.reduce((t, i) => t + i.montant, 0)],
     },
-    {
-      nom: tr`Électricité`,
-      entete: entete(tr`Ventes d’électricité`),
-      colonnes: [
-        { titre: tr`Date`, type: 'date' },
-        { titre: tr`Chambre / compteur` },
-        { titre: tr`Client`, largeur: 24 },
-        { titre: tr`Mode` },
-        { titre: 'kWh', type: 'nombre' },
-        { titre: tr`Montant`, type: 'montant' },
-      ],
-      lignes: l.electricite.map((a) => [a.date, a.chambre, a.client, tr(a.mode), a.kwh, a.montant]),
-      total: [tr`Total`, '', '', '', s.electriciteKwh, s.electriciteMontant],
-    },
+    ...((l.suiviElectricite
+      ? [
+          {
+                nom: tr`Électricité`,
+                entete: entete(tr`Ventes d’électricité`),
+                colonnes: [
+                  { titre: tr`Date`, type: 'date' },
+                  { titre: tr`Chambre / compteur` },
+                  { titre: tr`Client`, largeur: 24 },
+                  { titre: tr`Mode` },
+                  { titre: 'kWh', type: 'nombre' },
+                  { titre: tr`Montant`, type: 'montant' },
+                ],
+                lignes: l.electricite.map((a) => [a.date, a.chambre, a.client, tr(a.mode), a.kwh, a.montant]),
+                total: [tr`Total`, '', '', '', s.electriciteKwh, s.electriciteMontant],
+              },
+        ]
+      : []) as Feuille[]),
     {
       nom: tr`Recettes et dépenses`,
       entete: entete(tr`Recettes et dépenses`),

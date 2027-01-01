@@ -27,7 +27,7 @@ test('correction complète : échéances payées intactes, les autres recalculé
 
   const e = await db.all<{ mois: number; montant_du: number; date_echeance: string }>('SELECT mois, montant_du, date_echeance FROM echeances ORDER BY annee, mois');
   expect(e).toEqual([
-    { mois: 10, montant_du: 26000, date_echeance: '2026-10-05' },
+    { mois: 10, montant_du: 26000, date_echeance: '2026-10-10' },
     { mois: 11, montant_du: 30000, date_echeance: '2026-11-10' },
   ]);
   expect(await db.get("SELECT statut FROM factures WHERE echeance_id = ?", [novembre!.id])).toEqual({ statut: 'annulee' });

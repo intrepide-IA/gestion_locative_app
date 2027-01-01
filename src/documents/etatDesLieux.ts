@@ -49,8 +49,8 @@ function signatures(titre: string, e: EtatDesLieux, d: DonneesEtatDesLieux): str
   return `<div class="sig-bloc"><h3>${echapper(titre)} — ${formatDate(e.date_etat)}</h3>
   ${e.observations ? `<p><b>${tr`Observations :`}</b> ${echapper(e.observations)}</p>` : ''}
   <div class="signatures">
-    <div>${tr`Signature du propriétaire`}<div class="cadre">${imageSignature(e.signature_bailleur, 60)}</div>${echapper(d.proprietaire)}</div>
-    <div>${tr`Signature du locataire`}<div class="cadre">${imageSignature(e.signature_locataire, 60)}</div>${echapper(d.locataire)}</div>
+    <div><p>${tr`Signature du propriétaire`}</p><div class="cadre">${imageSignature(e.signature_bailleur, 60)}</div>${echapper(d.proprietaire)}</div>
+    <div><p>${tr`Signature du locataire`}</p><div class="cadre">${imageSignature(e.signature_locataire, 60)}</div>${echapper(d.locataire)}</div>
   </div></div>`;
 }
 
@@ -115,9 +115,9 @@ function rediger(d: DonneesEtatDesLieux): string {
 </table>
 ${
   pertes.length
-    ? `<div class="degradations"><b>${tr`Dégradations constatées à la sortie :`}</b> ${pertes
+    ? `<p class="degradations"><b>${tr`Dégradations constatées à la sortie :`}</b> ${pertes
         .map((p) => `${echapper(tr(p.element))} (${tr(LIBELLES_NOTE[p.avant]).toLowerCase()} → ${tr(LIBELLES_NOTE[p.apres]).toLowerCase()})`)
-        .join(', ')}</div>`
+        .join(', ')}</p>`
     : ''
 }
 ${d.entree ? signatures(tr`État des lieux d’entrée`, d.entree, d) : ''}

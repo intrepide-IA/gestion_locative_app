@@ -15,15 +15,10 @@ import {
 } from '../domain/chiffrementSauvegarde';
 import { ErreurMetier } from '../domain/erreurs';
 import { aujourdhui } from '../domain/format';
-import {
-  exporterSauvegarde,
-  reinitialiserDonnees,
-  restaurerSauvegarde,
-  validerSauvegarde,
-  type ResumeSauvegarde,
-} from '../repositories/sauvegardeRepository';
+import { exporterPaquet, restaurerPaquet, validerPaquet, type ResumePaquet } from '../repositories/paquetRepository';
+import { reinitialiserDonnees } from '../repositories/sauvegardeRepository';
 import { choisirFichierTexte } from './fichiers';
-import { annulerRappelsDeLaMaison, synchroniserNotifications } from './notifications';
+import { annulerRappels, annulerRappelsDeLaMaison, synchroniserNotifications } from './notifications';
 import { tr } from '../i18n';
 
 export const aesExpo: Aes = {
@@ -46,16 +41,22 @@ export async function derniereSauvegarde(): Promise<string | null> {
   return (await db.get<{ valeur: string }>('SELECT valeur FROM parametres WHERE cle = ?', [CLE_DERNIERE]))?.valeur ?? null;
 }
 
-/** Exporte toute la base, chiffrée par le mot de passe, puis ouvre la feuille de partage. */
+/** La sauvegarde contient toutes les maisons : l'alerte « pas de sauvegarde » s'éteint dans chacune. */
+export async function noterSauvegarde(): Promise<void> {
+  for (const m of await maisons.lister()) {
+    await (await maisons.basePour(m)).run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
+      CLE_DERNIERE,
+      aujourdhui(),
+    ]);
+  }
+}
+
+/** Exporte toutes les maisons, chiffrées par le mot de passe, puis ouvre la feuille de partage. */
 export async function exporterEtPartager(motDePasse: string): Promise<void> {
-  const db = await getDatabase();
-  const json = JSON.stringify(await exporterSauvegarde(db));
+  const json = JSON.stringify(await exporterPaquet(maisons));
   const fichier = await chiffrerSauvegarde(json, motDePasse, aesExpo);
-  await partagerFichierTexte(JSON.stringify(fichier), `Onile-${(await maisons.active()).nom}-${aujourdhui()}.json`, 'application/json', tr`Enregistrer la sauvegarde`);
-  await db.run('INSERT INTO parametres (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur', [
-    CLE_DERNIERE,
-    aujourdhui(),
-  ]);
+  await partagerFichierTexte(JSON.stringify(fichier), `Onile-${aujourdhui()}.json`, 'application/json', tr`Enregistrer la sauvegarde`);
+  await noterSauvegarde();
 }
 
 /** Étape 1 : choisir le fichier. Indique s'il faut un mot de passe. */
@@ -82,7 +83,7 @@ export async function preparerRestauration(
   brut: unknown,
   motDePasse: string | null,
   onEtape: (etape: EtapeRestauration) => void = () => undefined
-): Promise<{ contenu: unknown; resume: ResumeSauvegarde }> {
+): Promise<{ contenu: unknown; resume: ResumePaquet }> {
   let contenu = brut;
   if (estFichierChiffre(brut)) {
     if (!motDePasse) throw new ErreurMetier(tr`Saisissez le mot de passe de la sauvegarde.`);
@@ -99,17 +100,15 @@ export async function preparerRestauration(
   }
   onEtape('verification');
   await laisserAfficher();
-  const { resume } = await validerSauvegarde(await getDatabase(), contenu);
-  return { contenu, resume };
+  return { contenu, resume: await validerPaquet(maisons, contenu) };
 }
 
 /** Étape 3 : remplacement atomique des données, puis rappels recalculés. */
-export async function restaurer(contenu: unknown, onEtape: (etape: EtapeRestauration) => void = () => undefined): Promise<ResumeSauvegarde> {
+export async function restaurer(contenu: unknown, onEtape: (etape: EtapeRestauration) => void = () => undefined): Promise<ResumePaquet> {
   onEtape('remplacement');
   await laisserAfficher();
   // Les rappels de l'ancienne version des données sont annulés avant d'être recalculés.
-  await annulerRappelsDeLaMaison();
-  const resume = await restaurerSauvegarde(await getDatabase(), contenu);
+  const resume = await restaurerPaquet(maisons, contenu, async (m) => annulerRappels(await maisons.basePour(m)));
   onEtape('rappels');
   await laisserAfficher();
   await synchroniserNotifications();
@@ -117,19 +116,13 @@ export async function restaurer(contenu: unknown, onEtape: (etape: EtapeRestaura
 }
 
 /**
- * Code PIN oublié : chaque maison est exportée dans un fichier chiffré par le nouveau mot de passe,
+ * Code PIN oublié : toutes les maisons sont exportées dans un fichier chiffré par le nouveau mot de passe,
  * à garder hors du téléphone avant de désinstaller puis réinstaller l'application.
  */
-export async function exporterPourRecuperation(motDePasse: string, onMaison: (nom: string, rang: number, total: number) => void): Promise<number> {
-  const liste = await maisons.lister();
-  for (const [i, maison] of liste.entries()) {
-    onMaison(maison.nom, i + 1, liste.length);
-    await laisserAfficher();
-    const json = JSON.stringify(await exporterSauvegarde(await maisons.basePour(maison)));
-    const fichier = await chiffrerSauvegarde(json, motDePasse, aesExpo);
-    await partagerFichierTexte(JSON.stringify(fichier), `Onile-${maison.nom}-${aujourdhui()}.json`, 'application/json', tr`Enregistrer la sauvegarde « ${maison.nom} »`);
-  }
-  return liste.length;
+export async function exporterPourRecuperation(motDePasse: string): Promise<number> {
+  await laisserAfficher();
+  await exporterEtPartager(motDePasse);
+  return (await maisons.lister()).length;
 }
 
 export async function reinitialiser(): Promise<void> {
